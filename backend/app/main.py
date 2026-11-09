@@ -1,10 +1,14 @@
-from fastapi import APIRouter, FastAPI
+import logging
+
+from fastapi import APIRouter, FastAPI, Request
+from fastapi.responses import JSONResponse
+from pydantic import ValidationError
 from sqlalchemy import text
 
 from app.api.deps import DbSession
 from app.api.v1 import ai, auth, hardware, projects, workspace
 from app.core.config import get_settings
-from app.core.errors import AppError, register_error_handlers
+from app.core.errors import AppError, error_body, register_error_handlers
 from app.core.middleware import configure_logging, register_middleware
 
 
@@ -41,4 +45,35 @@ def create_app() -> FastAPI:
     return app
 
 
-app = create_app()
+def describe_settings_errors(exc: ValidationError) -> list[str]:
+    """Names of the settings that are missing or invalid, with the rule each breaks.
+
+    Built from the error type and message only: never from the submitted value, so a secret
+    can't leak into a response or a log.
+    """
+    problems = []
+    for error in exc.errors(include_input=False, include_url=False):
+        name = "_".join(str(part) for part in error["loc"]).upper()
+        reason = "not set" if error["type"] == "missing" else error["msg"]
+        problems.append(f"{name}: {reason}" if name else reason)
+    return problems
+
+
+def misconfigured_app(problems: list[str]) -> FastAPI:
+    """Stands in when settings are invalid, so the deployment says why instead of crashing."""
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    message = "The server's settings are incomplete: " + "; ".join(problems)
+
+    @app.api_route("/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
+    def unavailable(_: Request, path: str) -> JSONResponse:
+        return JSONResponse(status_code=503, content=error_body("misconfigured", message))
+
+    return app
+
+
+try:
+    app = create_app()
+except ValidationError as exc:
+    _problems = describe_settings_errors(exc)
+    logging.getLogger("ardiground").error("settings are invalid: %s", "; ".join(_problems))
+    app = misconfigured_app(_problems)
