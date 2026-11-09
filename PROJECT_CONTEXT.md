@@ -1,0 +1,30 @@
+# Project context
+
+Read this first in a new work session. Keep it current.
+
+**Product:** Ardiground turns a natural-language electronics idea into one consistent project: hardware, code, circuit, simulation and enclosure, all generated from one canonical specification.
+
+**UI redesign (2026-11-09):** the new design system and six-tab workspace are built. See [docs/UI_REDESIGN.md](docs/UI_REDESIGN.md) for what works and what is still an unavailable state.
+
+**Status (2026-11-09):** Phase 1 is complete. The first AI milestone (prompt to saved project) is built and tested against scripted AI responses; it has not yet run against a real model. Code generation, circuits, simulation and enclosures have not started.
+
+**Stack:** Angular 22 (zoneless, signals) in `frontend/angular-app`. Python 3.12, FastAPI, SQLAlchemy 2, Alembic and PostgreSQL in `backend`. Contracts in `shared/project-schemas`.
+
+**Rules that matter most**
+
+- All modules read and write the canonical spec (`backend/app/schemas/project_spec.py`). Never generate code, wiring or CAD independently.
+- Never invent hardware values. Every catalogue value needs a source; if a source doesn't state it, leave it blank.
+- Never fake a simulation or claim a generated enclosure is manufacturing-ready.
+- Provider tokens never reach the browser.
+- Runtime AI uses a server-side API key only. Never route app requests through a personal Claude subscription, Claude.ai login or Claude Code.
+- A language model recommends hardware; deterministic code decides whether it is compatible (`backend/app/services/hardware/compatibility.py`).
+- A feature is done when its user journey has run, not when its page exists.
+
+**Development environment:** Docker, Redis, arduino-cli and OpenSCAD were not installed on the original development machine. `backend/scripts/dev_local.py` runs real PostgreSQL through the `pgserver` package instead.
+
+**Before Phase 4:** Wokwi's terms need resolving. See [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md).
+
+- Hardware catalogue: products from licensed sources, searched in PostgreSQL. Only products with verified pins can be wired. See docs/HARDWARE_CATALOGUE.md.
+- Realistic 3D models: built by script in Blender. Sources and how to rebuild are in ardiground-assets/README.md.
+- Project files: `.ardg` is a versioned ZIP package for export, import and the desktop app. See docs/PROJECT_FILE_FORMAT.md before changing it.
+- Desktop app: `desktop/` is an Electron window onto an Ardiground server, which opens and saves `.ardg` files natively. It has no project logic of its own. See desktop/README.md.

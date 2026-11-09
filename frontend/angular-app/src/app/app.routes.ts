@@ -1,0 +1,109 @@
+import { Routes } from '@angular/router';
+import { authGuard, guestGuard } from './core/auth';
+import { Shell } from './shell/shell';
+
+export const routes: Routes = [
+  {
+    path: 'login',
+    canActivate: [guestGuard],
+    title: 'Sign in · Ardiground',
+    loadComponent: () => import('./pages/login').then((m) => m.LoginPage),
+  },
+  {
+    path: '',
+    component: Shell,
+    canActivate: [authGuard],
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
+      {
+        path: 'dashboard',
+        title: 'Home · Ardiground',
+        loadComponent: () => import('./pages/dashboard').then((m) => m.DashboardPage),
+      },
+      {
+        path: 'projects',
+        title: 'My Projects · Ardiground',
+        loadComponent: () => import('./pages/projects').then((m) => m.ProjectsPage),
+      },
+      { path: 'projects/new', pathMatch: 'full', redirectTo: 'create' },
+      {
+        path: 'create',
+        title: 'AI Project Creator · Ardiground',
+        loadComponent: () => import('./pages/ai-create').then((m) => m.AiCreatePage),
+      },
+      {
+        path: 'create/:draftId',
+        title: 'AI Project Creator · Ardiground',
+        loadComponent: () => import('./pages/ai-create').then((m) => m.AiCreatePage),
+      },
+      {
+        path: 'projects/:id',
+        title: 'Project · Ardiground',
+        loadComponent: () => import('./features/project/workspace').then((m) => m.ProjectWorkspacePage),
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            loadComponent: () => import('./features/project/overview-tab').then((m) => m.OverviewTab),
+          },
+          {
+            path: 'circuit',
+            loadComponent: () => import('./features/project/circuit/circuit-tab').then((m) => m.CircuitTab),
+          },
+          {
+            path: 'code',
+            loadComponent: () => import('./features/project/code/code-tab').then((m) => m.CodeTab),
+          },
+          {
+            path: 'model',
+            loadComponent: () => import('./features/project/model/model-tab').then((m) => m.ModelTab),
+          },
+          {
+            path: 'playground',
+            loadComponent: () => import('./features/project/playground-tab').then((m) => m.PlaygroundTab),
+          },
+          {
+            path: 'documentation',
+            loadComponent: () => import('./features/project/documentation-tab').then((m) => m.DocumentationTab),
+          },
+        ],
+      },
+      {
+        path: 'hardware',
+        title: 'Hardware Library · Ardiground',
+        loadComponent: () => import('./pages/hardware-list').then((m) => m.HardwareListPage),
+      },
+      {
+        path: 'hardware/compare',
+        title: 'Compare hardware · Ardiground',
+        loadComponent: () => import('./pages/hardware-compare').then((m) => m.HardwareComparePage),
+      },
+      {
+        path: 'hardware/contribute',
+        title: 'Contribute hardware data · Ardiground',
+        loadComponent: () => import('./pages/hardware-contribute').then((m) => m.HardwareContributePage),
+      },
+      {
+        path: 'hardware/:slug',
+        title: 'Component · Ardiground',
+        loadComponent: () => import('./pages/hardware-detail').then((m) => m.HardwareDetailPage),
+      },
+      {
+        path: 'templates',
+        title: 'Examples · Ardiground',
+        loadComponent: () => import('./pages/templates').then((m) => m.TemplatesPage),
+      },
+      {
+        path: 'community',
+        title: 'Community · Ardiground',
+        loadComponent: () => import('./pages/community').then((m) => m.CommunityPage),
+      },
+      {
+        path: 'settings',
+        title: 'Settings · Ardiground',
+        loadComponent: () => import('./pages/settings').then((m) => m.SettingsPage),
+      },
+    ],
+  },
+  { path: '**', redirectTo: '' },
+];

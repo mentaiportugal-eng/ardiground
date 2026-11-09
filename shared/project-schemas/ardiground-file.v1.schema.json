@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ardiground.app/schemas/ardiground-file.v1.schema.json",
+  "title": "Ardiground project file manifest (ardiground.json)",
+  "description": "The manifest inside a .ardg file. See docs/PROJECT_FILE_FORMAT.md.",
+  "type": "object",
+  "required": ["format", "format_version", "spec"],
+  "properties": {
+    "format": { "const": "ardiground-project" },
+    "format_version": { "type": "integer", "minimum": 1 },
+    "created_at": { "type": "string", "format": "date-time" },
+    "generator": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "version": { "type": "string" }
+      }
+    },
+    "project": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 4000 },
+        "source_revision": { "type": ["integer", "null"], "minimum": 1 }
+      }
+    },
+    "spec": {
+      "type": "object",
+      "required": ["path"],
+      "properties": {
+        "path": { "type": "string", "const": "project/spec.json" },
+        "schema_version": { "type": "integer", "minimum": 1 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "hardware": {
+      "type": "array",
+      "maxItems": 2000,
+      "items": {
+        "type": "object",
+        "required": ["slug", "path"],
+        "properties": {
+          "slug": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,119}$" },
+          "name": { "type": ["string", "null"] },
+          "model": { "type": ["string", "null"] },
+          "path": { "type": "string", "pattern": "^hardware/[a-z0-9][a-z0-9._-]{0,119}\\.json$" },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        }
+      }
+    },
+    "notes": { "type": "string" }
+  },
+  "additionalProperties": true
+}

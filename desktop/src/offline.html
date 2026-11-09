@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'" />
+    <title>Ardiground</title>
+    <link rel="stylesheet" href="pages.css" />
+  </head>
+  <body>
+    <main class="card">
+      <img class="logo" src="../assets/icon.png" alt="" width="56" height="56" />
+      <h1>Can't reach the server</h1>
+      <p>Ardiground couldn't connect to <strong id="server"></strong>. Check that the server is running and that you're online.</p>
+      <p class="hint" id="reason"></p>
+      <div class="actions">
+        <button class="primary" type="button" id="retry">Try again</button>
+        <a class="button" href="setup.html">Change server</a>
+      </div>
+    </main>
+    <script src="offline.js"></script>
+  </body>
+</html>

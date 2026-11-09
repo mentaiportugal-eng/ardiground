@@ -1,0 +1,177 @@
+import { ChangeDetectionStrategy, Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { AuthService } from '../core/auth';
+import { DesktopFiles } from '../core/desktop';
+import { LayoutState } from '../core/layout-state';
+import { Icon, IconName } from '../shared/icon';
+import { TranslatePipe } from '../core/i18n';
+
+const NAV: { path: string; label: string; icon: IconName }[] = [
+  { path: '/dashboard', label: 'Home', icon: 'home' },
+  { path: '/create', label: 'AI Project Creator', icon: 'bulb' },
+  { path: '/projects', label: 'My Projects', icon: 'folder' },
+  { path: '/hardware', label: 'Hardware Library', icon: 'chip' },
+  { path: '/templates', label: 'Examples', icon: 'template' },
+  { path: '/community', label: 'Community', icon: 'people' },
+  { path: '/settings', label: 'Settings', icon: 'gear' },
+];
+
+@Component({
+  selector: 'app-shell',
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, TranslatePipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.collapsed]': 'layout.railCollapsed()', '[class.focus]': 'layout.focus()' },
+  template: `
+    <aside class="rail" [class.open]="menuOpen()">
+      <div class="top">
+        <a class="brand" routerLink="/dashboard" [attr.aria-label]="'Ardiground home' | t">
+          <svg width="30" height="30" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <path d="M8.2 8.4 23.6 8l.3 15.7-15.8.2-.1-15.5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+            <path d="M12 8V3.4M16.2 8V3M20.4 8V3.5M12 24v4.7M16.2 24v5M20.4 24v4.6M8 12H3.3M8 16.2H3M8 20.3H3.5M24 12h4.8M24 16.2h5M24 20.3h4.6"
+              stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            <path d="M16 11.2c3-.1 5 2 4.9 4.8s-2.1 4.9-5 4.8-4.8-2-4.8-4.8 2-4.7 4.9-4.8Z" fill="var(--tangerine)" />
+          </svg>
+          <span class="word">{{ 'Ardiground' | t }}</span>
+        </a>
+        <button type="button" class="icon-btn toggle" data-testid="toggle-rail" [attr.aria-label]="layout.railCollapsed() ? ('Expand menu' | t) : ('Collapse menu' | t)"
+          [attr.title]="layout.railCollapsed() ? ('Expand menu' | t) : ('Collapse menu' | t)" [attr.aria-expanded]="!layout.railCollapsed()" (click)="layout.toggleRail()">
+          <app-icon name="sidebar" />
+        </button>
+        <button type="button" class="icon-btn menu" [attr.aria-label]="'Menu' | t" [attr.aria-expanded]="menuOpen()"
+          (click)="menuOpen.set(!menuOpen())">
+          <app-icon name="menu" />
+        </button>
+      </div>
+      <nav [attr.aria-label]="'Main' | t">
+        @for (item of nav; track item.path) {
+          <a [routerLink]="item.path" routerLinkActive="on" [attr.title]="(item.label) | t" (click)="menuOpen.set(false)">
+            <app-icon [name]="item.icon" />
+            <span class="text">{{ item.label | t }}</span>
+          </a>
+        }
+      </nav>
+      <div class="who">
+        @if (auth.user(); as user) {
+          @if (user.avatar_url) {
+            <img [src]="user.avatar_url" alt="" width="30" height="30" />
+          } @else {
+            <span class="initial" aria-hidden="true">{{ user.username[0].toUpperCase() | t }}</span>
+          }
+          <div class="id">
+            <span class="handle">{{ user.display_name ?? user.username | t }}</span>
+            <span class="account mono">{{ user.username | t }}</span>
+          </div>
+          <button type="button" class="icon-btn" [attr.aria-label]="'Sign out' | t" [title]="'Sign out' | t" (click)="signOut()">
+            <app-icon name="logout" />
+          </button>
+        }
+      </div>
+    </aside>
+    <main>
+      @if (desktop.error(); as message) {
+        <p class="banner banner-error desktop-error" role="alert" data-testid="desktop-open-error">
+          {{ message | t }}
+          <button type="button" class="icon-btn" [attr.aria-label]="'Close' | t" (click)="desktop.error.set(null)">×</button>
+        </p>
+      }
+      <router-outlet />
+    </main>
+  `,
+  styles: `
+    .desktop-error { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 12px 16px 0; }
+    :host { display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: 100vh; }
+    .rail {
+      position: sticky; top: 0; z-index: 30; display: flex; flex-direction: column; height: 100vh;
+      padding: 14px 10px 10px; background: var(--bg-2);
+      border-right: 1.5px solid var(--border);
+    }
+    .top { display: flex; align-items: center; justify-content: space-between; }
+    .brand {
+      display: flex; align-items: center; gap: 9px; padding: 2px 6px 14px; color: var(--vanilla);
+    }
+    .brand:hover { text-decoration: none; }
+    .word { font: 700 23px/1 var(--hand); }
+    .menu { display: none; }
+    nav { display: flex; flex-direction: column; gap: 2px; }
+    nav a {
+      display: flex; align-items: center; gap: 11px; padding: 8px 10px; border-radius: var(--radius);
+      color: var(--text-2); font-size: 13.5px;
+      transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease), transform var(--fast) var(--ease);
+    }
+    nav a:hover { background: var(--surface); color: var(--text); text-decoration: none; transform: translateX(2px); }
+    nav a.on { background: var(--tangerine); color: var(--ink); font-weight: 650; }
+    nav a.on:hover { background: var(--tangerine); color: var(--ink); }
+    .who {
+      display: flex; align-items: center; gap: 9px; margin-top: auto; padding: 12px 4px 2px;
+      background: var(--squiggle) left top repeat-x;
+    }
+    .who img, .initial { flex: none; width: 30px; height: 30px; border-radius: 50%; }
+    .initial {
+      display: grid; place-items: center; background: var(--sunflower); color: var(--ink); font: 700 15px var(--hand);
+    }
+    .id { display: flex; flex: 1; flex-direction: column; min-width: 0; line-height: 1.25; }
+    .handle, .account { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .handle { font-size: 13px; font-weight: 600; }
+    .account { color: var(--text-3); font-size: 11px; }
+    main { min-width: 0; }
+    :host(.focus) { display: block; }
+    :host(.focus) .rail { display: none; }
+
+    @media (min-width: 1121px) {
+      :host(.collapsed) { grid-template-columns: 60px minmax(0, 1fr); }
+      :host(.collapsed) .rail { padding-inline: 8px; align-items: center; }
+      :host(.collapsed) .top { flex-direction: column; gap: 4px; padding-bottom: 8px; }
+      :host(.collapsed) .word, :host(.collapsed) .text, :host(.collapsed) .id { display: none; }
+      :host(.collapsed) .brand { padding: 2px 0; }
+      :host(.collapsed) nav a { padding: 9px; }
+      :host(.collapsed) nav a:hover { transform: none; }
+      :host(.collapsed) .who { flex-direction: column; }
+    }
+
+    /* Tablet and small laptop: labels fold away and the rail keeps every destination. */
+    @media (max-width: 1120px) {
+      :host { grid-template-columns: 60px minmax(0, 1fr); }
+      .rail { padding-inline: 8px; align-items: center; }
+      .word, .text, .id { display: none; }
+      .brand { padding-inline: 0; }
+      nav a { padding: 9px; }
+      nav a:hover { transform: none; }
+      .who { flex-direction: column; }
+      .toggle { display: none; }
+    }
+    @media (max-width: 720px) {
+      :host { display: block; }
+      .rail { position: static; align-items: stretch; height: auto; padding: 8px 12px; border-right: 0; border-bottom: 1.5px solid var(--border); }
+      .brand { padding: 2px 0; }
+      .word { display: inline; }
+      .menu { display: inline-grid; }
+      nav, .who { display: none; }
+      .open nav, .open .who { display: flex; }
+      .open .text, .open .id { display: inline-flex; }
+      .open nav { margin-top: 6px; }
+      .open .who { flex-direction: row; margin-top: 8px; }
+    }
+  `,
+})
+export class Shell implements OnInit, OnDestroy {
+  protected readonly auth = inject(AuthService);
+  /** In the desktop app, project files opened from Explorer arrive here once someone is signed in. */
+  protected readonly desktop = inject(DesktopFiles);
+
+  ngOnInit(): void {
+    void this.desktop.start();
+  }
+
+  ngOnDestroy(): void {
+    this.desktop.pause();
+  }
+
+  protected readonly layout = inject(LayoutState);
+  private readonly router = inject(Router);
+  protected readonly nav = NAV;
+  protected readonly menuOpen = signal(false);
+
+  protected signOut(): void {
+    this.auth.logout().subscribe(() => void this.router.navigate(['/login']));
+  }
+}

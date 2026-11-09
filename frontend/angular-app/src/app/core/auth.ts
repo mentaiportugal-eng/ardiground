@@ -1,0 +1,67 @@
+import { HttpClient, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { computed, inject, Injectable, signal } from '@angular/core';
+import { CanActivateFn, Router } from '@angular/router';
+import { catchError, firstValueFrom, Observable, of, tap, throwError } from 'rxjs';
+import { API, AuthStatus } from './api';
+
+const ME_URL = `${API}/auth/me`;
+
+@Injectable({ providedIn: 'root' })
+export class AuthService {
+  private readonly http = inject(HttpClient);
+  private readonly status = signal<AuthStatus | null>(null);
+
+  readonly user = computed(() => this.status()?.user ?? null);
+  readonly githubConfigured = computed(() => this.status()?.github_configured ?? false);
+  readonly apiUnavailable = signal(false);
+
+  load(): Observable<AuthStatus | null> {
+    return this.http.get<AuthStatus>(ME_URL).pipe(
+      tap((status) => {
+        this.apiUnavailable.set(false);
+        this.status.set(status);
+      }),
+      catchError(() => {
+        this.apiUnavailable.set(true);
+        this.status.set(null);
+        return of(null);
+      }),
+    );
+  }
+
+  logout(): Observable<void> {
+    return this.http.post<void>(`${API}/auth/logout`, {}).pipe(tap(() => this.clear()));
+  }
+
+  clear(): void {
+    this.status.set(null);
+  }
+}
+
+export const authGuard: CanActivateFn = async () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  const status = await firstValueFrom(auth.load());
+  return status?.authenticated ? true : router.createUrlTree(['/login']);
+};
+
+export const guestGuard: CanActivateFn = async () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  const status = await firstValueFrom(auth.load());
+  return status?.authenticated ? router.createUrlTree(['/dashboard']) : true;
+};
+
+export const sessionExpiredInterceptor: HttpInterceptorFn = (request, next) => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  return next(request).pipe(
+    catchError((error: unknown) => {
+      if (error instanceof HttpErrorResponse && error.status === 401 && request.url !== ME_URL) {
+        auth.clear();
+        void router.navigate(['/login'], { queryParams: { error: 'session_expired' } });
+      }
+      return throwError(() => error);
+    }),
+  );
+};

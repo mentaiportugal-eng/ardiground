@@ -1,0 +1,37 @@
+{
+  "schema": "ardiground.hardware-model/1",
+  "catalogue_slug": "arduino-modulino-buzzer",
+  "product_name": "Modulino Buzzer",
+  "manufacturer": "Arduino",
+  "model": "ABX00108",
+  "units": "metres in model.glb; millimetres in this file",
+  "model_origin": "Middle of the PCB, on its underside. +X and -glTF Z match the store top-down photo.",
+  "pcb_mm": {
+    "width": 25.36,
+    "height": 41.0,
+    "thickness": 1.61,
+    "status": "from official CAD data"
+  },
+  "overall_mm": [
+    25.36,
+    41.0,
+    4.64
+  ],
+  "parts": 36,
+  "triangles": 8692,
+  "geometry": "Arduino's official STEP model, converted without changing its geometry.",
+  "printed_labels": "Redrawn as vector text from the store photo; only readable text. Positions are measured from the photo (about +/-0.5 mm).",
+  "provenance": {
+    "cad": "https://raw.githubusercontent.com/arduino/docs-content/main/content/hardware/modulino/modulino-nodes/modulino-buzzer/downloads/ABX00108-step.zip",
+    "cad_licence": "CC BY-SA 4.0",
+    "credit": "Arduino",
+    "visual_reference": "https://store.arduino.cc/collections/modulino/products/modulino-buzzer",
+    "visual_reference_note": "Viewed to read labels and sample colours. Not stored or redistributed here."
+  },
+  "web_path": "models/hardware/arduino-modulino-buzzer.glb",
+  "verification": {
+    "status": "official_cad",
+    "compared_with_store_photo": "visually, top-down"
+  },
+  "trademark_note": "The Arduino name and logo appear because they are printed on the real board. Review Arduino's trademark policy before a commercial launch."
+}

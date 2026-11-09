@@ -1,0 +1,273 @@
+"""Canonical project specification: the single document every module reads and updates.
+
+Later phases add circuit, simulation and enclosure sections as new schema versions, with a
+migration registered in MIGRATIONS. `shared/project-schemas/` holds the exported JSON Schema.
+"""
+
+import re
+from collections.abc import Callable
+from typing import Annotated, Any, Literal, Self
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+
+CURRENT_SCHEMA_VERSION = 1
+BOARD_INSTANCE_ID = "board"
+
+Slug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]{0,79}$")]
+InstanceId = Annotated[str, StringConstraints(pattern=r"^[a-zA-Z][a-zA-Z0-9_-]{0,39}$")]
+ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+_SAFE_PATH = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$")
+
+
+class SpecModel(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Requirements(SpecModel):
+    summary: str = Field(default="", max_length=4000)
+    original_prompt: str | None = Field(default=None, max_length=4000)
+    functional: list[ShortText] = Field(default_factory=list, max_length=100)
+    constraints: list[ShortText] = Field(default_factory=list, max_length=100)
+
+
+class BoardSelection(SpecModel):
+    slug: Slug
+    rationale: str | None = Field(default=None, max_length=1000)
+
+
+class ComponentInstance(SpecModel):
+    instance_id: InstanceId
+    slug: Slug
+    quantity: int = Field(default=1, ge=1, le=1000)
+    purpose: str | None = Field(default=None, max_length=500)
+
+
+class PinRef(SpecModel):
+    instance_id: InstanceId
+    pin: ShortText
+    # Selects one physical unit of a component with quantity above 1. Zero-based.
+    unit: int = Field(default=0, ge=0, le=999)
+
+
+SignalType = Literal["power", "ground", "i2c", "spi", "uart", "digital", "analog"]
+
+
+class Connection(SpecModel):
+    source: PinRef
+    target: PinRef
+    net: str | None = Field(default=None, max_length=64)
+    signal: str | None = Field(default=None, max_length=64)
+    signal_type: SignalType | None = None
+    wire_color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+    voltage: float | None = Field(default=None, ge=0, le=60)
+    constraints: list[ShortText] = Field(default_factory=list, max_length=10)
+
+
+class SourceFile(SpecModel):
+    path: str = Field(min_length=1, max_length=255)
+    content: str = Field(default="", max_length=200_000)
+
+    @model_validator(mode="after")
+    def path_is_relative_and_safe(self) -> Self:
+        if not _SAFE_PATH.match(self.path) or ".." in self.path:
+            raise ValueError("path must be a relative path without parent traversal")
+        return self
+
+
+class LibraryDependency(SpecModel):
+    name: ShortText
+    version: str | None = Field(default=None, max_length=40)
+
+
+class Firmware(SpecModel):
+    files: list[SourceFile] = Field(default_factory=list, max_length=100)
+    libraries: list[LibraryDependency] = Field(default_factory=list, max_length=100)
+    setup_instructions: list[ShortText] = Field(default_factory=list, max_length=40)
+
+
+class CanvasPosition(SpecModel):
+    x: float = Field(ge=-20_000, le=20_000)
+    y: float = Field(ge=-20_000, le=20_000)
+    rotation: Literal[0, 90, 180, 270] = 0
+
+
+class CircuitLayout(SpecModel):
+    """Where parts sit on the circuit canvas, keyed by `instance_id:unit`. Purely visual."""
+
+    positions: dict[str, CanvasPosition] = Field(default_factory=dict, max_length=2000)
+    show_breadboard: bool = False
+
+
+HexColor = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$")]
+Millimetres = Annotated[float, Field(gt=0, le=1000)]
+
+
+class EnclosureColors(SpecModel):
+    case: HexColor = "#eae2b7"
+    button: HexColor = "#f77f00"
+    display_frame: HexColor = "#003049"
+    accent: HexColor = "#fcbf49"
+
+
+class EnclosureCutout(SpecModel):
+    label: ShortText
+    face: Literal["top", "front", "back", "left", "right"]
+    offset_u_mm: float = Field(ge=-1000, le=1000)
+    offset_v_mm: float = Field(ge=-1000, le=1000)
+    width_mm: Millimetres
+    height_mm: Millimetres
+
+
+Vec3 = tuple[float, float, float]
+Face = Literal["front", "back", "left", "right"]
+
+
+class FacePick(SpecModel):
+    point: Vec3
+    normal: Vec3
+
+
+class EdgePick(SpecModel):
+    a: Vec3
+    b: Vec3
+    n1: Vec3
+    n2: Vec3
+
+
+class ModelFeature(SpecModel):
+    """One step in rebuilding the solid. The ordered list is the editable design history."""
+
+    id: InstanceId
+    name: ShortText
+    kind: Literal["primitive", "opening", "extrude", "inset", "chamfer", "fillet"]
+    body: Literal["case", "lid", "free"] = "case"
+    operation: Literal["add", "subtract"] = "add"
+    shape: Literal["box", "cylinder", "rounded_box", "standoff", "bracket", "prism"] = "box"
+    position: Vec3 = (0.0, 0.0, 0.0)
+    rotation: Vec3 = (0.0, 0.0, 0.0)
+    size: Vec3 = (10.0, 10.0, 10.0)
+    sides: int = Field(default=6, ge=3, le=64)
+    color: HexColor | None = None
+    material: str = Field(default="PLA", max_length=40)
+    group: str | None = Field(default=None, max_length=40)
+    suppressed: bool = False
+    opening_kind: Literal["generic", "connector", "display", "button", "vent"] | None = None
+    component: str | None = Field(default=None, max_length=60)
+    face: FacePick | None = None
+    edge: EdgePick | None = None
+    distance: float = Field(default=0.0, ge=-500, le=500)
+    inset: float = Field(default=0.0, ge=0, le=200)
+
+    @model_validator(mode="after")
+    def sane_geometry(self) -> Self:
+        if any(abs(v) > 2000 for v in self.position) or any(not 0 < v <= 1000 for v in self.size):
+            raise ValueError("feature position or size is out of range")
+        if self.kind in ("extrude", "inset") and self.face is None:
+            raise ValueError(f"a {self.kind} feature needs a face")
+        if self.kind in ("chamfer", "fillet") and (self.edge is None or self.distance <= 0):
+            raise ValueError(f"a {self.kind} feature needs an edge and a positive distance")
+        return self
+
+
+class ComponentOverride(SpecModel):
+    """A person's change to one part inside the case. Unset fields keep the automatic layout."""
+
+    key: str = Field(max_length=60)
+    x: float | None = Field(default=None, ge=-1000, le=1000)
+    z: float | None = Field(default=None, ge=-1000, le=1000)
+    mount: Literal["floor", "lid"] | None = None
+    length_mm: Millimetres | None = None
+    width_mm: Millimetres | None = None
+    height_mm: Millimetres | None = None
+    connector_face: Face | None = None
+    opening: bool = True
+
+
+class EnclosureConfig(SpecModel):
+    """Parametric enclosure. Null outer sizes are derived from recorded part dimensions."""
+
+    style: Literal["minimal", "rounded", "compact", "industrial", "custom"] = "rounded"
+    colors: EnclosureColors = Field(default_factory=EnclosureColors)
+    width_mm: Millimetres | None = None
+    height_mm: Millimetres | None = None
+    depth_mm: Millimetres | None = None
+    wall_mm: float = Field(default=2.4, ge=0.8, le=10)
+    clearance_mm: float = Field(default=2.0, ge=0, le=30)
+    mount_hole_mm: float = Field(default=3.0, ge=1, le=10)
+    ventilation: bool = False
+    cutouts: list[EnclosureCutout] = Field(default_factory=list, max_length=40)
+    base_mm: float = Field(default=2.4, ge=0.8, le=20)
+    lid_mm: float = Field(default=3.0, ge=0.8, le=20)
+    corner_radius_mm: float | None = Field(default=None, ge=0.05, le=100)
+    front_slope_deg: float = Field(default=0.0, ge=0, le=45)
+    screw_length_mm: float = Field(default=8.0, gt=0, le=60)
+    mount_holes: bool = True
+    features: list[ModelFeature] = Field(default_factory=list, max_length=300)
+    overrides: list[ComponentOverride] = Field(default_factory=list, max_length=200)
+
+    @model_validator(mode="after")
+    def unique_feature_ids(self) -> Self:
+        ids = [f.id for f in self.features]
+        if len(ids) != len(set(ids)):
+            raise ValueError("feature ids must be unique")
+        return self
+
+
+class Documentation(SpecModel):
+    notes: str = Field(default="", max_length=50_000)
+    assumptions: list[ShortText] = Field(default_factory=list, max_length=100)
+    warnings: list[ShortText] = Field(default_factory=list, max_length=100)
+
+
+class ProjectSpec(SpecModel):
+    schema_version: Literal[1] = 1
+    requirements: Requirements = Field(default_factory=Requirements)
+    board: BoardSelection | None = None
+    components: list[ComponentInstance] = Field(default_factory=list, max_length=500)
+    connections: list[Connection] = Field(default_factory=list, max_length=2000)
+    firmware: Firmware = Field(default_factory=Firmware)
+    documentation: Documentation = Field(default_factory=Documentation)
+    circuit_layout: CircuitLayout = Field(default_factory=CircuitLayout)
+    enclosure: EnclosureConfig | None = None
+    # Validation items a person has reviewed and accepted, by check key.
+    confirmed_checks: list[str] = Field(default_factory=list, max_length=200)
+
+    @model_validator(mode="after")
+    def references_are_consistent(self) -> Self:
+        ids = [c.instance_id for c in self.components]
+        if len(ids) != len(set(ids)):
+            raise ValueError("component instance_id values must be unique")
+        if BOARD_INSTANCE_ID in ids:
+            raise ValueError(f"'{BOARD_INSTANCE_ID}' is reserved for the selected board")
+        known = set(ids)
+        if self.board is not None:
+            known.add(BOARD_INSTANCE_ID)
+        for connection in self.connections:
+            for end in (connection.source, connection.target):
+                if end.instance_id not in known:
+                    raise ValueError(f"connection references unknown instance '{end.instance_id}'")
+        paths = [f.path for f in self.firmware.files]
+        if len(paths) != len(set(paths)):
+            raise ValueError("firmware file paths must be unique")
+        return self
+
+
+# Maps a schema version to the function upgrading a raw document to the next version.
+MIGRATIONS: dict[int, Callable[[dict[str, Any]], dict[str, Any]]] = {}
+
+
+class UnsupportedSpecVersion(ValueError):
+    pass
+
+
+def upgrade_spec(raw: dict[str, Any]) -> ProjectSpec:
+    """Bring a stored document to the current version and validate it."""
+    document = dict(raw)
+    version = document.get("schema_version")
+    while version != CURRENT_SCHEMA_VERSION:
+        step = MIGRATIONS.get(version) if isinstance(version, int) else None
+        if step is None:
+            raise UnsupportedSpecVersion(f"no migration from schema_version {version!r}")
+        document = step(document)
+        version = document.get("schema_version")
+    return ProjectSpec.model_validate(document)

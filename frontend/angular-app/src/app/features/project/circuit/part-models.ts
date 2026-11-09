@@ -1,0 +1,240 @@
+import {
+  BoxGeometry,
+  BufferGeometry,
+  CanvasTexture,
+  CylinderGeometry,
+  DoubleSide,
+  Group,
+  Material,
+  Mesh,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  RingGeometry,
+  Sprite,
+  SpriteMaterial,
+  SRGBColorSpace,
+  Texture,
+} from 'three';
+import { COLON_X, colonOn, DIGIT_X, DIGIT_Y, SEGMENT_PATHS } from './seven-segment';
+
+/** The canvas draws the Uno at true size at this scale, so canvas layouts convert directly to mm. */
+export const UNITS_PER_MM = 5.5;
+export const MODULE_PIN_TOP_MM = 12;
+export const HIGHLIGHT = 0xf77f00;
+const BOARD_LENGTH_MM = 68.58;
+const BOARD_WIDTH_MM = 53.34;
+
+/** What the part shapes need to know: the same footprint the 2D artwork is drawn from. */
+export interface ModelUnit {
+  key: string;
+  art: string;
+  width: number;
+  height: number;
+  pins: { x: number; y: number }[];
+}
+
+/** The handles a running simulation changes on one part. */
+export interface LiveHandles {
+  led?: { material: MeshStandardMaterial; halo: Sprite };
+  cap?: { mesh: Mesh; y: number };
+  draw?: (segments: readonly number[] | null, brightness: number) => void;
+  rings?: Mesh[];
+}
+
+/** A pin's place relative to the middle of its unrotated part, in mm. */
+export function pinLocalMm(unit: Pick<ModelUnit, 'art' | 'width' | 'height'>, pin: { x: number; y: number }): { x: number; z: number } {
+  if (unit.art === 'uno') {
+    // Header positions from Arduino's board file, keyed by where the footprint draws each pin.
+    const top = pin.y < unit.height / 2;
+    let boardX: number;
+    if (top) boardX = pin.x > 240 ? 63.5 - ((352 - pin.x) / 14) * 2.54 : 41.656 - ((232 - pin.x) / 14) * 2.54;
+    else boardX = pin.x >= 244 ? 50.8 + ((pin.x - 244) / 14) * 2.54 : 30.48 + ((pin.x - 130) / 14) * 2.54;
+    const boardY = top ? 50.8 : 2.54;
+    return { x: boardX - BOARD_LENGTH_MM / 2, z: BOARD_WIDTH_MM / 2 - boardY };
+  }
+  return { x: (pin.x - unit.width / 2) / UNITS_PER_MM, z: (pin.y - unit.height / 2) / UNITS_PER_MM };
+}
+
+/** Builds the 3D stand-ins for parts that have no detailed model. */
+export class PartBuilder {
+  readonly handles = new Map<string, LiveHandles>();
+  private readonly haloTextures = new Map<string, Texture>();
+
+  dispose(): void {
+    this.haloTextures.forEach((texture) => texture.dispose());
+    this.haloTextures.clear();
+  }
+
+  halo(colour: string, size: number): Sprite {
+    let texture = this.haloTextures.get(colour);
+    if (!texture) {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 128;
+      const g = canvas.getContext('2d')!;
+      const glow = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+      glow.addColorStop(0, colour);
+      glow.addColorStop(1, 'transparent');
+      g.fillStyle = glow;
+      g.fillRect(0, 0, 128, 128);
+      texture = new CanvasTexture(canvas);
+      texture.colorSpace = SRGBColorSpace;
+      this.haloTextures.set(colour, texture);
+    }
+    const sprite = new Sprite(new SpriteMaterial({ map: texture, transparent: true, depthWrite: false }));
+    sprite.scale.setScalar(size);
+    sprite.visible = false;
+    return sprite;
+  }
+
+  solid(color: number | string, roughness = 0.6, metalness = 0): MeshStandardMaterial {
+    return new MeshStandardMaterial({ color, roughness, metalness });
+  }
+
+  add(part: Group, geometry: BufferGeometry, material: Material, x: number, y: number, z: number): Mesh {
+    const mesh = new Mesh(geometry, material);
+    mesh.position.set(x, y, z);
+    part.add(mesh);
+    return mesh;
+  }
+
+  slab(part: Group, w: number, d: number, y: number, h: number, color: number | string, x = 0, z = 0, roughness = 0.6, metalness = 0): void {
+    this.add(part, new BoxGeometry(w, h, d), this.solid(color, roughness, metalness), x, y + h / 2, z);
+  }
+
+  can(part: Group, r: number, y: number, h: number, color: number | string, x = 0, z = 0, roughness = 0.5, metalness = 0): void {
+    this.add(part, new CylinderGeometry(r, r, h, 32), this.solid(color, roughness, metalness), x, y + h / 2, z);
+  }
+
+  /** A recognisable stand-in, drawn from the same footprint as the 2D artwork. */
+  simplified(part: Group, unit: ModelUnit): void {
+    const w = unit.width / UNITS_PER_MM;
+    const d = unit.height / UNITS_PER_MM;
+    const pcbY = 8;
+    const pins = unit.pins.map((p) => pinLocalMm(unit, p));
+    switch (unit.art) {
+      case 'led': {
+        const z = pins[0]?.z ?? 0;
+        const lens = this.solid('#c41f1f', 0.25);
+        this.add(part, new CylinderGeometry(2.5, 2.5, 5.5, 28), lens, 0, 15.75, z);
+        this.add(part, new CylinderGeometry(0.9, 2.5, 2.2, 28), lens, 0, 19.6, z);
+        this.can(part, 3, 12, 1, '#b81f1f', 0, z, 0.3);
+        for (const p of pins) this.slab(part, 0.5, 0.5, 0, 12, '#c9c5b8', p.x, p.z, 0.4, 1);
+        const halo = this.halo('#ff3a2a', 26);
+        halo.position.set(0, 17, z);
+        part.add(halo);
+        this.handles.set(unit.key, { led: { material: lens, halo } });
+        return;
+      }
+      case 'button': {
+        this.slab(part, 12, 12, 0.5, 3.5, '#b6bdc3', 0, 0, 0.4, 0.8);
+        const capY = 5.3;
+        const cap = this.add(part, new CylinderGeometry(3.5, 3.5, 2.6, 32), this.solid('#1d1f22', 0.5), 0, capY, 0);
+        for (const p of pins) this.slab(part, Math.abs(p.x) || 1, 1.2, 0.3, 0.5, '#c9c5b8', p.x / 2, p.z, 0.4, 1);
+        this.handles.set(unit.key, { cap: { mesh: cap, y: capY } });
+        return;
+      }
+      case 'buzzer': {
+        this.can(part, 7.6, 0.6, 9, '#17191b', 0, 0, 0.45);
+        this.can(part, 4.9, 9.6, 0.2, '#2a2d30', 0, 0, 0.5);
+        this.can(part, 1.1, 9.8, 0.1, '#b08d3c', 0, 0, 0.35, 1);
+        for (const p of pins) this.slab(part, 0.6, 0.6, 0, 1, '#c9c5b8', p.x, p.z, 0.4, 1);
+        const rings = [0, 1, 2].map(() => {
+          const ring = new Mesh(new RingGeometry(7.4, 8, 40), new MeshBasicMaterial({ color: HIGHLIGHT, transparent: true, side: DoubleSide, depthWrite: false }));
+          ring.rotation.x = -Math.PI / 2;
+          ring.position.y = 10.6;
+          ring.visible = false;
+          part.add(ring);
+          return ring;
+        });
+        this.handles.set(unit.key, { rings });
+        return;
+      }
+    }
+    const colour = unit.art === 'esp32' ? '#1a1d1f' : unit.art === 'mega' ? '#0d7c86' : unit.art === 'pico' ? '#1d7a4c' : '#1461a3';
+    this.slab(part, w, d, pcbY, 1.6, colour);
+    const top = pcbY + 1.6;
+    for (const p of pins) this.slab(part, 0.64, 0.64, 0, MODULE_PIN_TOP_MM, '#c9a85c', p.x, p.z, 0.35, 1);
+    switch (unit.art) {
+      case 'tm1637':
+        this.handles.set(unit.key, { draw: this.display(part, top) });
+        break;
+      case 'oled':
+      case 'tft':
+        this.slab(part, w * 0.86, d * 0.7, top, 1.4, '#0c0f12', 0, d * 0.05, 0.2);
+        break;
+      case 'sonar':
+        for (const side of [-1, 1]) {
+          this.can(part, 8, top, 12, '#b6bdc3', side * (w / 2 - 10.5), -1.6, 0.35, 0.9);
+          this.can(part, 6, top + 12, 0.1, '#3f454a', side * (w / 2 - 10.5), -1.6);
+        }
+        break;
+      case 'dht':
+        this.slab(part, w * 0.9, d * 0.8, top, 7.5, '#e6e4dc', 0, -d * 0.06);
+        break;
+      case 'esp32':
+      case 'nano':
+      case 'pico':
+      case 'mega':
+        this.slab(part, w * 0.4, Math.min(d * 0.25, w * 0.4), top, 1.2, '#17191b', 0, 0);
+        this.slab(part, 8, 7, top, 3.2, '#c9cfd4', 0, unit.art === 'esp32' ? d / 2 - 3 : -d / 2 + 3, 0.35, 0.9);
+        break;
+      default:
+        this.slab(part, Math.min(11, w * 0.5), 4.5, top, 1.2, '#17191b', 0, -d / 2 + 6);
+    }
+  }
+
+  /** The module's window, using the same digit geometry as the 2D artwork. */
+  private display(part: Group, y: number): (segments: readonly number[] | null, brightness: number) => void {
+    const scale = 2;
+    const left = 18;
+    const top = 14;
+    const canvas = document.createElement('canvas');
+    canvas.width = 195 * scale;
+    canvas.height = 84 * scale;
+    const g = canvas.getContext('2d')!;
+    const texture = new CanvasTexture(canvas);
+    texture.colorSpace = SRGBColorSpace;
+    const shapes = SEGMENT_PATHS.map((d) => new Path2D(d));
+    let drawn = '';
+    const draw = (segments: readonly number[] | null, brightness: number) => {
+      const key = `${segments?.join() ?? ''}/${brightness}`;
+      if (key === drawn) return;
+      drawn = key;
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.globalAlpha = 1;
+      g.shadowBlur = 0;
+      g.fillStyle = '#0b0c0d';
+      g.fillRect(0, 0, canvas.width, canvas.height);
+      const on = 0.6 + brightness * 0.057;
+      const paint = (lit: boolean) => {
+        g.globalAlpha = lit ? on : 1;
+        g.fillStyle = lit ? '#ff3b30' : '#2a1110';
+        g.shadowColor = '#ff3b30';
+        g.shadowBlur = lit ? 12 : 0;
+      };
+      DIGIT_X.forEach((x, digit) => {
+        g.setTransform(scale, 0, 0, scale, (x - left) * scale, (DIGIT_Y - top) * scale);
+        shapes.forEach((shape, bit) => {
+          paint(Boolean(segments && (segments[digit] >> bit) & 1));
+          g.fill(shape);
+        });
+      });
+      g.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
+      paint(Boolean(segments && colonOn(segments)));
+      for (const offset of [18, 44]) {
+        g.beginPath();
+        g.arc(COLON_X, DIGIT_Y + offset, 3.5, 0, Math.PI * 2);
+        g.fill();
+      }
+      texture.needsUpdate = true;
+    };
+    draw(null, 0);
+    const side = this.solid('#101214');
+    // Unlit, so the digits stay bright whatever the view's lighting.
+    const face = new MeshBasicMaterial({ map: texture });
+    const mesh = new Mesh(new BoxGeometry(195 / UNITS_PER_MM, 6, 84 / UNITS_PER_MM), [side, side, face, side, side, side]);
+    mesh.position.set(0, y + 3, -10 / UNITS_PER_MM);
+    part.add(mesh);
+    return draw;
+  }
+}

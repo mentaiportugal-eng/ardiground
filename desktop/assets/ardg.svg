@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- The .ardg document icon: a page with a folded corner, the Ardiground chip and the extension. -->
+  <path d="M13 4h27l13 13v41a2 2 0 0 1-2 2H13a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" fill="#eae2b7" stroke="#00263b" stroke-width="2"/>
+  <path d="M40 4v11a2 2 0 0 0 2 2h11" fill="#d8cf9e" stroke="#00263b" stroke-width="2" stroke-linejoin="round"/>
+  <rect x="17" y="15" width="22" height="22" rx="4" fill="#00263b"/>
+  <path d="M22.5 21.3 33.3 21l.2 10.8-10.9.2-.1-10.7Z" stroke="#eae2b7" stroke-width="1.8" stroke-linejoin="round"/>
+  <path d="M25.3 21v-2.7M30.6 21v-2.7M25.3 31.9v2.7M30.6 31.9v2.7M22.4 24h-2.7M22.4 29.1h-2.7M33.4 24h2.7M33.4 29.1h2.7" stroke="#eae2b7" stroke-width="1.8" stroke-linecap="round"/>
+  <circle cx="28" cy="26.5" r="3" fill="#f77f00"/>
+  <rect x="15" y="43" width="34" height="11" rx="3" fill="#f77f00"/>
+  <text x="32" y="51.6" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-weight="800" font-size="8.6" fill="#00263b">ARDG</text>
+</svg>

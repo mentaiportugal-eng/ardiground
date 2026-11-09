@@ -1,0 +1,17 @@
+.env
+*.env.local
+__pycache__/
+*.pyc
+.venv/
+.devdata/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+*.egg-info/
+node_modules/
+dist/
+.angular/
+test-results/
+playwright-report/
+backend/.tools/

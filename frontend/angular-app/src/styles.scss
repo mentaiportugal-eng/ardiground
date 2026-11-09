@@ -1,0 +1,563 @@
+@import '@fontsource-variable/inter/index.css';
+@import '@fontsource-variable/jetbrains-mono/index.css';
+@import '@fontsource/kalam/400.css';
+@import '@fontsource/kalam/700.css';
+
+/*
+ * Ardiground design tokens. Brand colours are exact; everything else is mixed from them so
+ * the palette stays closed. Red is too dark to read as text on Deep Space Blue, so errors use
+ * --danger as a marker or fill and --danger-ink (red mixed with Vanilla) for words.
+ */
+:root {
+  color-scheme: dark;
+
+  --deep-space: #003049;
+  --flag-red: #d62828;
+  --tangerine: #f77f00;
+  --sunflower: #fcbf49;
+  --vanilla: #eae2b7;
+
+  --success: #22c55e;
+  --error: #dc2626;
+  --info: #38bdf8;
+
+  --bg: var(--deep-space);
+  --bg-2: #00263b;
+  --surface: #0f3d55;
+  --surface-2: #1d4a5e;
+  --paper: var(--vanilla);
+  --ink: #00263b;
+  --border: rgb(234 226 183 / 24%);
+  --border-strong: rgb(234 226 183 / 46%);
+  --text: var(--vanilla);
+  --text-2: rgb(234 226 183 / 80%);
+  --text-3: rgb(234 226 183 / 64%);
+  --accent: var(--tangerine);
+  --accent-dim: rgb(247 127 0 / 16%);
+  --gold: var(--sunflower);
+  --gold-dim: rgb(252 191 73 / 15%);
+  --ok: var(--success);
+  --danger: var(--flag-red);
+  --danger-ink: #e78f7c;
+  /* Selected text looks marked with a highlighter: Sunflower on dark, Tangerine on Vanilla paper. */
+  --highlight: var(--sunflower);
+  --highlight-on-paper: rgb(247 127 0 / 42%);
+
+  --sans: 'Inter Variable', system-ui, sans-serif;
+  --mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --hand: 'Kalam', 'Segoe Print', cursive;
+
+  /* Slightly uneven corners read as drawn by hand without hurting legibility. */
+  --radius: 10px 4px 9px 5px / 5px 9px 4px 10px;
+  --radius-lg: 18px 7px 22px 8px / 8px 20px 7px 18px;
+  --radius-pill: 255px 22px 225px 22px / 22px 225px 22px 255px;
+
+  --ease: cubic-bezier(0.22, 0.8, 0.3, 1);
+  --fast: 130ms;
+  --medium: 220ms;
+
+  --squiggle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='6'%3E%3Cpath d='M0 3c6-3 10-3 16 0s10 3 16 0 10-3 16 0' fill='none' stroke='%23eae2b7' stroke-opacity='.35' stroke-width='1.3'/%3E%3C/svg%3E");
+  --underline: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 9' preserveAspectRatio='none'%3E%3Cpath d='M2 6C40 2 72 7 104 4s64-3 94 1' fill='none' stroke='%23f77f00' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E");
+  --paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .92 0 0 0 0 .89 0 0 0 0 .72 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+::selection {
+  background: var(--highlight);
+  color: var(--ink);
+}
+
+body {
+  background: var(--bg) var(--paper-grain);
+  color: var(--text);
+  font: 14px/1.5 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+h1 {
+  font: 700 32px/1.15 var(--hand);
+}
+
+h2 {
+  font: 700 19px/1.25 var(--hand);
+}
+
+h3 {
+  font: 600 15px/1.3 var(--sans);
+}
+
+a {
+  color: var(--gold);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+:focus-visible {
+  outline: 2px solid var(--sunflower);
+  outline-offset: 2px;
+}
+
+.mono {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.hand {
+  font-family: var(--hand);
+}
+
+.muted {
+  color: var(--text-2);
+}
+
+.faint {
+  color: var(--text-3);
+}
+
+.small {
+  font-size: 12px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* An underline drawn with a pen, for the one heading on a page that deserves it. */
+.scribble {
+  display: inline-block;
+  padding-bottom: 8px;
+  background: var(--underline) left bottom / 100% 9px no-repeat;
+}
+
+.squiggle {
+  height: 6px;
+  border: 0;
+  background: var(--squiggle) repeat-x;
+}
+
+.page {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 28px 32px 56px;
+}
+
+.page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 24px;
+}
+
+.page-head p {
+  margin-top: 6px;
+  color: var(--text-2);
+}
+
+/* Buttons sit on a flat ink offset, like a sticker, rather than a soft shadow. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: 500 13px var(--sans);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--fast) var(--ease),
+    border-color var(--fast) var(--ease),
+    transform var(--fast) var(--ease),
+    box-shadow var(--fast) var(--ease);
+}
+
+.btn:hover:not(:disabled) {
+  border-color: var(--text);
+  background: var(--surface-2);
+  text-decoration: none;
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.btn-primary {
+  border-color: var(--ink);
+  background: var(--tangerine);
+  box-shadow: 2px 3px 0 var(--ink);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.btn-primary:hover:not(:disabled) {
+  border-color: var(--ink);
+  background: var(--sunflower);
+}
+
+.btn-primary:active:not(:disabled) {
+  box-shadow: 1px 1px 0 var(--ink);
+  transform: translate(1px, 2px);
+}
+
+.btn-danger:hover:not(:disabled) {
+  border-color: var(--flag-red);
+  background: var(--flag-red);
+  color: #fff;
+}
+
+.icon-btn {
+  display: inline-grid;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  place-items: center;
+  border: 1.5px solid transparent;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text-2);
+  cursor: pointer;
+  transition:
+    background-color var(--fast) var(--ease),
+    color var(--fast) var(--ease);
+}
+
+.icon-btn:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.icon-btn.on {
+  border-color: var(--ink);
+  background: var(--tangerine);
+  color: var(--ink);
+}
+
+.icon-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field > span,
+.label {
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+input,
+textarea,
+select {
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-2);
+  color: var(--text);
+  font: 14px/1.45 var(--sans);
+  transition: border-color var(--fast) var(--ease);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-3);
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  border-color: var(--tangerine);
+  outline: none;
+}
+
+input[type='color'] {
+  padding: 2px;
+  cursor: pointer;
+}
+
+textarea {
+  resize: vertical;
+}
+
+/* Selects use a sketched chevron everywhere. Where the browser supports a customisable select,
+   the open list is drawn in the design system too; elsewhere it falls back to the system list. */
+select:not([multiple]):not([size]) {
+  appearance: none;
+  padding-right: 32px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1.2 1.6c1.6 1.4 3 2.9 4.7 4.6 1.6-1.6 3.1-3.1 4.9-4.7' fill='none' stroke='%23eae2b7' stroke-opacity='.8' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-position: right 11px center;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+select option {
+  background: var(--bg-2);
+  color: var(--text);
+}
+
+@supports (appearance: base-select) {
+  select:not([multiple]):not([size]),
+  select:not([multiple]):not([size])::picker(select) {
+    appearance: base-select;
+  }
+
+  select:not([multiple]):not([size]) {
+    display: flex;
+    align-items: center;
+    background-image: none;
+  }
+
+  select:not([multiple]):not([size]):hover {
+    border-color: var(--border-strong);
+  }
+
+  select:not([multiple]):not([size])::picker-icon {
+    content: '';
+    width: 12px;
+    height: 8px;
+    margin-left: auto;
+    background: currentColor;
+    color: var(--text-2);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1.2 1.6c1.6 1.4 3 2.9 4.7 4.6 1.6-1.6 3.1-3.1 4.9-4.7' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+    transition: rotate var(--medium) var(--ease);
+  }
+
+  select:not([multiple]):not([size]):open {
+    border-color: var(--tangerine);
+  }
+
+  select:not([multiple]):not([size]):open::picker-icon {
+    rotate: 180deg;
+    color: var(--tangerine);
+  }
+
+  select:not([multiple]):not([size])::picker(select) {
+    margin-block: 6px;
+    padding: 5px;
+    border: 1.5px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    background: var(--bg-2);
+    color: var(--text);
+    box-shadow: 0 14px 34px rgb(0 0 0 / 38%);
+    opacity: 0;
+    translate: 0 -4px;
+    transition: opacity var(--medium) var(--ease), translate var(--medium) var(--ease), overlay var(--medium) allow-discrete, display var(--medium) allow-discrete;
+  }
+
+  select:not([multiple]):not([size]):open::picker(select) {
+    opacity: 1;
+    translate: 0 0;
+
+    @starting-style {
+      opacity: 0;
+      translate: 0 -4px;
+    }
+  }
+
+  select:not([multiple]):not([size]) option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 34px;
+    padding: 6px 10px;
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--text);
+    font: 14px/1.4 var(--sans);
+    cursor: pointer;
+    transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+  }
+
+  select:not([multiple]):not([size]) option:hover,
+  select:not([multiple]):not([size]) option:focus-visible {
+    background: var(--surface-2);
+    outline: none;
+  }
+
+  select:not([multiple]):not([size]) option:checked {
+    background: var(--accent-dim);
+    color: var(--sunflower);
+    font-weight: 600;
+  }
+
+  select:not([multiple]):not([size]) option::checkmark {
+    order: 1;
+    margin-left: auto;
+    color: var(--tangerine);
+  }
+
+  select:not([multiple]):not([size]) option:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  select::picker-icon,
+  select::picker(select) {
+    transition: none;
+  }
+}
+
+.panel {
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.panel-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 16px 9px;
+  background: var(--squiggle) left bottom repeat-x;
+}
+
+.panel-body {
+  padding: 14px 16px 16px;
+}
+
+.banner {
+  padding: 10px 14px;
+  border: 1.5px solid var(--border);
+  border-left-width: 5px;
+  border-radius: var(--radius);
+  background: var(--bg-2);
+}
+
+.banner-error {
+  border-left-color: var(--flag-red);
+}
+
+.banner-warn {
+  border-left-color: var(--sunflower);
+}
+
+.banner-info {
+  border-left-color: var(--info);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  height: 21px;
+  padding: 0 8px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--text-2);
+  font: 500 11px var(--mono);
+  white-space: nowrap;
+}
+
+.badge-ok {
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.badge-warn {
+  border-color: var(--sunflower);
+  color: var(--sunflower);
+}
+
+.badge-error {
+  border-color: var(--error);
+  background: var(--error);
+  color: #fff;
+}
+
+.badge-accent {
+  border-color: var(--tangerine);
+  color: var(--tangerine);
+}
+
+.badge-info {
+  border-color: var(--info);
+  color: var(--info);
+}
+
+.empty {
+  padding: 40px 24px;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  color: var(--text-2);
+  text-align: center;
+}
+
+.empty h2 {
+  margin-bottom: 4px;
+  color: var(--text);
+}
+
+.empty .btn {
+  margin-top: 16px;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+
+.enter {
+  animation: fade-up var(--medium) var(--ease);
+}
+
+@media (max-width: 720px) {
+  .page {
+    padding: 20px 16px 40px;
+  }
+
+  .page-head {
+    flex-direction: column;
+    gap: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

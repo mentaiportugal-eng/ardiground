@@ -1,0 +1,53 @@
+{
+  "name": "ardiground-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Ardiground for the desktop: the Ardiground workspace in its own window, with native .ardg project files.",
+  "author": "Ardiground",
+  "license": "UNLICENSED",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/",
+    "dist": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "44.9.3",
+    "electron-builder": "26.17.0"
+  },
+  "build": {
+    "appId": "app.ardiground.desktop",
+    "productName": "Ardiground",
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "fileAssociations": [
+      {
+        "ext": "ardg",
+        "name": "Ardiground project",
+        "description": "Ardiground project",
+        "mimeType": "application/vnd.ardiground.project+zip",
+        "role": "Editor",
+        "icon": "assets/ardg.ico"
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true
+    }
+  },
+  "allowScripts": {
+    "electron-winstaller": false
+  }
+}

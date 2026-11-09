@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'" />
+    <title>Ardiground</title>
+    <link rel="stylesheet" href="pages.css" />
+  </head>
+  <body>
+    <main class="card">
+      <img class="logo" src="../assets/icon.png" alt="" width="56" height="56" />
+      <h1>Connect to Ardiground</h1>
+      <p>Ardiground runs on a server. Enter its address to open your workspace. You can change it later from the File menu.</p>
+      <form id="form">
+        <label for="server">Server address</label>
+        <input id="server" name="server" type="text" placeholder="https://ardiground.example.com" autocomplete="url" spellcheck="false" required />
+        <p class="hint">For a server on this computer, use <button type="button" class="link" id="local">http://localhost:4200</button>.</p>
+        <p class="error" id="error" role="alert" hidden></p>
+        <button class="primary" type="submit">Connect</button>
+      </form>
+    </main>
+    <script src="setup.js"></script>
+  </body>
+</html>

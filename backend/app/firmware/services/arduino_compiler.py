@@ -1,0 +1,207 @@
+"""Compiles a project with Arduino CLI in a throwaway directory.
+
+The compiler reads user-supplied source, so this is only safe on an isolated host. Production
+refuses to run it unless COMPILE_SANDBOXED declares the deployment provides that isolation. The
+checks below stop accidental leaks through includes; they are not a sandbox.
+"""
+
+import base64
+import hashlib
+import json
+import logging
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import threading
+from collections.abc import Sequence
+from pathlib import Path, PurePosixPath
+
+from app.circuit.board_profiles import PROFILES
+from app.core.config import Settings
+from app.firmware.schemas.firmware import CompileResult
+from app.firmware.services.firmware_validator import main_file
+from app.schemas.project_spec import SourceFile
+
+logger = logging.getLogger(__name__)
+
+MAX_OUTPUT = 20_000
+_SUFFIXES = {".ino", ".h", ".hpp", ".c", ".cpp"}
+_CONCURRENT = threading.BoundedSemaphore(2)
+_FORBIDDEN = re.compile(
+    r'#\s*include\s*[<"]\s*(?:/|\\|[A-Za-z]:|[^>"]*\.\.)'
+    r"|\.incbin|__has_include|#\s*include_next|#\s*pragma\s+GCC\s+(?:system_header|poison)"
+)
+_SIZE = re.compile(r"^Sketch uses .*$", re.MULTILINE)
+_CORE_DIRS = {
+    "arduino:avr": ("arduino", "avr"),
+    "esp32:esp32": ("esp32", "esp32"),
+    "arduino:mbed_rp2040": ("arduino", "mbed_rp2040"),
+}
+
+
+def source_hash(board_slug: str, files: Sequence[SourceFile]) -> str:
+    body = json.dumps([board_slug, sorted((f.path, f.content) for f in files)])
+    return hashlib.sha256(body.encode()).hexdigest()
+
+
+def _binary(settings: Settings) -> Path | None:
+    configured = settings.arduino_cli_path
+    if not configured:
+        return None
+    resolved = shutil.which(configured)
+    return Path(resolved) if resolved else None
+
+
+def toolchain_reason(settings: Settings) -> str | None:
+    """Why compilation can't run on this server, or None if it can."""
+    if _binary(settings) is None:
+        return "Arduino CLI isn't configured on this server. Set ARDUINO_CLI_PATH."
+    if settings.environment == "production" and not settings.compile_sandboxed:
+        return "Compilation is off until this server runs it in an isolated environment."
+    return None
+
+
+def _data_env(binary: Path) -> dict[str, str]:
+    env = {
+        key: os.environ[key]
+        for key in ("PATH", "SYSTEMROOT", "TEMP", "TMP", "HOME", "USERPROFILE")
+        if key in os.environ
+    }
+    root = binary.parent
+    if (root / "data").is_dir():
+        env["ARDUINO_DIRECTORIES_DATA"] = str(root / "data")
+        env["ARDUINO_DIRECTORIES_DOWNLOADS"] = str(root / "downloads")
+        env["ARDUINO_DIRECTORIES_USER"] = str(root / "user")
+    return env
+
+
+def _core_missing(binary: Path, fqbn: str) -> bool:
+    data = binary.parent / "data"
+    if not data.is_dir():
+        return False
+    core = ":".join(fqbn.split(":")[:2])
+    vendor, architecture = _CORE_DIRS[core]
+    return not (data / "packages" / vendor / "hardware" / architecture).is_dir()
+
+
+def _reject(files: Sequence[SourceFile]) -> str | None:
+    for file in files:
+        path = PurePosixPath(file.path)
+        if len(path.parts) > 2 or path.suffix not in _SUFFIXES:
+            return f"{file.path} can't be compiled. Use .ino, .h, .c or .cpp files."
+        if _FORBIDDEN.search(file.content):
+            return f"{file.path} uses a construct that isn't allowed in a project build."
+    return None
+
+
+def compile_firmware(
+    settings: Settings, board_slug: str, files: Sequence[SourceFile]
+) -> CompileResult:
+    digest = source_hash(board_slug, files)
+    profile = PROFILES.get(board_slug)
+
+    def unavailable(message: str) -> CompileResult:
+        return CompileResult(status="unavailable", message=message, source_hash=digest)
+
+    reason = toolchain_reason(settings)
+    if reason:
+        return unavailable(reason)
+    if profile is None:
+        return unavailable("This board has no compile configuration.")
+    binary = _binary(settings)
+    assert binary is not None  # noqa: S101  # toolchain_reason returned None
+    if _core_missing(binary, profile.fqbn):
+        return unavailable(f"The toolchain for this board ({profile.fqbn}) isn't installed.")
+    main = main_file(list(files))
+    if main is None:
+        return CompileResult(
+            status="failed", message="There is no .ino sketch file.", source_hash=digest
+        )
+    rejected = _reject(files)
+    if rejected:
+        return CompileResult(status="failed", message=rejected, source_hash=digest)
+    if not _CONCURRENT.acquire(timeout=settings.compile_timeout_seconds):
+        return unavailable("The compiler is busy. Please try again shortly.")
+    try:
+        with tempfile.TemporaryDirectory(prefix="ardiground-build-") as tmp:
+            return _run(settings, binary, profile.fqbn, main, files, Path(tmp), digest)
+    finally:
+        _CONCURRENT.release()
+
+
+def _run(
+    settings: Settings,
+    binary: Path,
+    fqbn: str,
+    main: SourceFile,
+    files: Sequence[SourceFile],
+    root: Path,
+    digest: str,
+) -> CompileResult:
+    sketch = root / "sketch"
+    output_dir = root / "out"
+    sketch.mkdir()
+    for file in files:
+        target = sketch / ("sketch.ino" if file.path == main.path else file.path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(file.content, encoding="utf-8")
+    command = [
+        str(binary),
+        "compile",
+        "--fqbn",
+        fqbn,
+        "--build-path",
+        str(root / "build"),
+        "--output-dir",
+        str(output_dir),
+        "--no-color",
+        str(sketch),
+    ]
+    try:
+        process = subprocess.run(  # noqa: S603  # fixed argv, no shell
+            command,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=settings.compile_timeout_seconds,
+            env=_data_env(binary),
+            cwd=root,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        logger.warning("compile timed out", extra={"fqbn": fqbn})
+        return CompileResult(
+            status="failed",
+            message="The build took too long and was stopped.",
+            fqbn=fqbn,
+            source_hash=digest,
+        )
+    text = (
+        (process.stdout + process.stderr).replace(str(sketch), "sketch").replace(str(root), "build")
+    )
+    text = text.replace("sketch.ino", main.path)
+    if process.returncode != 0:
+        return CompileResult(
+            status="failed",
+            message="The code didn't compile.",
+            output=text[-MAX_OUTPUT:],
+            fqbn=fqbn,
+            source_hash=digest,
+        )
+    size = _SIZE.search(text)
+    hex_files = list(output_dir.glob("*.ino.hex"))
+    encoded = None
+    if hex_files and fqbn.startswith("arduino:avr:"):
+        encoded = base64.b64encode(hex_files[0].read_bytes()).decode()
+    return CompileResult(
+        status="passed",
+        message="Compiled successfully.",
+        output=text[-MAX_OUTPUT:],
+        size=size.group(0) if size else None,
+        fqbn=fqbn,
+        source_hash=digest,
+        hex=encoded,
+    )

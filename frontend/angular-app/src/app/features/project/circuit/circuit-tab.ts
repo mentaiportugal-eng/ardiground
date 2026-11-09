@@ -1,0 +1,1200 @@
+import { RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, HostListener, inject, OnDestroy, signal, untracked, viewChild } from '@angular/core';
+import { ComponentDetail, ComponentSummary, Connection, ProjectSpec, Severity } from '../../../core/api';
+import { LayoutState } from '../../../core/layout-state';
+import { Icon, IconName } from '../../../shared/icon';
+import { AssistantStore } from '../assistant-store';
+import { ProjectStore } from '../project-store';
+import { SimulationStore } from '../simulation-store';
+import { ToneOutput } from '../simulator/tone-output';
+import { Circuit3D, type Circuit3DApi } from './circuit-3d';
+import { PartThumbnails } from './part-thumbnails';
+import { CircuitCanvas, CircuitTool, CircuitView, Selection } from './circuit-canvas';
+import {
+  autoPositions,
+  BOARD_ID,
+  buildSchematicUnits,
+  buildUnits,
+  buildWires,
+  hasConnection,
+  makeConnection,
+  PinEnd,
+  Placement,
+  removeUnit,
+  schematicPositions,
+  shortTitle,
+  SimLink,
+  simulationLinks,
+  unitKey,
+} from './circuit-model';
+import { PartArt } from './part-art';
+import { TranslatePipe } from '../../../core/i18n';
+
+type Snapshot = Pick<ProjectSpec, 'board' | 'components' | 'connections' | 'circuit_layout'>;
+const RANK: Record<Severity, number> = { ok: 0, unknown: 1, warning: 2, error: 3 };
+const GROUPS = [
+  { key: 'pins', label: 'Pin configuration' },
+  { key: 'voltage', label: 'Voltage compatibility' },
+  { key: 'gpio', label: 'GPIO conflicts' },
+  { key: 'ground', label: 'Ground connections' },
+  { key: 'missing', label: 'Missing connections' },
+  { key: 'power', label: 'Power' },
+  { key: 'firmware', label: 'Code matches circuit' },
+] as const;
+const FILTERS: { id: string; label: string; categories: string[] }[] = [
+  { id: 'all', label: 'All', categories: [] },
+  { id: 'boards', label: 'Boards', categories: ['board'] },
+  { id: 'sensors', label: 'Sensors', categories: ['sensor'] },
+  { id: 'displays', label: 'Displays', categories: ['display'] },
+  { id: 'actuators', label: 'Actuators', categories: ['actuator'] },
+  { id: 'inputs', label: 'Inputs', categories: ['input'] },
+  { id: 'outputs', label: 'Outputs', categories: ['output', 'display', 'actuator'] },
+];
+const RECORD_STATUS: Record<string, string> = {
+  verified_manufacturer: 'Verified by the manufacturer',
+  verified_datasheet: 'Verified from the datasheet',
+  community: 'Community contribution',
+  pending_review: 'Waiting for review',
+  incomplete: 'Incomplete record',
+  deprecated: 'Deprecated',
+};
+const SINGULAR: Record<string, string> = {
+  board: 'Development board',
+  display: 'Display',
+  sensor: 'Sensor',
+  input: 'Input',
+  output: 'Output',
+  actuator: 'Actuator',
+};
+const TOOLS: { id: CircuitTool; icon: IconName; label: string }[] = [
+  { id: 'select', icon: 'cursor', label: 'Select' },
+  { id: 'move', icon: 'move', label: 'Move' },
+  { id: 'wire', icon: 'wire', label: 'Wire' },
+];
+const SEVERITY_BADGE: Record<Severity, string> = {
+  ok: 'badge badge-ok',
+  unknown: 'badge',
+  warning: 'badge badge-warn',
+  error: 'badge badge-error',
+};
+const SEVERITY_TEXT: Record<Severity, string> = { ok: 'ok', unknown: 'unconfirmed', warning: 'check', error: 'error' };
+const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requires_confirmation: 'Requires user confirmation' };
+
+@Component({
+  selector: 'app-circuit-tab',
+  imports: [CircuitCanvas, Circuit3D, Icon, PartArt, RouterLink, TranslatePipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="layout enter" [class.side-open]="sideOpen() && !locked()" [class.max]="layout.focus()">
+      <section class="center">
+        <div class="toolbar panel-line" role="toolbar" [attr.aria-label]="'Circuit tools' | t">
+          @if (locked()) {
+            <span class="run-mode" data-testid="run-mode" role="status"><span class="pulse"></span> {{ sim.busy() ? ('Getting ready…' | t) : ('Running' | t) }}<span class="faint"> {{ '· editing is locked' | t }}</span></span>
+            <button type="button" class="btn compact" data-testid="run-mode-stop" [disabled]="sim.busy()" (click)="sim.stop()"><app-icon name="stop" [size]="13" /> {{ 'Stop' | t }}</button>
+            <span class="sep"></span>
+          }
+          @if (store.isOwner() && !locked()) {
+            @for (t of tools; track t.id) {
+              <button type="button" class="tool" [class.on]="tool() === t.id" [attr.aria-pressed]="tool() === t.id" [attr.aria-label]="(t.label) | t" (click)="setTool(t.id)">
+                <app-icon [name]="t.icon" [size]="20" /><span>{{ t.label | t }}</span>
+              </button>
+            }
+            <button type="button" class="tool" [attr.aria-label]="'Component' | t" (click)="focusSearch(search)"><app-icon name="plus" [size]="20" /><span>{{ 'Component' | t }}</span></button>
+            <button type="button" class="tool" [class.on]="tool() === 'delete'" [attr.aria-pressed]="tool() === 'delete'" [attr.aria-label]="'Delete' | t" (click)="setTool('delete')"><app-icon name="trash" [size]="20" /><span>{{ 'Delete' | t }}</span></button>
+            <button type="button" class="tool" [attr.aria-label]="'Rotate' | t" data-testid="rotate" [disabled]="!canRotate()" (click)="rotateSelected()"><app-icon name="restart" [size]="20" /><span>{{ 'Rotate' | t }}</span></button>
+            <span class="sep"></span>
+            <button type="button" class="tool" [attr.aria-label]="'Undo' | t" data-testid="undo" [disabled]="!past().length" (click)="undo()"><app-icon name="undo" [size]="20" /><span>{{ 'Undo' | t }}</span></button>
+            <button type="button" class="tool" [attr.aria-label]="'Redo' | t" data-testid="redo" [disabled]="!future().length" (click)="redo()"><app-icon name="redo" [size]="20" /><span>{{ 'Redo' | t }}</span></button>
+            <span class="sep"></span>
+          }
+          <button type="button" class="tool" [attr.aria-label]="'Zoom in' | t" [disabled]="show3d()" (click)="canvas()?.zoom(0.8)"><app-icon name="plus" [size]="20" /><span>{{ 'Zoom In' | t }}</span></button>
+          <button type="button" class="tool" [attr.aria-label]="'Zoom out' | t" [disabled]="show3d()" (click)="canvas()?.zoom(1.25)"><app-icon name="minus" [size]="20" /><span>{{ 'Zoom Out' | t }}</span></button>
+          <button type="button" class="tool" [attr.aria-label]="'Fit to screen' | t" [disabled]="show3d()" (click)="canvas()?.fit()"><app-icon name="fit" [size]="20" /><span>{{ 'Fit' | t }}</span></button>
+          @if (!locked()) {
+          <span class="sep"></span>
+          <div class="views surface" role="radiogroup" [attr.aria-label]="'Work surface' | t">
+            <button type="button" role="radio" data-testid="surface-breadboard" [title]="'Lay the circuit out on a breadboard' | t" [class.on]="showBreadboard()" [attr.aria-checked]="showBreadboard()" [disabled]="!store.isOwner() || view() === 'schematic'" (click)="setBreadboard(true)">{{ 'Breadboard' | t }}</button>
+            <button type="button" role="radio" data-testid="surface-direct" [title]="'Wire parts straight to each other' | t" [class.on]="!showBreadboard()" [attr.aria-checked]="!showBreadboard()" [disabled]="!store.isOwner() || view() === 'schematic'" (click)="setBreadboard(false)">{{ 'No breadboard' | t }}</button>
+          </div>
+          }
+          <span class="grow"></span>
+          @if (layout.focus()) { <span [class]="statusBadge()" data-testid="max-status">{{ statusText() | t }}</span> }
+          @if (!locked()) {
+          <button type="button" class="tool" data-testid="toggle-library" [class.on]="sideOpen()" [attr.aria-label]="(sideOpen() ? ('Hide' | t) : ('Show' | t)) + (' components library' | t)" [attr.aria-expanded]="sideOpen()" (click)="sideOpen.set(!sideOpen())"><app-icon name="chip" [size]="20" /><span>{{ 'Library' | t }}</span></button>
+          }
+          <button type="button" class="tool" data-testid="maximize" [attr.aria-label]="layout.focus() ? ('Restore' | t) : ('Maximize' | t)" [attr.aria-pressed]="layout.focus()" (click)="layout.focus.set(!layout.focus())"><app-icon [name]="layout.focus() ? 'minimize' : 'maximize'" [size]="20" /><span>{{ layout.focus() ? ('Restore' | t) : ('Maximize' | t) }}</span></button>
+        </div>
+
+        <div class="stage" [class.dropping]="dropping()" data-testid="circuit-stage" (dragover)="dragOver($event)" (dragleave)="dragLeave($event)" (drop)="drop($event)">
+          <div class="float" [class.over-3d]="show3d()">
+          <div class="views" role="radiogroup" [attr.aria-label]="'Circuit view' | t">
+            <button type="button" role="radio" data-testid="view-breadboard" [class.on]="view() === 'breadboard' && !threeD()" [attr.aria-checked]="view() === 'breadboard' && !threeD()" (click)="view.set('breadboard'); threeD.set(false)">{{ 'Physical' | t }}</button>
+            <button type="button" role="radio" data-testid="view-schematic" [disabled]="locked()" [class.on]="view() === 'schematic' && !threeD()" [attr.aria-checked]="view() === 'schematic' && !threeD()" (click)="view.set('schematic'); threeD.set(false)">{{ 'Schematic' | t }}</button>
+            <button type="button" role="radio" data-testid="view-3d" [class.on]="threeD()" [attr.aria-checked]="threeD()" (click)="view.set('breadboard'); threeD.set(true)">{{ '3D' | t }}</button>
+          </div>
+          @if (!locked()) {
+          <details class="menu" #actions>
+            <summary class="btn compact" data-testid="actions-menu">{{ 'Actions' | t }}</summary>
+            <div class="menu-list" (click)="actions.open = false">
+              @if (store.isOwner()) {
+                <button type="button" data-testid="regenerate-circuit" [disabled]="assistant.busy() || !store.boardSlug()" (click)="assistant.generate('circuit')">{{ 'Regenerate Circuit' | t }}</button>
+                <button type="button" data-testid="regenerate-code" [disabled]="assistant.busy() || !aiReady() || !store.connections().length" (click)="assistant.generate('code')">{{ 'Regenerate Code' | t }}{{ aiReady() ? '' : (' (needs AI key)' | t) }}</button>
+                <button type="button" data-testid="sync" [disabled]="assistant.busy() || !hasCode()" (click)="assistant.generate('sync')">{{ 'Sync Circuit and Code' | t }}</button>
+              }
+              <button type="button" data-testid="validate-project" (click)="validateNow()">{{ 'Validate Project' | t }}</button>
+              <button type="button" data-testid="compile" [disabled]="!canCompile()" [title]="(compileTitle()) | t" (click)="store.compile()">{{ store.compiling() ? ('Compiling…' | t) : ('Compile' | t) }}</button>
+              <button type="button" data-testid="run-simulation" (click)="runSimulation()">{{ 'Run Simulation' | t }}</button>
+            </div>
+          </details>
+          @if (layout.focus()) {
+            <button type="button" class="btn compact" data-testid="circuit-run" [disabled]="sim.busy()" (click)="toggleRun()">{{ sim.running() ? ('Stop' | t) : sim.busy() ? ('Compiling…' | t) : ('Run' | t) }}</button>
+          }
+          <button type="button" class="btn btn-primary compact" data-testid="circuit-ask" (click)="assistant.open.set(true)"><app-icon name="chat" [size]="14" /> {{ 'Ask Ardiground' | t }}</button>
+          }
+          </div>
+          @if (hint()) { <span class="hint hand">{{ hint() | t }}</span> }
+          @if (notice(); as text) { <p class="notice banner banner-warn small" role="status">{{ text | t }}</p> }
+          @if (show3d() && units().length) {
+            @defer (on immediate) {
+              <app-circuit-3d [units]="units()" [wires]="wires()" [positions]="positions()" [showBreadboard]="showBreadboard()" [modelUrls]="modelUrls()" [tool]="locked() ? 'select' : tool()" [selection]="selection()" [editable]="store.isOwner() && !locked()" [running]="locked()" [live]="liveParts()" [boardLeds]="boardLeds()" (pressed)="pressPart($event)"
+                (select)="selection.set($event)" (moved)="moveUnit($event)" (connect)="connect($event.a, $event.b)" (remove)="removeSelection($event)" (ready)="view3d = $event" />
+            } @loading (minimum 200ms) {
+              <p class="small faint loading-3d" role="status">{{ 'Loading 3D view…' | t }}</p>
+            } @error {
+              <p class="small faint loading-3d" role="alert">{{ 'The 3D view couldn\\'t be loaded. Reload the page to try again.' | t }}</p>
+            }
+          } @else if (units().length) {
+            <app-circuit-canvas [mode]="view()" [units]="view() === 'schematic' ? schematicUnits() : units()" [wires]="wires()"
+              [positions]="view() === 'schematic' ? schemaPositions() : positions()" [tool]="locked() ? 'select' : view() === 'schematic' ? safeTool() : tool()" [locked]="locked()" [selection]="selection()"
+              [showBreadboard]="showBreadboard()" [editable]="store.isOwner() && !locked()" [live]="liveParts()" (pressed)="pressPart($event)" (select)="selection.set($event)" (moved)="moveUnit($event)"
+              (connect)="connect($event.a, $event.b)" (remove)="removeSelection($event)" />
+          } @else {
+            <div class="blank empty"><h2>{{ 'Choose a board to begin' | t }}</h2><p>{{ 'Drag a board or a part here from the library. You can sketch with parts first and add a board later.' | t }}</p></div>
+          }
+
+          @if (properties(); as p) {
+            <aside class="inspect props enter" data-testid="part-properties" [attr.aria-label]="('Properties of ' | t) + p.name">
+              <div class="props-head">
+                <h3 class="hand">{{ p.name | t }}</h3>
+                <button type="button" class="close" [attr.aria-label]="'Close properties' | t" (click)="closeProperties()">×</button>
+              </div>
+              <dl>
+                <dt>{{ 'Maker' | t }}</dt><dd>{{ p.maker | t }}</dd>
+                <dt>{{ 'Model' | t }}</dt><dd class="mono">{{ p.model | t }}</dd>
+                <dt>{{ 'Type' | t }}</dt><dd>{{ p.type | t }}</dd>
+                <dt>{{ 'Size' | t }}</dt><dd class="mono">{{ p.size | t }}</dd>
+                <dt>{{ 'Status' | t }}</dt><dd>{{ p.status | t }}</dd>
+                <dt>{{ 'Wiring' | t }}</dt><dd>{{ p.wiring | t }}</dd>
+                <dt>{{ '3D' | t }}</dt><dd>{{ p.model3d | t }}</dd>
+                @if (p.inProject) { <dt>{{ 'In project' | t }}</dt><dd>{{ p.inProject | t }}</dd> }
+              </dl>
+              @if (p.specs.length) {
+                <h4 class="label">{{ 'Specifications' | t }}</h4>
+                <dl>
+                  @for (s of p.specs; track s.key) { <dt>{{ s.label | t }}</dt><dd class="mono">{{ s.value | t }}</dd> }
+                </dl>
+              }
+              @if (p.pins.length) {
+                <h4 class="label">{{ 'Pins (' | t }}{{ p.pins.length | t }})</h4>
+                <p class="mono small pin-list">{{ p.pins.join(', ') | t }}</p>
+              }
+              <a class="small" [routerLink]="['/hardware', p.slug]">{{ 'Full details and sources' | t }}</a>
+            </aside>
+          } @else if (selectedWire(); as w) {
+            <aside class="inspect enter" data-testid="wire-inspector" [attr.aria-label]="'Selected wire' | t">
+              <h3 class="hand">{{ w.signal | t }}</h3>
+              <dl>
+                <dt>{{ 'From' | t }}</dt><dd class="mono">{{ w.source | t }}</dd>
+                <dt>{{ 'To' | t }}</dt><dd class="mono">{{ w.target | t }}</dd>
+                <dt>{{ 'Type' | t }}</dt><dd>{{ w.type | t }}</dd>
+                <dt>{{ 'Voltage' | t }}</dt><dd class="mono">{{ w.voltage | t }}</dd>
+                <dt>{{ 'Colour' | t }}</dt><dd><span class="swatch" [style.background]="w.color"></span> {{ 'a drawing convention' | t }}</dd>
+              </dl>
+              @for (c of w.constraints; track c) { <p class="small constraint">{{ c | t }}</p> }
+              @if (w.message) { <p class="small faint">{{ w.message | t }}</p> }
+            </aside>
+          }
+        </div>
+
+        @if (sim.panelOpen()) {
+        <footer class="sim" data-testid="circuit-sim">
+          <section class="card sim-pins">
+            <h2>{{ 'Pins' | t }}</h2>
+            <ul tabindex="0" role="group" [attr.aria-label]="'Pin states' | t">
+              @for (row of sim.rows(); track row.signal) {
+                <li [attr.data-live-pin]="row.signal">
+                  <span [class]="'led ' + sim.stateOf(row.pin)"></span>
+                  <span class="mono small name">{{ row.signal | t }}</span>
+                  <span class="faint small mono">{{ sim.stateOf(row.pin) | t }}</span>
+                  @if (row.isButton) {
+                    <button type="button" class="btn hold" [disabled]="!sim.running()" (pointerdown)="sim.press(row, true)" (pointerup)="sim.press(row, false)" (pointerleave)="sim.press(row, false)">{{ 'Hold' | t }}</button>
+                  }
+                </li>
+              }
+            </ul>
+          </section>
+          <section class="card sim-log">
+            <h2>
+              {{ 'Circuit log' | t }}
+              @if (sim.busy()) { <span class="badge badge-warn">{{ 'compiling' | t }}</span> }
+              @else if (sim.running()) { <span class="badge badge-ok" data-testid="circuit-running">{{ 'running your compiled code' | t }}</span> }
+              @else { <span class="badge">{{ 'stopped' | t }}</span> }
+              @if (playingHz(); as hz) { <span class="badge badge-accent" data-testid="circuit-tone">♪ {{ hz | t }} {{ 'Hz' | t }}</span> }
+              <span class="grow"></span>
+              <button type="button" class="btn compact" data-testid="circuit-sound" [attr.aria-pressed]="soundOn()" (click)="soundOn.set(!soundOn())">{{ soundOn() ? ('Sound on' | t) : ('Sound off' | t) }}</button>
+              <button type="button" class="btn compact" data-testid="circuit-stop" [disabled]="!sim.running()" (click)="sim.stop()">{{ 'Stop' | t }}</button>
+              <button type="button" class="btn compact" data-testid="circuit-restart" [disabled]="!sim.canRun() || sim.busy()" (click)="sim.restart()">{{ 'Restart' | t }}</button>
+              <button type="button" class="icon-btn mini" [attr.aria-label]="'Close circuit log' | t" data-testid="circuit-log-close" (click)="sim.closePanel()"><app-icon name="x" [size]="14" /></button>
+            </h2>
+            @if (sim.problem(); as why) { <p class="banner banner-warn small" role="alert" data-testid="circuit-problem">{{ why | t }}</p> }
+            <div class="log" #logBox role="log" [attr.aria-label]="'Circuit log' | t" tabindex="0" data-testid="circuit-log">
+              @for (line of sim.log(); track line.id) {
+                <div [class]="'line ' + line.kind"><span class="time">{{ line.time | t }}</span><span class="text">{{ line.text | t }}</span></div>
+              } @empty { @if (!sim.problem()) { <p class="small faint">{{ 'Nothing has happened yet.' | t }}</p> } }
+            </div>
+            <p class="small faint caveat">{{ 'Simulated only. Not proof that real hardware works.' | t }}</p>
+          </section>
+        </footer>
+        } @else if (!layout.focus()) {
+        <footer class="details">
+          <section class="card">
+            <h2><app-icon name="circuit" [size]="18" /> {{ 'Circuit Details' | t }}</h2>
+            <dl data-testid="circuit-details">
+              <dt>{{ 'Board' | t }}</dt><dd>{{ boardName() | t }}</dd>
+              <dt>{{ 'Total components' | t }}</dt><dd class="mono">{{ store.partCount() | t }}</dd>
+              <dt>{{ 'Connections' | t }}</dt><dd class="mono" data-testid="details-connections">{{ store.connections().length | t }}</dd>
+              <dt>{{ 'Power' | t }}</dt><dd data-testid="power-summary">{{ powerText() | t }}</dd>
+            </dl>
+          </section>
+          <section class="card validation">
+            <h2>
+              <app-icon name="check" [size]="18" /> {{ 'Validation' | t }}
+              <span [class]="statusBadge()" data-testid="project-status">{{ statusText() | t }}</span>
+              <span class="small state" [class.good]="store.validation()?.ready" data-testid="project-ready">{{ store.validation()?.ready ? ('Ready to build' | t) : ('Not ready yet' | t) }}</span>
+            </h2>
+            <div class="groups" data-testid="validation">
+              @for (g of groupStates(); track g.key) {
+                <button type="button" [class]="'group sev-' + g.severity" [class.open]="openGroup() === g.key" [attr.aria-expanded]="openGroup() === g.key"
+                  [attr.data-group]="g.key" (click)="openGroup.set(openGroup() === g.key ? null : g.key)">
+                  <app-icon [name]="g.severity === 'ok' ? 'check' : g.severity === 'unknown' ? 'minus' : 'warn'" [size]="13" /> {{ g.label | t }}
+                </button>
+              }
+            </div>
+            @if (openChecks().length) {
+              <ul class="checks enter" data-testid="validation-details">
+                @for (c of openChecks(); track $index) {
+                  <li [class]="'sev-' + c.severity">
+                    {{ c.message | t }}
+                    @if (c.confirmKey; as key) {
+                      @if (isConfirmed(key)) { <span class="badge badge-ok">{{ 'confirmed' | t }}</span> }
+                      @else if (store.isOwner()) { <button type="button" class="btn confirm" [attr.data-confirm]="key" (click)="store.confirmCheck(key)">{{ 'I\\'ve handled this' | t }}</button> }
+                    }
+                  </li>
+                }
+              </ul>
+            }
+            <p class="small faint build" data-testid="build-state">
+              @if (store.compileError(); as e) { <span class="err" role="alert">{{ e | t }}</span> }
+              {{ store.validation()?.build?.message | t }}
+            </p>
+          </section>
+        </footer>
+        }
+      </section>
+
+      @if (!sideOpen() && !locked()) {
+        <!-- Where the closed panel was, so it's obvious how to bring it back. -->
+        <button type="button" class="reopen" data-testid="reopen-library" [attr.aria-label]="'Show components library' | t" [title]="'Show components library' | t" (click)="sideOpen.set(true)">
+          <app-icon name="chip" [size]="18" /><span>{{ 'Library' | t }}</span>
+        </button>
+      }
+      <aside class="side" [attr.aria-label]="'Library and connections' | t">
+        <div class="side-head">
+        <div class="side-tabs" role="tablist">
+          <button type="button" role="tab" data-testid="tab-library" [class.on]="sideTab() === 'library'" [attr.aria-selected]="sideTab() === 'library'" (click)="sideTab.set('library')">{{ 'Library' | t }}</button>
+          <button type="button" role="tab" data-testid="tab-connections" [class.on]="sideTab() === 'connections'" [attr.aria-selected]="sideTab() === 'connections'" (click)="sideTab.set('connections')">{{ 'Connections' | t }} <span class="mono" data-testid="wire-count">{{ store.connections().length | t }}</span></button>
+        </div>
+          <button type="button" class="icon-btn close" [attr.aria-label]="'Close panel' | t" (click)="sideOpen.set(false)"><app-icon name="x" /></button>
+        </div>
+
+        <div class="tab-body" [hidden]="sideTab() !== 'library'">
+          <label class="search">
+            <app-icon name="search" [size]="15" />
+            <input #search type="search" [placeholder]="'Search components…' | t" [attr.aria-label]="'Search components' | t" data-testid="part-search" [value]="query()" (input)="query.set($any($event.target).value)" />
+          </label>
+          <div class="filters" role="radiogroup" [attr.aria-label]="'Category' | t">
+            @for (f of filters; track f.id) {
+              <button type="button" role="radio" [class.on]="filter() === f.id" [attr.aria-checked]="filter() === f.id" [attr.data-filter]="f.id" (click)="filter.set(f.id)">{{ f.label | t }}</button>
+            }
+          </div>
+          <div class="list">
+            @for (item of paletteItems(); track item.slug) {
+              <div class="item" [attr.data-palette]="item.slug" [class.used]="usage(item) > 0" [class.can-drag]="canDrag(item)" [attr.draggable]="canDrag(item) ? 'true' : null" (dragstart)="dragStart($event, item)" (dragend)="dragEnd()">
+                @if (thumbs.url(item.slug); as picture) {
+                  <img class="thumb thumb-3d" [src]="picture" alt="" draggable="false" />
+                } @else {
+                <svg class="thumb" [attr.viewBox]="thumbBox(item.slug)" aria-hidden="true">
+                  @if (detailOf(item.slug); as d) {
+                    <g appPartArt [art]="d.footprint.art" [width]="d.footprint.width" [height]="d.footprint.height" [pins]="[]" [category]="d.category" [seed]="d.slug" />
+                  }
+                </svg>
+                }
+                <button type="button" class="item-text" data-testid="palette-info" [title]="('Show properties of ' | t) + item.name" (click)="showProperties(item.slug)">
+                  <span class="item-name" [title]="(item.name) | t">{{ item.name | t }}</span>
+                  <span class="small faint">{{ categoryOf(item) | t }}@if (!item.engineering_ready) { {{ '· 3D only' | t }} }@if (usage(item)) { {{ '· in project ×' | t }}{{ usage(item) | t }} }</span>
+                </button>
+                @if (store.isOwner()) {
+                  <button type="button" class="add" [disabled]="!item.engineering_ready || !item.buildable || isCurrentBoard(item)" [attr.aria-label]="(isCurrentBoard(item) ? ('In use: ' | t) : item.category === 'board' ? ('Use ' | t) : ('Add ' | t)) + item.name"
+                    [title]="!item.engineering_ready ? ('Has a 3D model, but no verified pinout yet, so it cannot be wired' | t) : item.buildable ? '' : ('A bare chip that cannot be wired up directly' | t)" (click)="addFromPalette(item)">
+                    @if (isCurrentBoard(item)) { <app-icon name="check" [size]="15" /> } @else { <app-icon name="plus" [size]="15" /> }
+                  </button>
+                }
+              </div>
+            } @empty { <p class="small faint">{{ 'No parts match.' | t }}</p> }
+          </div>
+        </div>
+
+        <div class="tab-body" [hidden]="sideTab() !== 'connections'">
+          <div class="list">
+            @for (row of rows(); track row.index) {
+              <div class="conn" [class.selected]="isSelected(row.index)" [attr.data-connection]="row.index" (click)="selection.set({ kind: 'wire', index: row.index })">
+                <div class="conn-top">
+                  <span class="conn-name" [title]="(row.part) | t">{{ row.part | t }}</span>
+                  <span [class]="badge(row.severity)">{{ text(row.severity) | t }}</span>
+                </div>
+                <div class="conn-pins mono small">
+                  <span>{{ row.pin | t }}</span>
+                  <app-icon name="chevron" [size]="11" />
+                  @if (store.isOwner() && row.boardEnd) {
+                    <select [attr.aria-label]="('Board pin for ' | t) + row.part + ' ' + row.pin" [value]="row.boardPin" (click)="$event.stopPropagation()" (change)="repin(row.index, $any($event.target).value)">
+                      @for (pin of boardPins(); track pin.name) { <option [value]="pin.name" [selected]="pin.name === row.boardPin">{{ pin.name | t }}</option> }
+                    </select>
+                  } @else { <span>{{ row.boardPin | t }}</span> }
+                  <span class="faint">{{ row.voltage | t }}</span>
+                  @if (store.isOwner()) {
+                    <button type="button" class="icon-btn mini" [attr.aria-label]="('Delete wire ' | t) + row.part + ' ' + row.pin" (click)="$event.stopPropagation(); deleteWire(row.index)"><app-icon name="x" [size]="13" /></button>
+                  }
+                </div>
+                <div class="conn-meta small faint mono"><span class="swatch" [style.background]="row.color"></span><span>{{ row.signal | t }}</span></div>
+              </div>
+            } @empty { <p class="small faint">{{ 'No wires yet. Use the Wire tool, or add one below.' | t }}</p> }
+          </div>
+          @if (store.isOwner() && partPinOptions().length) {
+            <form class="new" (submit)="addRow($event, partPin.value, boardPin.value); partPin.value = ''">
+              <span class="label">{{ 'Add a connection' | t }}</span>
+              <select #partPin [attr.aria-label]="'Component pin' | t" data-testid="new-part-pin">
+                <option value="">{{ 'Component pin…' | t }}</option>
+                @for (o of partPinOptions(); track o.value) { <option [value]="o.value">{{ o.label | t }}</option> }
+              </select>
+              <select #boardPin [attr.aria-label]="'Board pin' | t" data-testid="new-board-pin">
+                @for (pin of boardPins(); track pin.name) { <option [value]="pin.name">{{ pin.name | t }}</option> }
+              </select>
+              <button type="submit" class="btn" data-testid="new-connection">{{ 'Connect' | t }}</button>
+            </form>
+          }
+        </div>
+      </aside>
+    </div>
+  `,
+  styles: `
+    :host { display: block; height: 100%; }
+    .layout { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 310px; height: 100%; min-height: 560px; }
+    .reopen {
+      position: absolute; top: 50%; right: 0; z-index: 9; display: flex; flex-direction: column; align-items: center; gap: 6px;
+      padding: 12px 6px; border: 1.5px solid var(--tangerine); border-right: 0; border-radius: 12px 0 0 12px / 14px 0 0 10px;
+      background: var(--bg-2); color: var(--tangerine); font: 700 15px var(--hand); cursor: pointer;
+      box-shadow: -3px 3px 0 var(--ink); transform: translateY(-50%);
+      transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease), padding var(--fast) var(--ease);
+    }
+    .reopen span { writing-mode: vertical-rl; transform: rotate(180deg); }
+    .reopen:hover { padding-right: 10px; background: var(--tangerine); color: var(--ink); }
+    .reopen:focus-visible { outline: 2px solid var(--sunflower); outline-offset: 2px; }
+    .center { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; padding: 8px 8px 8px 10px; }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 1px; padding: 3px 8px; border: 1.5px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-2); }
+    .tool { display: flex; flex-direction: column; align-items: center; gap: 0; min-width: 44px; padding: 3px 4px; border: 1.5px solid transparent; border-radius: var(--radius); background: none; color: var(--text-2); font: 12.5px var(--hand); cursor: pointer; transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease); }
+    .tool:hover:not(:disabled) { background: var(--surface); color: var(--text); }
+    .tool.on { border-color: var(--tangerine); color: var(--tangerine); }
+    .tool:disabled { cursor: not-allowed; opacity: 0.42; }
+    .tool.check { justify-content: center; }
+    .tool.check input { width: auto; min-height: 0; margin: 2px 0 3px; }
+    .sep { width: 1.5px; height: 28px; margin: 0 3px; background: var(--border); }
+    .grow { flex: 1; }
+    .compact { min-height: 28px; padding: 0 10px; font-size: 12px; }
+    .views { display: inline-flex; margin-right: 5px; overflow: hidden; border: 1.5px solid var(--border-strong); border-radius: var(--radius); }
+    .views button { padding: 4px 10px; border: 0; background: none; color: var(--text-2); font: 12px var(--sans); cursor: pointer; }
+    .views .on { background: var(--tangerine); color: var(--ink); font-weight: 650; }
+    .views button:disabled { cursor: not-allowed; opacity: 0.45; }
+    .surface { align-self: center; margin-right: 0; }
+    .menu { position: relative; margin-right: 5px; }
+    .menu summary { list-style: none; }
+    .menu summary::-webkit-details-marker { display: none; }
+    .menu-list { position: absolute; top: calc(100% + 4px); right: 0; z-index: 20; display: flex; flex-direction: column; min-width: 210px; padding: 5px; border: 1.5px solid var(--border-strong); border-radius: var(--radius); background: var(--bg-2); }
+    .menu-list button { padding: 6px 9px; border: 0; border-radius: var(--radius); background: none; color: var(--text); font: 13px var(--sans); text-align: left; cursor: pointer; }
+    .menu-list button:hover:not(:disabled) { background: var(--surface-2); }
+    .menu-list button:disabled { color: var(--text-3); cursor: not-allowed; }
+    .stage.dropping { border-color: var(--tangerine); box-shadow: inset 0 0 0 1.5px var(--tangerine); }
+    .stage { position: relative; flex: 1; min-height: 0; overflow: hidden; border: 1.5px solid var(--border); border-radius: var(--radius-lg); background: #00263b; }
+    .hint { position: absolute; top: 8px; left: 14px; z-index: 2; color: var(--sunflower); font-size: 16px; pointer-events: none; }
+    .notice { position: absolute; top: 34px; left: 10px; z-index: 2; }
+    .blank { margin: 40px; }
+    .inspect { position: absolute; right: 10px; bottom: 10px; z-index: 3; width: 250px; padding: 9px 12px 10px; border: 1.5px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--bg-2); }
+    .inspect h3 { font-size: 18px; }
+    /* Below the view switch and Actions menu, which stay usable while it is open. */
+    .props { top: 56px; bottom: auto; width: 290px; max-height: calc(100% - 66px); overflow-y: auto; z-index: 3; }
+    .props-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .props h3 { margin: 0; overflow-wrap: anywhere; }
+    .props h4 { margin: 9px 0 2px; }
+    .props .close { flex: none; width: 24px; height: 24px; border: 0; border-radius: var(--radius); background: none; color: var(--text-2); font-size: 18px; line-height: 1; cursor: pointer; }
+    .props .close:hover { background: var(--surface-2); color: var(--text); }
+    .props a { display: inline-block; margin-top: 8px; }
+    .pin-list { margin: 0; color: var(--text-2); overflow-wrap: anywhere; }
+    button.item-text { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+    button.item-text:hover .item-name { text-decoration: underline; }
+    .inspect dl, .card dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 12px; margin: 3px 0 0; font-size: 12px; line-height: 1.35; }
+    dt { color: var(--text-3); }
+    dd { margin: 0; overflow-wrap: anywhere; }
+    .swatch { display: inline-block; flex: none; width: 10px; height: 10px; border: 1px solid var(--border-strong); border-radius: 50%; }
+    .constraint { margin-top: 4px; color: var(--sunflower); }
+    .details { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 2fr); gap: 8px; }
+    .sim { display: grid; flex: none; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: 8px; height: 190px; }
+    .sim .card { display: flex; flex-direction: column; min-height: 0; }
+    .sim h2 { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+    .sim-pins ul { display: flex; flex: 1; flex-direction: column; gap: 4px; min-height: 0; margin: 4px 0 0; padding: 0; overflow-y: auto; list-style: none; }
+    .sim-pins li { display: flex; align-items: center; gap: 7px; min-height: 22px; }
+    .sim-pins .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .led { flex: none; width: 11px; height: 11px; border: 1.5px solid var(--border-strong); border-radius: 50%; }
+    .led.high { border-color: var(--success); background: var(--success); }
+    .led.low { background: var(--ink); }
+    .hold { min-height: 22px; padding: 0 8px; font-size: 11px; }
+    .sim-log .banner { margin: 4px 0 0; }
+    .log { flex: 1; min-height: 0; margin-top: 4px; overflow-y: auto; font: 12px/1.5 var(--mono); }
+    .line { display: flex; gap: 10px; }
+    .line .time { flex: none; width: 66px; color: var(--text-3); text-align: right; }
+    .line .text { min-width: 0; overflow-wrap: anywhere; }
+    .line.info .text { color: var(--text-3); }
+    .line.pin .text { color: var(--text-2); }
+    .line.serial .text { color: var(--sunflower); }
+    .caveat { margin-top: 2px; }
+    .run-mode { display: inline-flex; align-items: center; gap: 7px; margin: 0 8px 0 4px; color: var(--text); font: 700 18px var(--hand); white-space: nowrap; }
+    .run-mode .faint { font: 400 13px var(--sans); }
+    .pulse { width: 10px; height: 10px; border-radius: 50%; background: var(--success); animation: run-pulse 1.1s ease-in-out infinite; }
+    @keyframes run-pulse { 50% { opacity: 0.35; } }
+    @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
+    .loading-3d { padding: 16px; }
+    .float.over-3d .views { background: #00263b; border-radius: var(--radius); }
+    .float { position: absolute; top: 8px; right: 8px; z-index: 4; display: flex; align-items: center; gap: 2px; }
+    .card { padding: 5px 12px 7px; border: 1.5px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-2); }
+    .card h2 { display: flex; align-items: center; gap: 7px; }
+    .state { font-family: var(--sans); font-weight: 400; color: var(--text-3); }
+    .state.good { color: var(--success); }
+    .groups { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+    .group { display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 7px; border: 1.5px solid var(--border-strong); border-radius: var(--radius); background: none; color: var(--text-2); font: 12px var(--sans); cursor: pointer; }
+    .group.sev-ok { border-color: var(--success); color: var(--success); }
+    .group.sev-warning { border-color: var(--sunflower); color: var(--sunflower); }
+    .group.sev-error { border-color: var(--error); background: var(--error); color: #fff; }
+    .group.open { outline: 1.5px solid var(--vanilla); outline-offset: 1px; }
+    .checks { display: flex; flex-direction: column; gap: 3px; max-height: 92px; margin: 6px 0 0; padding: 0; overflow-y: auto; list-style: none; font-size: 12px; }
+    .checks li { padding-left: 9px; border-left: 3px solid var(--border-strong); color: var(--text-2); }
+    .checks .sev-error { border-color: var(--flag-red); color: var(--text); }
+    .checks .sev-warning { border-color: var(--sunflower); }
+    .checks .sev-ok { border-color: var(--success); }
+    .confirm { min-height: 22px; margin-left: 8px; padding: 0 7px; font-size: 11px; }
+    .build { margin-top: 3px; }
+    .err { color: var(--danger-ink); }
+    .side { display: flex; flex-direction: column; min-height: 0; background: var(--bg-2); border-left: 1.5px solid var(--border); }
+    .side-head { display: flex; align-items: center; padding: 6px 10px 0; }
+    .side-tabs { display: flex; align-items: center; }
+    .side-tabs [role=tab] { padding: 6px 10px 8px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--text-2); font: 700 17px var(--hand); cursor: pointer; }
+    .side-tabs .on { border-color: var(--tangerine); color: var(--text); }
+    .close { margin-left: auto; }
+    .tab-body { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+    .tab-body[hidden] { display: none; }
+    .search { display: flex; align-items: center; gap: 7px; margin: 8px 12px 6px; color: var(--text-3); }
+    .filters { display: flex; flex-wrap: wrap; gap: 3px; padding: 0 12px 6px; }
+    .filters button { padding: 2px 9px; border: 0; border-radius: var(--radius); background: none; color: var(--text-2); font: 14px var(--hand); cursor: pointer; }
+    .filters .on { background: var(--tangerine); color: var(--ink); font-weight: 700; }
+    .list { display: flex; flex: 1; flex-direction: column; min-height: 0; padding: 2px 12px 12px; overflow-y: auto; }
+    .item { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; align-items: center; gap: 9px; padding: 8px 2px; background: var(--squiggle) left bottom repeat-x; }
+    .item.used .item-name { color: var(--sunflower); }
+    .item.can-drag { cursor: grab; }
+    .thumb { width: 58px; height: 46px; }
+    .thumb-3d { display: block; border-radius: 6px; background: #eceee9; pointer-events: none; }
+    .item-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+    .item-name { overflow: hidden; font: 700 15px var(--hand); text-overflow: ellipsis; white-space: nowrap; }
+    .add { display: grid; width: 30px; height: 30px; place-items: center; border: 1.5px solid var(--border-strong); border-radius: 50%; background: none; color: var(--text); cursor: pointer; transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease); }
+    .add:hover:not(:disabled) { border-color: var(--tangerine); background: var(--tangerine); color: var(--ink); }
+    .add:disabled { cursor: not-allowed; opacity: 0.45; }
+    .conn { margin-bottom: 7px; padding: 7px 8px; border: 1.5px solid var(--border); border-radius: var(--radius); cursor: pointer; transition: border-color var(--fast) var(--ease); }
+    .conn:hover { border-color: var(--border-strong); }
+    .conn.selected { border-color: var(--tangerine); }
+    .conn-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .conn-name { overflow: hidden; font-size: 12.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+    .conn-pins { display: flex; align-items: center; gap: 5px; margin-top: 4px; }
+    .conn-pins select { width: 92px; min-height: 26px; padding: 1px 4px; font: 11px var(--mono); }
+    .conn-meta { display: flex; align-items: center; gap: 5px; margin-top: 3px; }
+    .mini { width: 22px; height: 22px; margin-left: auto; }
+    .new { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px 12px; background: var(--squiggle) left top repeat-x; }
+    .new select { font-size: 12px; }
+    @media (min-width: 1181px) {
+      .layout:not(.side-open) { grid-template-columns: minmax(0, 1fr); }
+      .layout:not(.side-open) .side { display: none; }
+    }
+    @media (max-width: 1180px) {
+      .layout { position: relative; grid-template-columns: minmax(0, 1fr); }
+      .side { position: absolute; top: 0; right: 0; bottom: 0; z-index: 10; width: min(310px, 86vw); visibility: hidden; transform: translateX(100%); transition: transform var(--medium) var(--ease), visibility var(--medium); }
+      .side-open .side { visibility: visible; transform: none; }
+    }
+    @media (max-width: 860px) {
+      .sim { grid-template-columns: minmax(0, 1fr); height: auto; }
+      .sim .card { max-height: 200px; }
+      .details { grid-template-columns: minmax(0, 1fr); }
+      .tool span { display: none; }
+      .tool { min-width: 36px; }
+      .tool.check span { display: inline; }
+      .layout { height: auto; }
+      .stage { height: 56vh; flex: none; }
+    }
+  `,
+})
+export class CircuitTab implements OnDestroy {
+  protected readonly layout = inject(LayoutState);
+  protected readonly store = inject(ProjectStore);
+  protected readonly assistant = inject(AssistantStore);
+  protected readonly sim = inject(SimulationStore);
+  private readonly logBox = viewChild<ElementRef<HTMLElement>>('logBox');
+  private readonly tone = new ToneOutput();
+  /** Compiling or running: the circuit can be used but not changed. */
+  protected readonly locked = computed(() => this.sim.running() || this.sim.busy());
+  protected readonly soundOn = signal(true);
+
+  protected readonly canvas = viewChild(CircuitCanvas);
+  protected readonly tools = TOOLS;
+  protected readonly filters = FILTERS;
+  protected readonly tool = signal<CircuitTool>('select');
+  protected readonly selection = signal<Selection>(null);
+  protected readonly query = signal('');
+  protected readonly filter = signal('all');
+  protected readonly sideOpen = signal(typeof matchMedia === 'undefined' || !matchMedia('(max-width: 1180px)').matches);
+  protected readonly dropping = signal(false);
+  protected readonly sideTab = signal<'library' | 'connections'>('library');
+  protected readonly notice = signal<string | null>(null);
+  protected readonly past = signal<Snapshot[]>([]);
+  protected readonly future = signal<Snapshot[]>([]);
+  protected readonly openGroup = signal<string | null>(null);
+  protected readonly view = signal<CircuitView>('breadboard');
+  protected readonly threeD = signal(false);
+  protected readonly thumbs = inject(PartThumbnails);
+  private readonly drawLibrary = effect(() => {
+    const details = this.store.details();
+    for (const item of this.paletteSource()) {
+      const detail = details[item.slug];
+      if (detail) {
+        const { art, width, height, pins } = detail.footprint;
+        this.thumbs.request({ slug: item.slug, art, width, height, pins, modelUrl: detail.model_url });
+      }
+    }
+  });
+  protected view3d: Circuit3DApi | null = null;
+  protected readonly show3d = computed(() => this.threeD());
+  /** The Uno's own LEDs, when it is the board being simulated. */
+  protected readonly boardLeds = computed(() =>
+    this.sim.running() ? { power: true, l: this.sim.stateOf('13') === 'high' } : null,
+  );
+  protected readonly modelUrls = computed(() =>
+    Object.fromEntries(
+      Object.values(this.store.details()).flatMap((d) => (d.model_url ? [[d.slug, d.model_url]] : [])),
+    ) as Record<string, string>,
+  );
+  protected readonly report = computed(() => this.store.validation()?.circuit ?? null);
+
+  private ownSpec: ProjectSpec | null = null;
+  private dragged: ComponentSummary | null = null;
+
+  protected readonly units = computed(() => {
+    const spec = this.store.spec();
+    return spec ? buildUnits(spec, this.store.details()) : [];
+  });
+  protected readonly wires = computed(() => buildWires(this.store.connections(), this.units()));
+  protected readonly schematicUnits = computed(() => buildSchematicUnits(this.units(), this.wires()));
+  protected readonly schemaPositions = computed(() => schematicPositions(this.schematicUnits()));
+  protected readonly safeTool = computed<CircuitTool>(() => (this.tool() === 'delete' ? 'delete' : 'select'));
+  private readonly savedPositions = computed(() => (this.store.spec()?.circuit_layout?.positions ?? {}) as Record<string, Placement>);
+  protected readonly positions = computed(() => autoPositions(this.units(), this.savedPositions()));
+  protected readonly showBreadboard = computed(() => this.store.spec()?.circuit_layout?.show_breadboard ?? false);
+  protected readonly boardPins = computed(() => this.store.boardDetail()?.pins ?? []);
+  protected readonly canRotate = computed(() => this.selection()?.kind === 'unit' && this.view() === 'breadboard');
+
+  private readonly simLinks = computed(() =>
+    simulationLinks(this.units(), this.wires(), this.store.validation()?.circuit.pin_assignments ?? []),
+  );
+  /** What each part is visibly doing. An LED needs its ground wire to light, as on a real board. */
+  protected readonly liveParts = computed(() => {
+    if (!this.sim.running()) return null;
+    const sounding = this.sim.sounding();
+    return Object.fromEntries(
+      this.simLinks().map((link) => [
+        link.key,
+        {
+          lit: link.art === 'led' && link.grounded && this.sim.stateOf(link.pin) === 'high',
+          sounding: link.art === 'buzzer' && link.grounded && sounding.has(link.pin),
+          pressable: link.art === 'button',
+          ...(link.art === 'tm1637' ? this.displayState(link) : {}),
+        },
+      ]),
+    );
+  });
+
+  /** The pitch of a buzzer that is really wired up and sounding. */
+  protected readonly playingHz = computed(() => {
+    const live = this.liveParts();
+    if (!live) return null;
+    const buzzer = this.simLinks().find((l) => live[l.key]?.sounding);
+    return buzzer ? (this.sim.toneHz()[buzzer.pin] ?? null) : null;
+  });
+
+  /** Dark until the firmware switches it on, and only if the module has its ground wire. */
+  private displayState(link: SimLink): { segments: readonly number[] | null; brightness: number } {
+    const state = this.sim.displays()[link.signal.replace(/_(CLK|DIO)$/, '')];
+    return { segments: state?.on && link.grounded ? state.segments.slice(0, 4) : null, brightness: state?.brightness ?? 0 };
+  }
+
+  protected readonly hint = computed(() => {
+    switch (this.tool()) {
+      case 'wire':
+        return 'click a pin, then the pin it goes to';
+      case 'move':
+        return this.view() === 'breadboard' ? 'drag parts around' : '';
+      case 'delete':
+        return 'click what you want gone';
+      default:
+        return '';
+    }
+  });
+
+  /** Wireable parts, then parts that only have a 3D model so far. */
+  protected readonly paletteSource = computed<ComponentSummary[]>(() => {
+    const ready = this.store.catalogue();
+    const listed = new Set(ready.map((c) => c.slug));
+    const modelled = Object.values(this.store.details())
+      .filter((d) => d.model_url && !listed.has(d.slug))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    return [...ready, ...modelled];
+  });
+
+  protected readonly paletteItems = computed(() => {
+    // Every word must appear, in any order, and Rev3 means the same as R3.
+    const normal = (text: string) => text.toLowerCase().replace(/\brev(?:ision)?\.?\s*(\d+)/g, 'r$1');
+    const words = normal(this.query()).split(/\s+/).filter(Boolean);
+    const categories = FILTERS.find((f) => f.id === this.filter())?.categories ?? [];
+    return this.paletteSource()
+      .filter((c) => {
+        const text = normal(`${c.name} ${c.model ?? ''} ${c.category}`);
+        return words.every((word) => text.includes(word));
+      })
+      .filter((c) => !categories.length || categories.includes(c.category));
+  });
+
+  private endLabel(end: { instance_id: string; unit?: number; pin: string }): string {
+    if (end.instance_id === BOARD_ID) return `${this.boardName()} ${end.pin}`;
+    return `${this.partName(end.instance_id, end.unit ?? 0)} ${end.pin}`;
+  }
+
+  private partName(instanceId: string, unit: number): string {
+    const component = this.store.parts().find((p) => p.instance_id === instanceId);
+    if (!component) return instanceId;
+    const detail = this.store.details()[component.slug];
+    const base = detail ? shortTitle(detail) : component.slug;
+    return (component.quantity ?? 1) > 1 ? `${base} #${unit + 1}` : base;
+  }
+
+  protected readonly rows = computed(() => {
+    const report = this.report();
+    return this.store.connections().map((c, index) => {
+      const boardEnd = [c.source, c.target].find((e) => e.instance_id === BOARD_ID) ?? null;
+      const partEnd = [c.source, c.target].find((e) => e.instance_id !== BOARD_ID) ?? c.source;
+      const checks = report?.checks.filter((check) => check.connection === index) ?? [];
+      const worst = checks.reduce<Severity>((w, check) => (RANK[check.severity] > RANK[w] ? check.severity : w), 'ok');
+      return {
+        index,
+        boardEnd,
+        part: this.partName(partEnd.instance_id, partEnd.unit ?? 0),
+        pin: partEnd.pin,
+        boardPin: boardEnd?.pin ?? '',
+        voltage: c.voltage != null ? `${c.voltage} V` : this.voltageOf(boardEnd?.pin),
+        signal: c.signal ?? 'hand-wired',
+        color: this.wires()[index]?.color ?? '#f77f00',
+        severity: worst,
+      };
+    });
+  });
+
+  /** A part picked in the library, shown until a part on the canvas is selected. */
+  private readonly inspected = signal<string | null>(null);
+
+  protected showProperties(slug: string): void {
+    this.selection.set(null);
+    this.inspected.set(slug);
+  }
+
+  protected closeProperties(): void {
+    this.inspected.set(null);
+    if (this.selection()?.kind === 'unit') this.selection.set(null);
+  }
+
+  private readonly clearInspected = effect(() => {
+    if (this.selection()) untracked(() => this.inspected.set(null));
+  });
+
+  /** The selected part's catalogue record, in a few lines. Values come only from that record. */
+  protected readonly properties = computed(() => {
+    const selection = this.selection();
+    const slug = selection?.kind === 'unit' ? this.units().find((u) => u.key === selection.key)?.slug : this.inspected();
+    const d = slug ? this.store.details()[slug] : undefined;
+    if (!d) return null;
+    const dims = [d.length_mm, d.width_mm, d.height_mm].filter((v) => v != null).map(Number);
+    const used = this.usage(d);
+    const isBoard = this.store.boardSlug() === d.slug;
+    return {
+      slug: d.slug,
+      name: d.name,
+      maker: d.manufacturer ?? 'Generic part',
+      model: d.model,
+      type: SINGULAR[d.category] ?? d.category,
+      size: dims.length ? `${dims.join(' × ')} mm` : 'Not recorded',
+      status: RECORD_STATUS[d.verification_status] ?? d.verification_status,
+      wiring: d.engineering_ready ? (d.buildable ? 'Can be wired' : 'Bare chip, not wired directly') : 'Not yet: no verified pinout',
+      model3d: d.model_url ? 'Detailed model' : 'Simplified shape',
+      inProject: isBoard ? 'Board' : used ? `×${used}` : '',
+      specs: d.specifications.slice(0, 10).map((s) => ({ key: s.key, label: s.label, value: s.unit && !s.value.includes(s.unit) ? `${s.value} ${s.unit}` : s.value })),
+      pins: [...new Set(d.pins.map((p) => p.name))],
+    };
+  });
+
+  protected readonly selectedWire = computed(() => {
+    const selection = this.selection();
+    if (selection?.kind !== 'wire') return null;
+    const c = this.store.connections()[selection.index];
+    const row = this.rows()[selection.index];
+    if (!c || !row) return null;
+    const checks = this.report()?.checks.filter((check) => check.connection === selection.index) ?? [];
+    return {
+      signal: row.signal,
+      source: this.endLabel(c.source),
+      target: this.endLabel(c.target),
+      type: c.signal_type ?? 'not specified',
+      voltage: row.voltage || 'not recorded',
+      color: row.color,
+      constraints: c.constraints ?? [],
+      message: checks.find((check) => check.severity !== 'ok')?.message ?? null,
+    };
+  });
+
+  protected readonly partPinOptions = computed(() =>
+    this.units()
+      .filter((u) => !u.isBoard)
+      .flatMap((u) =>
+        u.pins.filter((p) => p.primary).map((pin) => ({ value: `${u.key}|${pin.name}`, label: `${u.title}: ${pin.name}` })),
+      ),
+  );
+
+  private readonly allChecks = computed(() => [
+    ...(this.report()?.checks ?? []).map((c) => ({
+      group: c.group as string,
+      severity: c.severity,
+      message: c.message,
+      confirmKey: c.needs_confirmation ? c.key : null,
+    })),
+    ...(this.store.validation()?.firmware.checks ?? []).map((c) => ({
+      group: 'firmware',
+      severity: c.severity,
+      message: c.message,
+      confirmKey: null,
+    })),
+  ]);
+
+  protected readonly groupStates = computed(() => {
+    const checks = this.allChecks();
+    return GROUPS.map((g) => ({
+      ...g,
+      severity:
+        checks
+          .filter((c) => c.group === g.key)
+          .reduce<Severity | null>((w, c) => (w === null || RANK[c.severity] > RANK[w] ? c.severity : w), null) ?? ('unknown' as Severity),
+    }));
+  });
+  protected readonly openChecks = computed(() => {
+    const group = this.openGroup();
+    return group ? this.allChecks().filter((c) => c.group === group) : [];
+  });
+
+  protected readonly boardName = computed(() => {
+    const board = this.store.boardDetail();
+    return board ? shortTitle(board) : 'None';
+  });
+  protected readonly powerText = computed(() => {
+    const power = this.report()?.power;
+    if (!power) return 'Not known yet';
+    const rails = power.rails.length ? power.rails.join(', ').replaceAll('VCC_', '').replace('3V3', '3.3 V').replace('5V', '5 V') : 'No supply wired';
+    const known = power.known_current_ma ? ` · ${power.known_current_ma} mA known` : '';
+    const unknown = power.unknown_parts.length ? ` · ${power.unknown_parts.length} unknown` : '';
+    return `${rails}${known}${unknown}`;
+  });
+  protected readonly aiReady = computed(() => this.assistant.status()?.available === true);
+  protected readonly hasCode = computed(() => (this.store.spec()?.firmware?.files?.length ?? 0) > 0);
+  protected readonly canCompile = computed(
+    () => this.store.capabilities()?.compile.available === true && this.hasCode() && !this.store.compiling() && this.store.isOwner(),
+  );
+  protected readonly compileTitle = computed(() => this.store.capabilities()?.compile.reason ?? '');
+  protected readonly statusText = computed(() => {
+    const status = this.store.validation()?.status;
+    return status ? STATUS_TEXT[status] : 'Checking…';
+  });
+  protected readonly statusBadge = computed(() => {
+    const status = this.store.validation()?.status;
+    if (status === 'valid') return 'badge badge-ok';
+    if (status === 'error') return 'badge badge-error';
+    return status ? 'badge badge-warn' : 'badge';
+  });
+
+  constructor() {
+    effect(() => {
+      const spec = this.store.spec();
+      if (!spec) return;
+      // A change from outside this editor (an applied proposal) invalidates local undo.
+      if (this.ownSpec && spec !== this.ownSpec) {
+        this.past.set([]);
+        this.future.set([]);
+      }
+      this.ownSpec = spec;
+    });
+    // Entering running mode leaves nothing half-done in the editor.
+    effect(() => {
+      if (!this.locked()) return;
+      untracked(() => {
+        this.canvas()?.cancelWire();
+        this.selection.set(null);
+        this.tool.set('select');
+        this.view.set('breadboard');
+        this.notice.set(null);
+      });
+    });
+    effect(() => {
+      const hz = this.playingHz();
+      if (hz && this.soundOn()) this.tone.play(hz);
+      else this.tone.stop();
+    });
+    // Keep the newest log line in view.
+    effect(() => {
+      this.sim.log();
+      const box = this.logBox()?.nativeElement;
+      if (box) box.scrollTop = box.scrollHeight;
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.layout.focus.set(false);
+    this.tone.dispose();
+  }
+
+  @HostListener('window:keydown', ['$event'])
+  protected keydown(event: KeyboardEvent): void {
+    if ((event.target as HTMLElement).matches?.('input, textarea, select')) return;
+    if (this.locked()) {
+      if (event.key === 'Escape') this.layout.focus.set(false);
+      return;
+    }
+    if (event.key === 'Escape') {
+      // Escape backs out one level: first a wire or selection, then the maximized view.
+      if (this.layout.focus() && !this.selection() && this.tool() !== 'wire') {
+        this.layout.focus.set(false);
+        return;
+      }
+      this.canvas()?.cancelWire();
+      this.selection.set(null);
+    } else if ((event.key === 'Delete' || event.key === 'Backspace') && this.selection()) {
+      this.removeSelection(this.selection());
+    } else if (event.key.toLowerCase() === 'r' && !event.ctrlKey && !event.metaKey && this.canRotate()) {
+      this.rotateSelected();
+    } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+      event.preventDefault();
+      if (event.shiftKey) this.redo();
+      else this.undo();
+    } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'y') {
+      event.preventDefault();
+      this.redo();
+    }
+  }
+
+  protected detailOf(slug: string): ComponentDetail | undefined {
+    return this.store.details()[slug];
+  }
+
+  protected thumbBox(slug: string): string {
+    const footprint = this.detailOf(slug)?.footprint;
+    return footprint ? `-8 -8 ${footprint.width + 16} ${footprint.height + 16}` : '0 0 60 46';
+  }
+
+  protected isConfirmed(key: string): boolean {
+    return (this.store.spec()?.confirmed_checks ?? []).includes(key);
+  }
+
+  protected validateNow(): void {
+    this.store.revalidate();
+    this.openGroup.set(this.groupStates().find((g) => g.severity === 'error' || g.severity === 'warning')?.key ?? 'pins');
+  }
+
+  protected runSimulation(): void {
+    void this.sim.run();
+  }
+
+  protected toggleRun(): void {
+    if (this.sim.running()) this.sim.stop();
+    else void this.sim.run();
+  }
+
+  protected pressPart(event: { key: string; down: boolean }): void {
+    const link = this.simLinks().find((l) => l.key === event.key);
+    if (link) this.sim.press(link, event.down);
+  }
+
+  protected badge(severity: Severity): string {
+    return SEVERITY_BADGE[severity];
+  }
+
+  protected text(severity: Severity): string {
+    return SEVERITY_TEXT[severity];
+  }
+
+  protected categoryOf(item: ComponentSummary): string {
+    return SINGULAR[item.category] ?? item.category;
+  }
+
+  protected usage(item: ComponentSummary): number {
+    if (item.slug === this.store.boardSlug()) return 1;
+    return this.store.parts().filter((p) => p.slug === item.slug).reduce((n, p) => n + (p.quantity ?? 1), 0);
+  }
+
+  protected isCurrentBoard(item: ComponentSummary): boolean {
+    return item.slug === this.store.boardSlug();
+  }
+
+  protected isSelected(index: number): boolean {
+    const s = this.selection();
+    return s?.kind === 'wire' && s.index === index;
+  }
+
+  protected setTool(tool: CircuitTool): void {
+    this.canvas()?.cancelWire();
+    this.notice.set(null);
+    this.tool.set(tool);
+  }
+
+  protected focusSearch(element: HTMLInputElement): void {
+    this.sideOpen.set(true);
+    this.sideTab.set('library');
+    // The panel may only just be opening, and a hidden input can't take focus.
+    setTimeout(() => element.focus());
+  }
+
+  private voltageOf(pin: string | undefined): string {
+    const kind = this.boardPins().find((p) => p.name === pin)?.kind;
+    if (kind === 'power_5v') return '5 V';
+    if (kind === 'power_3v3') return '3.3 V';
+    if (kind === 'ground') return '0 V';
+    return this.store.boardDetail()?.specifications.find((s) => s.key === 'logic_voltage')?.value ?? '';
+  }
+
+  private snapshot(): Snapshot {
+    const { board, components, connections, circuit_layout } = this.store.spec()!;
+    return { board, components, connections, circuit_layout };
+  }
+
+  /** Runs one edit with undo history. */
+  private record(edit: () => void): void {
+    const before = this.snapshot();
+    this.ownSpec = null;
+    edit();
+    this.ownSpec = this.store.spec();
+    this.past.update((items) => [...items.slice(-99), before]);
+    this.future.set([]);
+    this.notice.set(null);
+  }
+
+  private restore(snapshot: Snapshot): void {
+    this.selection.set(null);
+    this.ownSpec = null;
+    this.store.patchSpec((spec) => ({ ...spec, ...snapshot }));
+    this.ownSpec = this.store.spec();
+  }
+
+  protected undo(): void {
+    const previous = this.past().at(-1);
+    if (!previous) return;
+    this.future.update((items) => [...items, this.snapshot()]);
+    this.past.update((items) => items.slice(0, -1));
+    this.restore(previous);
+  }
+
+  protected redo(): void {
+    const next = this.future().at(-1);
+    if (!next) return;
+    this.past.update((items) => [...items, this.snapshot()]);
+    this.future.update((items) => items.slice(0, -1));
+    this.restore(next);
+  }
+
+  protected addFromPalette(item: ComponentSummary): void {
+    this.record(() => this.addItem(item));
+  }
+
+  /** Adds the item and returns the key of the unit it created. */
+  private addItem(item: ComponentSummary): string {
+    if (item.category === 'board') {
+      this.store.setBoard(item.slug);
+      return unitKey(BOARD_ID, 0);
+    }
+    const existing = this.store.parts().find((p) => p.slug === item.slug);
+    if (!existing) return unitKey(this.store.addPart(item.slug), 0);
+    const quantity = existing.quantity ?? 1;
+    this.store.setQuantity(existing.instance_id, quantity + 1);
+    return unitKey(existing.instance_id, quantity);
+  }
+
+  protected canDrag(item: ComponentSummary): boolean {
+    return this.store.isOwner() && item.engineering_ready && item.buildable && !this.isCurrentBoard(item);
+  }
+
+  protected dragStart(event: DragEvent, item: ComponentSummary): void {
+    if (!this.canDrag(item) || !event.dataTransfer) return;
+    this.dragged = item;
+    event.dataTransfer.effectAllowed = 'copy';
+    event.dataTransfer.setData('text/plain', item.name);
+  }
+
+  protected dragEnd(): void {
+    this.dragged = null;
+    this.dropping.set(false);
+  }
+
+  protected dragOver(event: DragEvent): void {
+    if (!this.dragged) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+    this.dropping.set(true);
+  }
+
+  protected dragLeave(event: DragEvent): void {
+    if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) this.dropping.set(false);
+  }
+
+  protected drop(event: DragEvent): void {
+    const item = this.dragged;
+    if (!item) return;
+    event.preventDefault();
+    this.dragEnd();
+    // The schematic arranges itself, so a drop only places a part on the physical view.
+    const surface = this.show3d() ? this.view3d : this.canvas();
+    const point = this.view() === 'breadboard' ? surface?.pointAt(event.clientX, event.clientY) : undefined;
+    let key = '';
+    this.record(() => {
+      key = this.addItem(item);
+      const unit = this.units().find((u) => u.key === key);
+      if (point && unit) this.writePlacement(key, { ...this.positions()[key], x: Math.round(point.x - unit.width / 2), y: Math.round(point.y - unit.height / 2) });
+    });
+    this.selection.set({ kind: 'unit', key });
+  }
+
+  private setPlacement(key: string, place: Placement): void {
+    this.record(() => this.writePlacement(key, place));
+  }
+
+  private writePlacement(key: string, place: Placement): void {
+    this.store.patchSpec((spec) => ({
+      ...spec,
+      circuit_layout: {
+        show_breadboard: false,
+        ...spec.circuit_layout,
+        positions: { ...this.positions(), [key]: place } as never,
+      },
+    }));
+  }
+
+  protected moveUnit(event: { key: string; pos: Placement }): void {
+    this.setPlacement(event.key, event.pos);
+  }
+
+  protected rotateSelected(): void {
+    const selection = this.selection();
+    if (selection?.kind !== 'unit') return;
+    const place = this.positions()[selection.key];
+    this.setPlacement(selection.key, { ...place, rotation: ((place.rotation ?? 0) + 90) % 360 });
+  }
+
+  protected setBreadboard(show: boolean): void {
+    if (show === this.showBreadboard()) return;
+    this.record(() =>
+      this.store.patchSpec((spec) => ({ ...spec, circuit_layout: { ...spec.circuit_layout, show_breadboard: show } })),
+    );
+  }
+
+  protected connect(a: PinEnd, b: PinEnd): void {
+    const made = makeConnection(a, b);
+    if (typeof made === 'string') {
+      this.notice.set(made);
+      return;
+    }
+    if (hasConnection(this.store.connections(), made)) {
+      this.notice.set('Those two pins are already wired together.');
+      return;
+    }
+    this.record(() => this.store.patchSpec((spec) => ({ ...spec, connections: [...(spec.connections ?? []), made] })));
+  }
+
+  protected addRow(event: Event, partValue: string, boardPin: string): void {
+    event.preventDefault();
+    if (!partValue || !boardPin) return;
+    const [key, pin] = partValue.split('|');
+    this.connect({ key, pin }, { key: unitKey(BOARD_ID, 0), pin: boardPin });
+  }
+
+  protected deleteWire(index: number): void {
+    this.selection.set(null);
+    this.record(() =>
+      this.store.patchSpec((spec) => ({
+        ...spec,
+        connections: (spec.connections ?? []).filter((_, i) => i !== index),
+      })),
+    );
+  }
+
+  protected repin(index: number, pin: string): void {
+    this.record(() =>
+      this.store.patchSpec((spec) => ({
+        ...spec,
+        connections: (spec.connections ?? []).map((c, i) => (i === index ? this.withBoardPin(c, pin) : c)),
+      })),
+    );
+  }
+
+  private withBoardPin(c: Connection, pin: string): Connection {
+    const update = (end: Connection['source']) => (end.instance_id === BOARD_ID ? { ...end, pin } : end);
+    return { ...c, source: update(c.source), target: update(c.target) };
+  }
+
+  protected removeSelection(selection: Selection): void {
+    if (!selection || !this.store.isOwner()) return;
+    if (selection.kind === 'wire') {
+      this.deleteWire(selection.index);
+      return;
+    }
+    const [instanceId, unit] = selection.key.split(':');
+    if (instanceId === BOARD_ID) {
+      // Wires to the board go with it; Undo brings both back.
+      this.selection.set(null);
+      this.record(() => this.store.setBoard(''));
+      return;
+    }
+    this.selection.set(null);
+    this.record(() => this.store.patchSpec((spec) => removeUnit(spec, instanceId, Number(unit))));
+  }
+}

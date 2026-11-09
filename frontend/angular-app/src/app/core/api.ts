@@ -1,0 +1,319 @@
+import { HttpClient, HttpErrorResponse, HttpParams, HttpResponse } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { Observable } from 'rxjs';
+import type { components } from './schema';
+
+type Schemas = components['schemas'];
+export type AuthStatus = Schemas['AuthStatus'];
+export type User = Schemas['UserOut'];
+export type ProjectSummary = Schemas['ProjectSummary'];
+export type ProjectDetail = Schemas['ProjectDetail'];
+export type ProjectPage = Schemas['ProjectPage'];
+export type ProjectStats = Schemas['ProjectStats'];
+export type ProjectCreate = Schemas['ProjectCreate'];
+export type ProjectUpdate = Schemas['ProjectUpdate'];
+export type ProjectSpec = Schemas['ProjectSpec'];
+export type ComponentInstance = Schemas['ComponentInstance'];
+export type ComponentSummary = Schemas['ComponentSummary'];
+export type ComponentDetail = Schemas['ComponentDetail'];
+export type ComponentPage = Schemas['ComponentPage'];
+export type CategoryCount = Schemas['CategoryCount'];
+export type CategoryNode = Schemas['CategoryNode'];
+export type ProjectExample = Schemas['ExampleOut'];
+export type HardwareFacets = Schemas['HardwareFacets'];
+export type Suggestion = Schemas['Suggestion'];
+export type CompatibleItem = Schemas['CompatibleItem'];
+export type SubmissionIn = Schemas['SubmissionIn'];
+export type SubmissionOut = Schemas['SubmissionOut'];
+export type SubmissionList = Schemas['SubmissionList'];
+export type AIStatus = Schemas['AIStatus'];
+export type Draft = Schemas['DraftOut'];
+export type DraftCreate = Schemas['DraftCreate'];
+export type DraftConfirm = Schemas['DraftConfirm'];
+export type SelectionUpdate = Schemas['SelectionUpdate'];
+export type Severity = Schemas['SelectedBoardOut']['status'];
+export type Connection = Schemas['Connection'];
+export type EnclosureConfig = Schemas['EnclosureConfig'];
+export type CircuitReport = Schemas['CircuitReport'];
+export type Capabilities = Schemas['Capabilities'];
+export type Proposal = Schemas['AssistantProposalOut'];
+export type ChangeSummary = Schemas['ChangeSummary'];
+export type WorkspaceTab = Schemas['AssistantRequest']['tab'] & string;
+export type ProjectVersion = Schemas['ProjectVersionOut'];
+export type ProjectValidation = Schemas['ProjectValidation'];
+export type ModelResolution = Schemas['ModelResolution'];
+export type ModelRevision = Schemas['ModelRevision'];
+export type ModelComparison = Schemas['ModelComparison'];
+export type Build = Schemas['BuildOut'];
+export type GenerateKind = 'circuit' | 'code' | 'sync';
+
+export const API = '/api/v1';
+
+export function apiErrorCode(error: unknown): string | null {
+  return error instanceof HttpErrorResponse ? (error.error?.error?.code ?? null) : null;
+}
+
+export function apiErrorMessage(error: unknown): string {
+  if (error instanceof HttpErrorResponse) {
+    if (error.status === 0 || error.status >= 502) return 'The Ardiground API is not reachable.';
+    return error.error?.error?.message ?? 'The request failed.';
+  }
+  return 'Something went wrong.';
+}
+
+function toParams(values: Record<string, string | number | null | undefined>): HttpParams {
+  let params = new HttpParams();
+  for (const [key, value] of Object.entries(values)) {
+    if (value !== null && value !== undefined && value !== '') params = params.set(key, value);
+  }
+  return params;
+}
+
+export interface ProjectQuery {
+  q?: string;
+  status?: 'active' | 'archived' | '';
+  sort?: 'updated_at' | 'created_at' | 'name';
+  order?: 'asc' | 'desc';
+  page?: number;
+  page_size?: number;
+}
+
+@Injectable({ providedIn: 'root' })
+export class ProjectsApi {
+  private readonly http = inject(HttpClient);
+
+  list(query: ProjectQuery = {}): Observable<ProjectPage> {
+    return this.http.get<ProjectPage>(`${API}/projects`, { params: toParams({ ...query }) });
+  }
+
+  stats(): Observable<ProjectStats> {
+    return this.http.get<ProjectStats>(`${API}/projects/stats`);
+  }
+
+  get(id: string): Observable<ProjectDetail> {
+    return this.http.get<ProjectDetail>(`${API}/projects/${id}`);
+  }
+
+  examples(uses?: string): Observable<ProjectExample[]> {
+    return this.http.get<ProjectExample[]>(`${API}/projects/examples`, { params: toParams({ uses }) });
+  }
+
+  openExample(id: string): Observable<ProjectDetail> {
+    return this.http.post<ProjectDetail>(`${API}/projects/from-example/${encodeURIComponent(id)}`, {});
+  }
+
+  create(body: ProjectCreate): Observable<ProjectDetail> {
+    return this.http.post<ProjectDetail>(`${API}/projects`, body);
+  }
+
+  update(id: string, body: ProjectUpdate): Observable<ProjectDetail> {
+    return this.http.patch<ProjectDetail>(`${API}/projects/${id}`, body);
+  }
+
+  /** The project as a `.ardg` file. */
+  projectFile(id: string): Observable<HttpResponse<Blob>> {
+    return this.http.get(`${API}/projects/${id}/file`, { observe: 'response', responseType: 'blob' });
+  }
+
+  /** Opens a `.ardg` file as a new private project. */
+  openFile(file: File): Observable<ProjectDetail> {
+    const body = new FormData();
+    body.append('file', file, file.name);
+    return this.http.post<ProjectDetail>(`${API}/projects/open-file`, body);
+  }
+
+  duplicate(id: string): Observable<ProjectDetail> {
+    return this.http.post<ProjectDetail>(`${API}/projects/${id}/duplicate`, {});
+  }
+
+  delete(id: string): Observable<void> {
+    return this.http.delete<void>(`${API}/projects/${id}`);
+  }
+
+  versions(id: string): Observable<ProjectVersion[]> {
+    return this.http.get<ProjectVersion[]>(`${API}/projects/${id}/versions`);
+  }
+
+  restore(id: string, revision: number, expectedRevision: number): Observable<ProjectDetail> {
+    return this.http.post<ProjectDetail>(`${API}/projects/${id}/versions/${revision}/restore`, {
+      expected_revision: expectedRevision,
+    });
+  }
+}
+
+@Injectable({ providedIn: 'root' })
+export class WorkspaceApi {
+  private readonly http = inject(HttpClient);
+
+  capabilities(): Observable<Capabilities> {
+    return this.http.get<Capabilities>(`${API}/capabilities`);
+  }
+
+  validateCircuit(spec: ProjectSpec): Observable<CircuitReport> {
+    return this.http.post<CircuitReport>(`${API}/circuit/validate`, spec);
+  }
+
+  validateProject(projectId: string, spec: ProjectSpec): Observable<ProjectValidation> {
+    return this.http.post<ProjectValidation>(`${API}/projects/${projectId}/validate`, spec);
+  }
+
+  compile(projectId: string): Observable<Build> {
+    return this.http.post<Build>(`${API}/projects/${projectId}/firmware/compile`, {});
+  }
+
+  latestBuild(projectId: string): Observable<Build | null> {
+    return this.http.get<Build | null>(`${API}/projects/${projectId}/firmware/build`);
+  }
+
+  generate(projectId: string, kind: GenerateKind): Observable<Proposal> {
+    return this.http.post<Proposal>(`${API}/projects/${projectId}/generate/${kind}`, {});
+  }
+
+  modelRevisions(projectId: string): Observable<ModelRevision[]> {
+    return this.http.get<ModelRevision[]>(`${API}/projects/${projectId}/model/revisions`);
+  }
+
+  compareModel(projectId: string, first: number, second: number): Observable<ModelComparison> {
+    return this.http.get<ModelComparison>(`${API}/projects/${projectId}/model/compare`, { params: { first, second } });
+  }
+
+  restoreModel(projectId: string, revision: number, expected: number): Observable<ProjectDetail> {
+    return this.http.post<ProjectDetail>(`${API}/projects/${projectId}/model/revisions/${revision}/restore`, { expected_revision: expected });
+  }
+
+  saveModel(projectId: string, note: string): Observable<void> {
+    return this.http.post<void>(`${API}/projects/${projectId}/model/save`, { note });
+  }
+
+  proposals(projectId: string): Observable<Proposal[]> {
+    return this.http.get<Proposal[]>(`${API}/projects/${projectId}/assistant/proposals`);
+  }
+
+  propose(projectId: string, body: { message: string; tab: WorkspaceTab }): Observable<Proposal> {
+    return this.http.post<Proposal>(`${API}/projects/${projectId}/assistant/proposals`, body);
+  }
+
+  apply(projectId: string, proposalId: string, body: { acknowledge_errors: boolean }): Observable<Proposal> {
+    return this.http.post<Proposal>(`${API}/projects/${projectId}/assistant/proposals/${proposalId}/apply`, body);
+  }
+
+  reject(projectId: string, proposalId: string): Observable<Proposal> {
+    return this.http.post<Proposal>(`${API}/projects/${projectId}/assistant/proposals/${proposalId}/reject`, {});
+  }
+}
+
+@Injectable({ providedIn: 'root' })
+export class AiApi {
+  private readonly http = inject(HttpClient);
+  private readonly base = `${API}/ai`;
+
+  status(): Observable<AIStatus> {
+    return this.http.get<AIStatus>(`${this.base}/status`);
+  }
+
+  create(body: DraftCreate): Observable<Draft> {
+    return this.http.post<Draft>(`${this.base}/drafts`, body);
+  }
+
+  get(id: string): Observable<Draft> {
+    return this.http.get<Draft>(`${this.base}/drafts/${id}`);
+  }
+
+  analyze(id: string, answers: { question: string; answer: string }[]): Observable<Draft> {
+    return this.http.post<Draft>(`${this.base}/drafts/${id}/analyze`, { answers });
+  }
+
+  recommend(id: string, feedback?: string): Observable<Draft> {
+    return this.http.post<Draft>(`${this.base}/drafts/${id}/recommend`, feedback ? { feedback } : {});
+  }
+
+  updateSelection(id: string, body: SelectionUpdate): Observable<Draft> {
+    return this.http.put<Draft>(`${this.base}/drafts/${id}/selection`, body);
+  }
+
+  confirm(id: string, body: DraftConfirm): Observable<Draft> {
+    return this.http.post<Draft>(`${this.base}/drafts/${id}/confirm`, body);
+  }
+}
+
+export interface HardwareFilter {
+  q?: string;
+  category?: string;
+  manufacturer?: string;
+  family?: string;
+  architecture?: string;
+  interface?: string[];
+  voltage?: number;
+  min_gpio?: number;
+  simulation?: boolean;
+  has_cad?: boolean;
+  has_docs?: boolean;
+  ready?: boolean;
+  page?: number;
+  page_size?: number;
+}
+
+function filterParams(filter: HardwareFilter): HttpParams {
+  let params = new HttpParams();
+  for (const [key, value] of Object.entries(filter)) {
+    if (Array.isArray(value)) for (const entry of value) params = params.append(key, entry);
+    else if (value !== undefined && value !== '' && value !== false) params = params.set(key, value);
+  }
+  return params;
+}
+
+@Injectable({ providedIn: 'root' })
+export class HardwareApi {
+  private readonly http = inject(HttpClient);
+  private readonly base = `${API}/hardware`;
+
+  search(filter: HardwareFilter = {}): Observable<ComponentPage> {
+    return this.http.get<ComponentPage>(this.base, { params: filterParams(filter) });
+  }
+
+  categories(): Observable<CategoryCount[]> {
+    return this.http.get<CategoryCount[]>(`${this.base}/categories`);
+  }
+
+  categoryTree(): Observable<CategoryNode[]> {
+    return this.http.get<CategoryNode[]>(`${this.base}/category-tree`);
+  }
+
+  facets(): Observable<HardwareFacets> {
+    return this.http.get<HardwareFacets>(`${this.base}/facets`);
+  }
+
+  suggest(q: string): Observable<Suggestion[]> {
+    return this.http.get<Suggestion[]>(`${this.base}/suggest`, { params: { q } });
+  }
+
+  details(): Observable<ComponentDetail[]> {
+    return this.http.get<ComponentDetail[]>(`${this.base}/details`);
+  }
+
+  get(slug: string): Observable<ComponentDetail> {
+    return this.http.get<ComponentDetail>(`${this.base}/${encodeURIComponent(slug)}`);
+  }
+
+  compatible(slug: string): Observable<CompatibleItem[]> {
+    return this.http.get<CompatibleItem[]>(`${this.base}/${encodeURIComponent(slug)}/compatible`);
+  }
+
+  compare(slugs: string[]): Observable<ComponentDetail[]> {
+    let params = new HttpParams();
+    for (const slug of slugs) params = params.append('slugs', slug);
+    return this.http.get<ComponentDetail[]>(`${this.base}/compare`, { params });
+  }
+
+  submissions(): Observable<SubmissionList> {
+    return this.http.get<SubmissionList>(`${this.base}/submissions`);
+  }
+
+  submit(body: SubmissionIn): Observable<SubmissionOut> {
+    return this.http.post<SubmissionOut>(`${this.base}/submissions`, body);
+  }
+
+  review(id: string, decision: 'approved' | 'rejected', note: string): Observable<SubmissionOut> {
+    return this.http.post<SubmissionOut>(`${this.base}/submissions/${id}/review`, { decision, note });
+  }
+}

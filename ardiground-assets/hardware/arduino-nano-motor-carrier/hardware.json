@@ -1,0 +1,37 @@
+{
+  "schema": "ardiground.hardware-model/1",
+  "catalogue_slug": "arduino-nano-motor-carrier",
+  "product_name": "Arduino Nano Motor Carrier",
+  "manufacturer": "Arduino",
+  "model": "ABX00041",
+  "units": "metres in model.glb; millimetres in this file",
+  "model_origin": "Middle of the PCB, on its underside. +X and -glTF Z match the store top-down photo.",
+  "pcb_mm": {
+    "width": 80.0,
+    "height": 50.0,
+    "thickness": 1.6,
+    "status": "from official CAD data"
+  },
+  "overall_mm": [
+    80.0,
+    50.04,
+    18.56
+  ],
+  "parts": 248,
+  "triangles": 115231,
+  "geometry": "Each part is Arduino's own 3D model, placed where the official board file puts it. Mounting holes are estimated from the store photo; the small parts on the underside are not included.",
+  "printed_labels": "Redrawn as vector text from the store photo; only readable text. Positions are measured from the photo (about +/-0.5 mm).",
+  "provenance": {
+    "cad": "https://raw.githubusercontent.com/arduino/docs-content/main/content/hardware/nano/carriers/nano-motor-carrier/downloads/ABX00041-cad-files.zip",
+    "cad_licence": "CC BY-SA 4.0",
+    "credit": "Arduino",
+    "visual_reference": "https://store.arduino.cc/collections/nano-family/products/arduino-nano-motor-carrier",
+    "visual_reference_note": "Viewed to read labels and sample colours. Not stored or redistributed here."
+  },
+  "web_path": "models/hardware/arduino-nano-motor-carrier.glb",
+  "verification": {
+    "status": "official_cad",
+    "compared_with_store_photo": "visually, top-down"
+  },
+  "trademark_note": "The Arduino name and logo appear because they are printed on the real board. Review Arduino's trademark policy before a commercial launch."
+}

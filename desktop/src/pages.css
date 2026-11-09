@@ -1,0 +1,88 @@
+/* The desktop app's own pages, in the Ardiground design system's colours and shapes. */
+:root {
+  color-scheme: dark;
+  --bg: #003049;
+  --bg-2: #00263b;
+  --surface: #0f3d55;
+  --text: #eae2b7;
+  --text-2: rgb(234 226 183 / 80%);
+  --border: rgb(234 226 183 / 24%);
+  --border-strong: rgb(234 226 183 / 46%);
+  --tangerine: #f77f00;
+  --sunflower: #fcbf49;
+  --danger-ink: #e78f7c;
+  --ink: #00263b;
+  --radius: 10px 4px 9px 5px / 5px 9px 4px 10px;
+  --radius-lg: 18px 7px 22px 8px / 8px 20px 7px 18px;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  display: grid;
+  min-height: 100vh;
+  margin: 0;
+  place-items: center;
+  padding: 24px;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.5 'Segoe UI', system-ui, sans-serif;
+}
+
+.card {
+  width: min(460px, 100%);
+  padding: 32px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.logo { display: block; margin-bottom: 14px; border-radius: 12px; }
+
+h1 { margin: 0 0 8px; font: 700 26px 'Segoe Print', 'Comic Sans MS', cursive; color: var(--text); }
+
+p { margin: 0 0 16px; color: var(--text-2); }
+
+label { display: block; margin-bottom: 6px; font-size: 13px; color: var(--text-2); }
+
+input {
+  width: 100%;
+  min-height: 38px;
+  padding: 7px 10px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-2);
+  color: var(--text);
+  font: inherit;
+}
+
+input:focus { border-color: var(--tangerine); outline: none; }
+
+.hint { margin-top: 8px; font-size: 13px; }
+
+.error { color: var(--danger-ink); }
+
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+button, .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 16px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text);
+  font: 600 14px inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+button:focus-visible, .button:focus-visible, .link:focus-visible { outline: 2px solid var(--sunflower); outline-offset: 2px; }
+
+.primary { width: 100%; border-color: var(--ink); background: var(--tangerine); color: var(--ink); }
+
+.actions .primary { width: auto; }
+
+.link { min-height: 0; padding: 0; border: 0; color: var(--sunflower); font: inherit; text-decoration: underline; }

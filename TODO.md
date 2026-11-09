@@ -1,0 +1,77 @@
+# TODO
+
+## Needs a person
+
+- [ ] Add an `ANTHROPIC_API_KEY` and run the flow on real prompts. Project creation, code generation and Ask Ardiground have only run against a scripted stand-in, and real usage will cost money.
+- [ ] Create a GitHub OAuth App and sign in once with real GitHub. The flow has only run against simulated GitHub so far.
+- [ ] Run `docker compose up --build` on a machine with Docker. Those files are untested.
+- [ ] Before Phase 4: get written permission from Wokwi for embedding or automating the simulator in a commercial product.
+- [ ] Before a commercial launch: legal review of Arduino CLI (GPL-3.0 with a commercial licence option) and OpenSCAD (GPL-2.0). See [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md).
+
+## Next: finish Phase 2
+
+- [ ] Free disk space and run `scripts/setup_toolchain.py`, then compile generated firmware for real. Compile has never run against the real toolchain.
+- [ ] Isolated compile worker for production (container, no network), plus Redis and Celery
+- [ ] Pin library versions in `scripts/setup_toolchain.py` once they have been installed and tested
+- [ ] ZIP export of all source files
+- [ ] Stream Ask Ardiground replies
+- [ ] Record board connector positions and PCB mounting holes from mechanical drawings
+- [ ] CAD kernel on the server for STEP export and true curved surfaces
+- [ ] Drag vertices directly; keep features attached when the case is resized
+- [ ] Breadboard view shows modules, rails and real wires, but not hole-by-hole placement
+- [ ] Name button units from their role (Start, Pause, Reset) instead of numbering them
+- [ ] Add a multi-colour (RGB) LED to the catalogue, once a datasheet is verified
+- [ ] Use real product photos in the circuit canvas where licences allow; artwork is drawn SVG
+- [ ] Simulate more than ATmega328 (Mega, ESP32, Pico), and model displays and sensors
+- [ ] Serial monitor for a physically connected board (Web Serial)
+- [ ] Assistant proposals have no retention policy
+- [ ] Run AI steps as background jobs with progress updates instead of long HTTP requests
+- [ ] Build an evaluation set of real prompts for tuning model, effort and prompts
+
+## AI project creation gaps
+
+- [ ] Resistors are not in the catalogue, so LEDs carry a warning (no retrievable datasheet yet)
+- [ ] Verified product photos exist for only 4 parts; others show a labelled illustration
+- [ ] Power-rail output limits are not recorded, so total power is always reported as unconfirmed
+- [ ] Per-pin current limits are recorded only for the ESP32 module
+- [ ] Simulator support is not evaluated, so it is never used to rank hardware
+- [ ] Abandoned drafts are kept indefinitely; add a retention policy
+
+## Phase 1 gaps
+
+- [ ] Pico pin allocation (which GPIO is on which physical pin, and default buses) exists only as a datasheet figure
+- [ ] Catalogue gaps: per-pin current limits, Uno, Mega and ESP32-DevKitC board outlines (these exist only in drawings), and the MCU datasheets
+- [ ] Catalogue admin UI; catalogue edits are currently made in `seed.py`
+- [ ] More hardware: motors, relays, servos and more sensors. SG90 and MPU-6050 were dropped because their datasheets couldn't be retrieved; DHT11 likewise
+- [ ] Dashboard: templates, activity feed, recently used components
+- [ ] Sharing controls beyond public/private (project export and import is done: the `.ardg` file)
+- [ ] Rate limiter is per-process; move it to Redis before running multiple API workers
+- [ ] Metrics, tracing, backups and recovery procedures
+- [ ] Revoke the GitHub token on account deletion; handle token revocation (needed for Phase 6 repository sync)
+- [ ] Editing while a save is in flight is handled, but Duplicate copies the last saved state, so a change made under 0.7 s earlier is not included
+- [ ] Hardware catalogue: find licensed structured sources for third-party sensors, displays and actuators (review Adafruit's API terms first)
+- [ ] Hardware catalogue: pin data for imported boards, so more of them become wireable
+- [ ] Hardware catalogue: datasheet extraction with human review
+- [ ] Hardware catalogue: schedule `import_scheduler` in deployment, and get legal advice on CC BY-SA share-alike before distributing the data
+- [ ] Offer the hardware tool registry to the model as Anthropic tool definitions (recommendations currently use server-side retrieval)
+- [ ] Hardware assets: connector positions and component heights per board, a STEP importer for the official CAD files, and models for non-board parts
+- [ ] Hardware records: move board pin maps and connector names from code onto the record, and import the remaining KiCad libraries once there's disk space
+
+## Realistic 3D models
+
+- [ ] The `arduino-uno-r3` record is A000066 (through-hole) and its 3D model matches, but its photo shows the SMD edition. Find a through-hole photo with a reusable licence
+- [ ] Before a commercial launch: review the Arduino name and logo on the 3D model against Arduino's trademark policy
+- [ ] `drawBoard` maps KiCad's y straight onto +z, so boards drawn from `mechanical` appear mirrored from above
+
+## Desktop app
+
+- [x] Windows desktop app (`desktop/`) that opens and saves `.ardg` files, with the extension and media type registered by its installer
+- [ ] Run the installer on a clean Windows machine and double-click a `.ardg` file in Explorer (only the generated NSIS script has been checked)
+- [ ] Code-signing certificate for the installer; SmartScreen warns about it until then
+- [ ] Auto-update, and macOS and Linux builds
+- [ ] Offline use: the app is a window onto a server, so it needs one. Working offline would need a local catalogue and its update channel (files already carry hardware snapshots)
+
+## Known quirks
+
+- `ng test` can time out on its very first run on a cold machine while jsdom loads. The next run passes.
+- Starlette warns that `httpx` in its test client is deprecated in favour of `httpx2`. Harmless for now.

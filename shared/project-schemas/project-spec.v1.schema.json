@@ -1,0 +1,1236 @@
+{
+  "$defs": {
+    "BoardSelection": {
+      "additionalProperties": false,
+      "properties": {
+        "rationale": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rationale"
+        },
+        "slug": {
+          "pattern": "^[a-z0-9][a-z0-9-]{0,79}$",
+          "title": "Slug",
+          "type": "string"
+        }
+      },
+      "required": [
+        "slug"
+      ],
+      "title": "BoardSelection",
+      "type": "object"
+    },
+    "CanvasPosition": {
+      "additionalProperties": false,
+      "properties": {
+        "rotation": {
+          "default": 0,
+          "enum": [
+            0,
+            90,
+            180,
+            270
+          ],
+          "title": "Rotation",
+          "type": "integer"
+        },
+        "x": {
+          "maximum": 20000,
+          "minimum": -20000,
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "maximum": 20000,
+          "minimum": -20000,
+          "title": "Y",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "title": "CanvasPosition",
+      "type": "object"
+    },
+    "CircuitLayout": {
+      "additionalProperties": false,
+      "description": "Where parts sit on the circuit canvas, keyed by `instance_id:unit`. Purely visual.",
+      "properties": {
+        "positions": {
+          "additionalProperties": {
+            "$ref": "#/$defs/CanvasPosition"
+          },
+          "maxProperties": 2000,
+          "title": "Positions",
+          "type": "object"
+        },
+        "show_breadboard": {
+          "default": false,
+          "title": "Show Breadboard",
+          "type": "boolean"
+        }
+      },
+      "title": "CircuitLayout",
+      "type": "object"
+    },
+    "ComponentInstance": {
+      "additionalProperties": false,
+      "properties": {
+        "instance_id": {
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,39}$",
+          "title": "Instance Id",
+          "type": "string"
+        },
+        "purpose": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Purpose"
+        },
+        "quantity": {
+          "default": 1,
+          "maximum": 1000,
+          "minimum": 1,
+          "title": "Quantity",
+          "type": "integer"
+        },
+        "slug": {
+          "pattern": "^[a-z0-9][a-z0-9-]{0,79}$",
+          "title": "Slug",
+          "type": "string"
+        }
+      },
+      "required": [
+        "instance_id",
+        "slug"
+      ],
+      "title": "ComponentInstance",
+      "type": "object"
+    },
+    "ComponentOverride": {
+      "additionalProperties": false,
+      "description": "A person's change to one part inside the case. Unset fields keep the automatic layout.",
+      "properties": {
+        "connector_face": {
+          "anyOf": [
+            {
+              "enum": [
+                "front",
+                "back",
+                "left",
+                "right"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Connector Face"
+        },
+        "height_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 1000,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Height Mm"
+        },
+        "key": {
+          "maxLength": 60,
+          "title": "Key",
+          "type": "string"
+        },
+        "length_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 1000,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Length Mm"
+        },
+        "mount": {
+          "anyOf": [
+            {
+              "enum": [
+                "floor",
+                "lid"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mount"
+        },
+        "opening": {
+          "default": true,
+          "title": "Opening",
+          "type": "boolean"
+        },
+        "width_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 1000,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Width Mm"
+        },
+        "x": {
+          "anyOf": [
+            {
+              "maximum": 1000,
+              "minimum": -1000,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "X"
+        },
+        "z": {
+          "anyOf": [
+            {
+              "maximum": 1000,
+              "minimum": -1000,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Z"
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "title": "ComponentOverride",
+      "type": "object"
+    },
+    "Connection": {
+      "additionalProperties": false,
+      "properties": {
+        "constraints": {
+          "items": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 10,
+          "title": "Constraints",
+          "type": "array"
+        },
+        "net": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Net"
+        },
+        "signal": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Signal"
+        },
+        "signal_type": {
+          "anyOf": [
+            {
+              "enum": [
+                "power",
+                "ground",
+                "i2c",
+                "spi",
+                "uart",
+                "digital",
+                "analog"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Signal Type"
+        },
+        "source": {
+          "$ref": "#/$defs/PinRef"
+        },
+        "target": {
+          "$ref": "#/$defs/PinRef"
+        },
+        "voltage": {
+          "anyOf": [
+            {
+              "maximum": 60,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Voltage"
+        },
+        "wire_color": {
+          "anyOf": [
+            {
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Wire Color"
+        }
+      },
+      "required": [
+        "source",
+        "target"
+      ],
+      "title": "Connection",
+      "type": "object"
+    },
+    "Documentation": {
+      "additionalProperties": false,
+      "properties": {
+        "assumptions": {
+          "items": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 100,
+          "title": "Assumptions",
+          "type": "array"
+        },
+        "notes": {
+          "default": "",
+          "maxLength": 50000,
+          "title": "Notes",
+          "type": "string"
+        },
+        "warnings": {
+          "items": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 100,
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "title": "Documentation",
+      "type": "object"
+    },
+    "EdgePick": {
+      "additionalProperties": false,
+      "properties": {
+        "a": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "A",
+          "type": "array"
+        },
+        "b": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "B",
+          "type": "array"
+        },
+        "n1": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "N1",
+          "type": "array"
+        },
+        "n2": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "N2",
+          "type": "array"
+        }
+      },
+      "required": [
+        "a",
+        "b",
+        "n1",
+        "n2"
+      ],
+      "title": "EdgePick",
+      "type": "object"
+    },
+    "EnclosureColors": {
+      "additionalProperties": false,
+      "properties": {
+        "accent": {
+          "default": "#fcbf49",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "title": "Accent",
+          "type": "string"
+        },
+        "button": {
+          "default": "#f77f00",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "title": "Button",
+          "type": "string"
+        },
+        "case": {
+          "default": "#eae2b7",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "title": "Case",
+          "type": "string"
+        },
+        "display_frame": {
+          "default": "#003049",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "title": "Display Frame",
+          "type": "string"
+        }
+      },
+      "title": "EnclosureColors",
+      "type": "object"
+    },
+    "EnclosureConfig": {
+      "additionalProperties": false,
+      "description": "Parametric enclosure. Null outer sizes are derived from recorded part dimensions.",
+      "properties": {
+        "base_mm": {
+          "default": 2.4,
+          "maximum": 20,
+          "minimum": 0.8,
+          "title": "Base Mm",
+          "type": "number"
+        },
+        "clearance_mm": {
+          "default": 2.0,
+          "maximum": 30,
+          "minimum": 0,
+          "title": "Clearance Mm",
+          "type": "number"
+        },
+        "colors": {
+          "$ref": "#/$defs/EnclosureColors"
+        },
+        "corner_radius_mm": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0.05,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Corner Radius Mm"
+        },
+        "cutouts": {
+          "items": {
+            "$ref": "#/$defs/EnclosureCutout"
+          },
+          "maxItems": 40,
+          "title": "Cutouts",
+          "type": "array"
+        },
+        "depth_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 1000,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Depth Mm"
+        },
+        "features": {
+          "items": {
+            "$ref": "#/$defs/ModelFeature"
+          },
+          "maxItems": 300,
+          "title": "Features",
+          "type": "array"
+        },
+        "front_slope_deg": {
+          "default": 0.0,
+          "maximum": 45,
+          "minimum": 0,
+          "title": "Front Slope Deg",
+          "type": "number"
+        },
+        "height_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 1000,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Height Mm"
+        },
+        "lid_mm": {
+          "default": 3.0,
+          "maximum": 20,
+          "minimum": 0.8,
+          "title": "Lid Mm",
+          "type": "number"
+        },
+        "mount_hole_mm": {
+          "default": 3.0,
+          "maximum": 10,
+          "minimum": 1,
+          "title": "Mount Hole Mm",
+          "type": "number"
+        },
+        "mount_holes": {
+          "default": true,
+          "title": "Mount Holes",
+          "type": "boolean"
+        },
+        "overrides": {
+          "items": {
+            "$ref": "#/$defs/ComponentOverride"
+          },
+          "maxItems": 200,
+          "title": "Overrides",
+          "type": "array"
+        },
+        "screw_length_mm": {
+          "default": 8.0,
+          "exclusiveMinimum": 0,
+          "maximum": 60,
+          "title": "Screw Length Mm",
+          "type": "number"
+        },
+        "style": {
+          "default": "rounded",
+          "enum": [
+            "minimal",
+            "rounded",
+            "compact",
+            "industrial",
+            "custom"
+          ],
+          "title": "Style",
+          "type": "string"
+        },
+        "ventilation": {
+          "default": false,
+          "title": "Ventilation",
+          "type": "boolean"
+        },
+        "wall_mm": {
+          "default": 2.4,
+          "maximum": 10,
+          "minimum": 0.8,
+          "title": "Wall Mm",
+          "type": "number"
+        },
+        "width_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 1000,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Width Mm"
+        }
+      },
+      "title": "EnclosureConfig",
+      "type": "object"
+    },
+    "EnclosureCutout": {
+      "additionalProperties": false,
+      "properties": {
+        "face": {
+          "enum": [
+            "top",
+            "front",
+            "back",
+            "left",
+            "right"
+          ],
+          "title": "Face",
+          "type": "string"
+        },
+        "height_mm": {
+          "exclusiveMinimum": 0,
+          "maximum": 1000,
+          "title": "Height Mm",
+          "type": "number"
+        },
+        "label": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "offset_u_mm": {
+          "maximum": 1000,
+          "minimum": -1000,
+          "title": "Offset U Mm",
+          "type": "number"
+        },
+        "offset_v_mm": {
+          "maximum": 1000,
+          "minimum": -1000,
+          "title": "Offset V Mm",
+          "type": "number"
+        },
+        "width_mm": {
+          "exclusiveMinimum": 0,
+          "maximum": 1000,
+          "title": "Width Mm",
+          "type": "number"
+        }
+      },
+      "required": [
+        "label",
+        "face",
+        "offset_u_mm",
+        "offset_v_mm",
+        "width_mm",
+        "height_mm"
+      ],
+      "title": "EnclosureCutout",
+      "type": "object"
+    },
+    "FacePick": {
+      "additionalProperties": false,
+      "properties": {
+        "normal": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Normal",
+          "type": "array"
+        },
+        "point": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Point",
+          "type": "array"
+        }
+      },
+      "required": [
+        "point",
+        "normal"
+      ],
+      "title": "FacePick",
+      "type": "object"
+    },
+    "Firmware": {
+      "additionalProperties": false,
+      "properties": {
+        "files": {
+          "items": {
+            "$ref": "#/$defs/SourceFile"
+          },
+          "maxItems": 100,
+          "title": "Files",
+          "type": "array"
+        },
+        "libraries": {
+          "items": {
+            "$ref": "#/$defs/LibraryDependency"
+          },
+          "maxItems": 100,
+          "title": "Libraries",
+          "type": "array"
+        },
+        "setup_instructions": {
+          "items": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 40,
+          "title": "Setup Instructions",
+          "type": "array"
+        }
+      },
+      "title": "Firmware",
+      "type": "object"
+    },
+    "LibraryDependency": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Version"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "LibraryDependency",
+      "type": "object"
+    },
+    "ModelFeature": {
+      "additionalProperties": false,
+      "description": "One step in rebuilding the solid. The ordered list is the editable design history.",
+      "properties": {
+        "body": {
+          "default": "case",
+          "enum": [
+            "case",
+            "lid",
+            "free"
+          ],
+          "title": "Body",
+          "type": "string"
+        },
+        "color": {
+          "anyOf": [
+            {
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Color"
+        },
+        "component": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Component"
+        },
+        "distance": {
+          "default": 0.0,
+          "maximum": 500,
+          "minimum": -500,
+          "title": "Distance",
+          "type": "number"
+        },
+        "edge": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EdgePick"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "face": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FacePick"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "group": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Group"
+        },
+        "id": {
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,39}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "inset": {
+          "default": 0.0,
+          "maximum": 200,
+          "minimum": 0,
+          "title": "Inset",
+          "type": "number"
+        },
+        "kind": {
+          "enum": [
+            "primitive",
+            "opening",
+            "extrude",
+            "inset",
+            "chamfer",
+            "fillet"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "material": {
+          "default": "PLA",
+          "maxLength": 40,
+          "title": "Material",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "opening_kind": {
+          "anyOf": [
+            {
+              "enum": [
+                "generic",
+                "connector",
+                "display",
+                "button",
+                "vent"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Opening Kind"
+        },
+        "operation": {
+          "default": "add",
+          "enum": [
+            "add",
+            "subtract"
+          ],
+          "title": "Operation",
+          "type": "string"
+        },
+        "position": {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Position",
+          "type": "array"
+        },
+        "rotation": {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Rotation",
+          "type": "array"
+        },
+        "shape": {
+          "default": "box",
+          "enum": [
+            "box",
+            "cylinder",
+            "rounded_box",
+            "standoff",
+            "bracket",
+            "prism"
+          ],
+          "title": "Shape",
+          "type": "string"
+        },
+        "sides": {
+          "default": 6,
+          "maximum": 64,
+          "minimum": 3,
+          "title": "Sides",
+          "type": "integer"
+        },
+        "size": {
+          "default": [
+            10.0,
+            10.0,
+            10.0
+          ],
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Size",
+          "type": "array"
+        },
+        "suppressed": {
+          "default": false,
+          "title": "Suppressed",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind"
+      ],
+      "title": "ModelFeature",
+      "type": "object"
+    },
+    "PinRef": {
+      "additionalProperties": false,
+      "properties": {
+        "instance_id": {
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,39}$",
+          "title": "Instance Id",
+          "type": "string"
+        },
+        "pin": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Pin",
+          "type": "string"
+        },
+        "unit": {
+          "default": 0,
+          "maximum": 999,
+          "minimum": 0,
+          "title": "Unit",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "instance_id",
+        "pin"
+      ],
+      "title": "PinRef",
+      "type": "object"
+    },
+    "Requirements": {
+      "additionalProperties": false,
+      "properties": {
+        "constraints": {
+          "items": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 100,
+          "title": "Constraints",
+          "type": "array"
+        },
+        "functional": {
+          "items": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 100,
+          "title": "Functional",
+          "type": "array"
+        },
+        "original_prompt": {
+          "anyOf": [
+            {
+              "maxLength": 4000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Original Prompt"
+        },
+        "summary": {
+          "default": "",
+          "maxLength": 4000,
+          "title": "Summary",
+          "type": "string"
+        }
+      },
+      "title": "Requirements",
+      "type": "object"
+    },
+    "SourceFile": {
+      "additionalProperties": false,
+      "properties": {
+        "content": {
+          "default": "",
+          "maxLength": 200000,
+          "title": "Content",
+          "type": "string"
+        },
+        "path": {
+          "maxLength": 255,
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "title": "SourceFile",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "board": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/BoardSelection"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "circuit_layout": {
+      "$ref": "#/$defs/CircuitLayout"
+    },
+    "components": {
+      "items": {
+        "$ref": "#/$defs/ComponentInstance"
+      },
+      "maxItems": 500,
+      "title": "Components",
+      "type": "array"
+    },
+    "confirmed_checks": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 200,
+      "title": "Confirmed Checks",
+      "type": "array"
+    },
+    "connections": {
+      "items": {
+        "$ref": "#/$defs/Connection"
+      },
+      "maxItems": 2000,
+      "title": "Connections",
+      "type": "array"
+    },
+    "documentation": {
+      "$ref": "#/$defs/Documentation"
+    },
+    "enclosure": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EnclosureConfig"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "firmware": {
+      "$ref": "#/$defs/Firmware"
+    },
+    "requirements": {
+      "$ref": "#/$defs/Requirements"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    }
+  },
+  "title": "ProjectSpec",
+  "type": "object"
+}

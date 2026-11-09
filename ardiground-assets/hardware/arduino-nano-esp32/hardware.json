@@ -1,0 +1,37 @@
+{
+  "schema": "ardiground.hardware-model/1",
+  "catalogue_slug": "arduino-nano-esp32",
+  "product_name": "Arduino Nano ESP32",
+  "manufacturer": "Arduino",
+  "model": "ABX00083",
+  "units": "metres in model.glb; millimetres in this file",
+  "model_origin": "Middle of the PCB, on its underside. +X and -glTF Z match the store top-down photo.",
+  "pcb_mm": {
+    "width": 43.18,
+    "height": 17.78,
+    "thickness": 1.61,
+    "status": "from official CAD data"
+  },
+  "overall_mm": [
+    44.29,
+    17.78,
+    4.78
+  ],
+  "parts": 180,
+  "triangles": 60954,
+  "geometry": "Arduino's official STEP model, converted without changing its geometry.",
+  "printed_labels": "Redrawn as vector text from the store photo; only readable text. Positions are measured from the photo (about +/-0.5 mm).",
+  "provenance": {
+    "cad": "https://raw.githubusercontent.com/arduino/docs-content/main/content/hardware/nano/boards/nano-esp32/downloads/ABX00083-step.zip",
+    "cad_licence": "CC BY-SA 4.0",
+    "credit": "Arduino",
+    "visual_reference": "https://store.arduino.cc/products/nano-esp32",
+    "visual_reference_note": "Viewed to read labels and sample colours. Not stored or redistributed here."
+  },
+  "web_path": "models/hardware/arduino-nano-esp32.glb",
+  "verification": {
+    "status": "official_cad",
+    "compared_with_store_photo": "visually, top-down"
+  },
+  "trademark_note": "The Arduino name and logo appear because they are printed on the real board. Review Arduino's trademark policy before a commercial launch."
+}
