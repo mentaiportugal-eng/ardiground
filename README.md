@@ -26,7 +26,7 @@ Open <http://localhost:4200>. Data persists in `backend/.devdata/`.
 Without GitHub credentials, sign-in goes through a clearly labelled **simulated GitHub** on port 8100, so the whole OAuth code path still runs. To use real GitHub:
 
 1. Create an OAuth App at <https://github.com/settings/developers>.
-2. Set **Homepage URL** to `http://localhost:4200` and **Authorization callback URL** to `http://localhost:4200/api/v1/auth/github/callback`.
+2. Set **Homepage URL** to `http://localhost:4200` and **Authorization callback URL** to `http://localhost:4200/auth/github/callback`.
 3. Copy `backend/.env.example` to `backend/.env` and set `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.
 4. Restart `dev_local.py`.
 
@@ -44,7 +44,7 @@ Without a key, the page says AI isn't configured. Model, effort and spending lim
 
 ## Run with Docker Compose
 
-Copy `.env.example` to `.env`, fill it in, then run `docker compose up --build` and open <http://localhost:8080>. The GitHub OAuth callback for this setup is `http://localhost:8080/api/v1/auth/github/callback`.
+Copy `.env.example` to `.env`, fill it in, then run `docker compose up --build` and open <http://localhost:8080>. The GitHub OAuth callback for this setup is `http://localhost:8080/auth/github/callback`.
 
 > The Compose and Docker files have not been run yet: Docker was not available on the machine where they were written.
 
@@ -79,6 +79,7 @@ After changing API or spec models, run `python scripts/export_contracts.py` in `
 | [docs/HARDWARE_CATALOGUE.md](docs/HARDWARE_CATALOGUE.md) | Hardware data model, licensed sources, imports, search and compatibility |
 | [docs/UI_REDESIGN.md](docs/UI_REDESIGN.md) | Design system, workspace structure, what each feature depends on |
 | [docs/PROJECT_FILE_FORMAT.md](docs/PROJECT_FILE_FORMAT.md) | The `.ardg` project file, for tools and the desktop app |
+| [docs/DEPLOY_VERCEL.md](docs/DEPLOY_VERCEL.md) | Deploying the frontend and API as two Vercel projects |
 | [desktop/README.md](desktop/README.md) | The Windows desktop app: running, building the installer, how files reach the workspace |
 | [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) | GitHub, Wokwi, Arduino CLI, OpenSCAD findings |
 | [docs/SECURITY.md](docs/SECURITY.md) | Threat notes and controls |

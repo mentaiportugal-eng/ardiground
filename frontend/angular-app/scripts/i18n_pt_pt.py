@@ -10,6 +10,7 @@ PT_PT = {
     'My Projects': 'Os meus projetos',
     'Settings': 'Definições',
     'Sign in': 'Iniciar sessão',
+    'Signing you in…': 'A iniciar sessão…',
     'Sign out': 'Terminar sessão',
     'Back to My Projects': 'Voltar a Os meus projetos',
     'Go to My Projects': 'Ir para Os meus projetos',

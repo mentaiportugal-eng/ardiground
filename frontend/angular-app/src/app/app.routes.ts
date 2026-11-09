@@ -10,6 +10,12 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/login').then((m) => m.LoginPage),
   },
   {
+    // GitHub's Redirect URI. Open to everyone: the person isn't signed in until it has run.
+    path: 'auth/github/callback',
+    title: 'Sign in · Ardiground',
+    loadComponent: () => import('./pages/github-callback').then((m) => m.GithubCallbackPage),
+  },
+  {
     path: '',
     component: Shell,
     canActivate: [authGuard],

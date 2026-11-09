@@ -8,6 +8,9 @@ import httpx
 from app.core.config import Settings
 
 OAUTH_SCOPES = "read:user"
+# GitHub returns people to this page of the web app, which hands the code to
+# /api/v1/auth/github/callback. Register {PUBLIC_BASE_URL}{OAUTH_CALLBACK_PATH} with GitHub.
+OAUTH_CALLBACK_PATH = "/auth/github/callback"
 
 
 class GitHubOAuthError(Exception):
@@ -36,7 +39,7 @@ class GitHubOAuthClient:
 
     @property
     def redirect_uri(self) -> str:
-        return f"{self._settings.public_base_url}/api/v1/auth/github/callback"
+        return f"{self._settings.public_base_url}{OAUTH_CALLBACK_PATH}"
 
     def authorize_url(self, state: str, code_challenge: str) -> str:
         query = urlencode(

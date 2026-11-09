@@ -154,6 +154,7 @@ export const PT_PT: Record<string, string> = {
   "Sign in to Ardiground": "Iniciar sessão no Ardiground",
   "Sign out": "Terminar sessão",
   "Sign-in failed. Please try again.": "Não foi possível iniciar sessão. Tente novamente.",
+  "Signing you in…": "A iniciar sessão…",
   "Source files": "Ficheiros de código-fonte",
   "Start your first project": "Comece o seu primeiro projeto",
   "Status": "Estado",

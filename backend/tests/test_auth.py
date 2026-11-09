@@ -22,6 +22,11 @@ def test_sign_in_creates_user_and_http_only_session(
 ) -> None:
     started = client.get("/api/v1/auth/github/login", follow_redirects=False)
     assert "scope=read%3Auser" in started.headers["location"]
+    # GitHub returns people to the web app's callback page, which is what gets registered.
+    assert httpx.URL(started.headers["location"]).params["redirect_uri"].endswith(
+        "/auth/github/callback"
+    )
+    assert "/api/" not in httpx.URL(started.headers["location"]).params["redirect_uri"]
     state = started.headers["location"].split("state=")[1].split("&")[0]
     done = client.get(
         "/api/v1/auth/github/callback",
