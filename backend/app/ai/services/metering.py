@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.ai.providers.base import AIError, LLMProvider, LLMResult
 from app.core.config import Settings
 from app.models import AIUsageEvent
+from app.services.organizations import ai_daily_limit
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -48,10 +49,12 @@ class MeteredLLM:
 
     def _ensure_quota(self) -> None:
         since = datetime.now(UTC) - timedelta(hours=24)
+        # The person's plan decides their share (None: no per-person limit); the server's
+        # global limit applies to everyone together.
+        per_person = ai_daily_limit(self._db, self._settings, self._user_id)
         if (
-            self._tokens_since(since, self._user_id) >= self._settings.ai_daily_tokens_per_user
-            or self._tokens_since(since, None) >= self._settings.ai_daily_tokens_global
-        ):
+            per_person is not None and self._tokens_since(since, self._user_id) >= per_person
+        ) or self._tokens_since(since, None) >= self._settings.ai_daily_tokens_global:
             raise AIQuotaExceeded
 
     def generate(self, stage: str, *, system: str, user: str, output_type: type[T]) -> T:

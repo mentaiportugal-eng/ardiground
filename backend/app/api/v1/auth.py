@@ -17,7 +17,7 @@ from app.core.security import (
     sign_state,
     verifier_for_state,
 )
-from app.schemas.api import AuthStatus, PasswordSignIn, UserOut
+from app.schemas.api import AccountOut, AuthStatus, PasswordSignIn, UserOut
 from app.services.auth import (
     PasswordRefused,
     create_session,
@@ -26,6 +26,7 @@ from app.services.auth import (
     upsert_github_user,
 )
 from app.services.github.oauth import GitHubOAuthError
+from app.services.organizations import account_of
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 logger = logging.getLogger("ardiground.auth")
@@ -158,11 +159,12 @@ def password_sign_in(
 
 
 @router.get("/me", response_model=AuthStatus)
-def me(user: OptionalUser, settings: AppSettings) -> AuthStatus:
+def me(db: DbSession, user: OptionalUser, settings: AppSettings) -> AuthStatus:
     return AuthStatus(
         authenticated=user is not None,
         user=UserOut.model_validate(user) if user else None,
         github_configured=settings.github_configured,
+        account=AccountOut(**account_of(db, user)) if user else None,
     )
 
 

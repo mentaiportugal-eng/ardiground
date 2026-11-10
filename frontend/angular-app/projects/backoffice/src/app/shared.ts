@@ -11,6 +11,10 @@ const ACTIONS: Record<string, string> = {
   sign_out_user: '{actor} signed {target} out everywhere',
   create_admin: '{actor} created the backoffice account {target}',
   set_password: "{actor} set {target}'s backoffice password",
+  create_plan: '{actor} added the plan {target}',
+  update_plan: '{actor} changed the plan {target}',
+  change_organization_plan: "{actor} changed {target}'s plan",
+  set_custom_limits: '{actor} set custom limits for {target}',
 };
 
 export function describeAction(action: AdminAction): string {

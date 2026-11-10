@@ -8,7 +8,13 @@ from fastapi import APIRouter, Query
 from app.api.deps import AdminUser, AppSettings, DbSession
 from app.schemas.admin import (
     AdminActionPage,
+    AdminOrganizationDetail,
+    AdminOrganizationPage,
+    AdminOrganizationUpdate,
     AdminOverview,
+    AdminPlan,
+    AdminPlanCreate,
+    AdminPlanUpdate,
     AdminProjectPage,
     AdminUsage,
     AdminUserPage,
@@ -18,6 +24,7 @@ from app.schemas.admin import (
 )
 from app.schemas.admin import AdminUser as AdminUserOut
 from app.services import admin
+from app.services import admin_organizations as admin_orgs
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -28,7 +35,7 @@ Search = Annotated[str, Query(max_length=100)]
 
 @router.get("/overview", response_model=AdminOverview)
 def overview(_: AdminUser, db: DbSession, settings: AppSettings) -> Any:
-    return admin.overview(db, settings)
+    return {**admin.overview(db, settings), **admin_orgs.counts(db)}
 
 
 @router.get("/users", response_model=AdminUserPage)
@@ -75,3 +82,44 @@ def usage(
 @router.get("/activity", response_model=AdminActionPage)
 def activity(_: AdminUser, db: DbSession, page: Page = 1, page_size: PageSize = 50) -> Any:
     return admin.list_actions(db, page, page_size)
+
+
+@router.get("/plans", response_model=list[AdminPlan])
+def plans(_: AdminUser, db: DbSession) -> Any:
+    return admin_orgs.list_plans(db)
+
+
+@router.post("/plans", response_model=AdminPlan, status_code=201)
+def create_plan(actor: AdminUser, db: DbSession, body: AdminPlanCreate) -> Any:
+    return admin_orgs._plan_fields(admin_orgs.create_plan(db, actor, body.model_dump()))
+
+
+@router.patch("/plans/{plan_id}", response_model=AdminPlan)
+def update_plan(actor: AdminUser, db: DbSession, plan_id: uuid.UUID, body: AdminPlanUpdate) -> Any:
+    plan = admin_orgs.update_plan(db, actor, plan_id, body.model_dump(exclude_unset=True))
+    return admin_orgs._plan_fields(plan)
+
+
+@router.get("/organizations", response_model=AdminOrganizationPage)
+def organizations(
+    _: AdminUser,
+    db: DbSession,
+    q: Search = "",
+    which: Annotated[str, Query(pattern="^(all|custom_pending)$")] = "all",
+    page: Page = 1,
+    page_size: PageSize = 25,
+) -> Any:
+    return admin_orgs.list_organizations(db, q.strip(), which, page, page_size)
+
+
+@router.get("/organizations/{organization_id}", response_model=AdminOrganizationDetail)
+def organization(_: AdminUser, db: DbSession, organization_id: uuid.UUID) -> Any:
+    return admin_orgs.organization_detail(db, organization_id)
+
+
+@router.patch("/organizations/{organization_id}", response_model=AdminOrganizationDetail)
+def update_organization(
+    actor: AdminUser, db: DbSession, organization_id: uuid.UUID, body: AdminOrganizationUpdate
+) -> Any:
+    limits = body.custom_limits.model_dump() if body.custom_limits is not None else None
+    return admin_orgs.update_organization(db, actor, organization_id, body.plan_code, limits)

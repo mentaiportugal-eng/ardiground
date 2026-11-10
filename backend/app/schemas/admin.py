@@ -2,9 +2,9 @@
 
 import uuid
 from datetime import date, datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, StringConstraints
 
 from app.schemas.api import ORMModel
 
@@ -36,6 +36,8 @@ class AdminOverview(BaseModel):
     ai_token_limit_24h: int
     pending_submissions: int
     catalogue_components: int
+    organizations: int = 0
+    custom_requests: int = 0
     recent_actions: list[AdminActionOut]
 
 
@@ -119,3 +121,101 @@ class AdminActionPage(BaseModel):
     total: int
     page: int
     page_size: int
+
+
+Limit = Annotated[int, Field(ge=1, le=1_000_000_000)]
+PlanName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=80)]
+
+
+class AdminPlan(BaseModel):
+    id: uuid.UUID
+    code: str
+    name: str
+    description: str
+    kind: Literal["individual", "enterprise"]
+    is_custom: bool
+    self_serve: bool
+    active: bool
+    sort_order: int
+    max_members: int | None
+    ai_daily_tokens_per_member: int | None
+    organizations: int = 0
+
+
+class AdminPlanCreate(BaseModel):
+    """A new enterprise plan. Null limits mean no limit."""
+
+    code: Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]{1,39}$")]
+    name: PlanName
+    description: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] = ""
+    is_custom: bool = False
+    self_serve: bool = True
+    active: bool = True
+    sort_order: Annotated[int, Field(ge=0, le=10_000)] = 100
+    max_members: Limit | None = None
+    ai_daily_tokens_per_member: Limit | None = None
+
+
+class AdminPlanUpdate(BaseModel):
+    """Only the fields that are sent change. Send null for a limit to remove it."""
+
+    name: PlanName | None = None
+    description: Annotated[str | None, StringConstraints(strip_whitespace=True, max_length=300)] = (
+        None
+    )
+    is_custom: bool | None = None
+    self_serve: bool | None = None
+    active: bool | None = None
+    sort_order: Annotated[int | None, Field(ge=0, le=10_000)] = None
+    max_members: Limit | None = None
+    ai_daily_tokens_per_member: Limit | None = None
+
+
+class OrgLimits(BaseModel):
+    max_members: int | None
+    ai_daily_tokens_per_member: int | None
+
+
+class AdminOrganization(BaseModel):
+    id: uuid.UUID
+    name: str
+    website: str | None
+    size: str | None
+    country: str | None
+    plan_code: str
+    plan_name: str
+    plan_is_custom: bool
+    limits: OrgLimits
+    custom_limits: dict[str, int | None]
+    custom_pending: bool
+    member_count: int
+    created_at: datetime
+
+
+class AdminOrganizationMember(BaseModel):
+    user_id: uuid.UUID
+    username: str
+    display_name: str | None
+    role: str
+    joined_at: datetime
+
+
+class AdminOrganizationDetail(AdminOrganization):
+    members: list[AdminOrganizationMember]
+
+
+class AdminOrganizationPage(BaseModel):
+    items: list[AdminOrganization]
+    total: int
+    page: int
+    page_size: int
+
+
+class CustomLimits(BaseModel):
+    max_members: Limit | None = None
+    ai_daily_tokens_per_member: Limit | None = None
+
+
+class AdminOrganizationUpdate(BaseModel):
+    plan_code: Annotated[str | None, StringConstraints(max_length=40)] = None
+    custom_limits: CustomLimits | None = None

@@ -97,6 +97,14 @@ const USAGE_DAYS = 14;
                 <span class="mono">{{ o.pending_submissions | count }}</span>
               </li>
               <li>
+                <span>{{ 'Organizations waiting for custom setup' | t }}</span>
+                <a class="mono" routerLink="/organizations" [queryParams]="{ which: 'custom_pending' }">{{ o.custom_requests | count }}</a>
+              </li>
+              <li>
+                <span>{{ 'Organizations' | t }}</span>
+                <a class="mono" routerLink="/organizations">{{ o.organizations | count }}</a>
+              </li>
+              <li>
                 <span>{{ 'Disabled accounts' | t }}</span>
                 <a class="mono" routerLink="/users" [queryParams]="{ which: 'disabled' }">{{ o.disabled_users | count }}</a>
               </li>

@@ -1,3 +1,4 @@
+import { pendingInvite, rememberInvite } from '../pages/join';
 import { ChangeDetectionStrategy, Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../core/auth';
@@ -47,6 +48,12 @@ const NAV: { path: string; label: string; icon: IconName }[] = [
           <a [routerLink]="item.path" routerLinkActive="on" [attr.title]="(item.label) | t" (click)="menuOpen.set(false)">
             <app-icon [name]="item.icon" />
             <span class="text">{{ item.label | t }}</span>
+          </a>
+        }
+        @if (auth.account()?.organization; as org) {
+          <a routerLink="/organization" routerLinkActive="on" data-testid="nav-organization" [attr.title]="org.name" (click)="menuOpen.set(false)">
+            <app-icon name="building" />
+            <span class="text">{{ 'Organization' | t }}</span>
           </a>
         }
       </nav>
@@ -160,6 +167,12 @@ export class Shell implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     void this.desktop.start();
+    // Someone who opened an invite link while signed out comes back to it after signing in.
+    const invite = pendingInvite();
+    if (invite) {
+      rememberInvite(null);
+      void this.router.navigate(['/join', invite]);
+    }
   }
 
   ngOnDestroy(): void {

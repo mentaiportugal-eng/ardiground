@@ -34,10 +34,31 @@ class PasswordSignIn(BaseModel):
     password: Annotated[str, StringConstraints(min_length=1, max_length=256)]
 
 
+class AccountPlan(BaseModel):
+    code: str
+    name: str
+
+
+class AccountOrganization(BaseModel):
+    id: uuid.UUID
+    name: str
+    role: Literal["owner", "admin", "member"]
+
+
+class AccountOut(BaseModel):
+    type: Literal["individual", "enterprise"]
+    # True only for new accounts that haven't picked Individual or Enterprise yet.
+    needs_choice: bool
+    plan: AccountPlan
+    organization: AccountOrganization | None
+
+
 class AuthStatus(BaseModel):
     authenticated: bool
     user: UserOut | None
     github_configured: bool
+    # Individual or enterprise, and the plan. Null when signed out.
+    account: AccountOut | None = None
 
 
 class BoardSummary(ORMModel):

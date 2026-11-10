@@ -14,6 +14,8 @@ export class AuthService {
   private readonly status = signal<AuthStatus | null>(null);
 
   readonly user = computed(() => this.status()?.user ?? null);
+  /** Individual or enterprise, the plan and the organization. Null when signed out. */
+  readonly account = computed(() => this.status()?.account ?? null);
   readonly githubConfigured = computed(() => this.status()?.github_configured ?? false);
   readonly apiUnavailable = signal(false);
 
@@ -44,7 +46,18 @@ export const authGuard: CanActivateFn = async () => {
   const auth = inject(AuthService);
   const router = inject(Router);
   const status = await firstValueFrom(auth.load());
-  return status?.authenticated ? true : router.createUrlTree(['/login']);
+  if (!status?.authenticated) return router.createUrlTree(['/login']);
+  // A new account picks Individual or Enterprise once, before anything else.
+  return status.account?.needs_choice ? router.createUrlTree(['/welcome']) : true;
+};
+
+/** For the welcome page: signed in, and not yet chosen. */
+export const choosingGuard: CanActivateFn = async () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  const status = await firstValueFrom(auth.load());
+  if (!status?.authenticated) return router.createUrlTree(['/login']);
+  return status.account?.needs_choice ? true : router.createUrlTree(['/dashboard']);
 };
 
 export const guestGuard: CanActivateFn = async () => {

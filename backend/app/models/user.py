@@ -37,6 +37,8 @@ class User(TimestampMixin, Base):
     password_hash: Mapped[str | None] = mapped_column(String(255))
     failed_sign_ins: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # When the person chose Individual or Enterprise; null until then (new accounts only).
+    account_chosen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     external_accounts: Mapped[list["ExternalAccount"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"

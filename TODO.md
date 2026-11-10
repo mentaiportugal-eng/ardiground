@@ -77,3 +77,4 @@
 
 - `ng test` can time out on its very first run on a cold machine while jsdom loads. The next run passes.
 - Starlette warns that `httpx` in its test client is deprecated in favour of `httpx2`. Harmless for now.
+- [ ] Organization projects: let members see and edit projects shared with their organization (accounts and plans exist; projects are still personal)

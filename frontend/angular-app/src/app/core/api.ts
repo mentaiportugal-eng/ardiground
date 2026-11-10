@@ -58,6 +58,23 @@ export type AdminUsage = Schemas['AdminUsage'];
 export type AdminAction = Schemas['AdminActionOut'];
 export type AdminActionPage = Schemas['AdminActionPage'];
 export type AdminUserFilter = 'all' | 'admins' | 'disabled';
+export type Plan = Schemas['PlanOut'];
+export type Account = Schemas['AccountOut'];
+export type Organization = Schemas['OrganizationOut'];
+export type OrganizationCreate = Schemas['OrganizationCreate'];
+export type OrganizationUpdate = Schemas['OrganizationUpdate'];
+export type OrgMember = Schemas['MemberOut'];
+export type OrgInvite = Schemas['InviteOut'];
+export type OrgInviteCreated = Schemas['InviteCreated'];
+export type InvitePreview = Schemas['InvitePreview'];
+export type OrgRole = OrgMember['role'];
+export type AdminPlan = Schemas['AdminPlan'];
+export type AdminPlanCreate = Schemas['AdminPlanCreate'];
+export type AdminPlanUpdate = Schemas['AdminPlanUpdate'];
+export type AdminOrganization = Schemas['AdminOrganization'];
+export type AdminOrganizationDetail = Schemas['AdminOrganizationDetail'];
+export type AdminOrganizationPage = Schemas['AdminOrganizationPage'];
+export type AdminOrganizationUpdate = Schemas['AdminOrganizationUpdate'];
 
 export const API = '/api/v1';
 
@@ -372,5 +389,99 @@ export class AdminApi {
 
   activity(page: number): Observable<AdminActionPage> {
     return this.http.get<AdminActionPage>(`${this.base}/activity`, { params: toParams({ page }) });
+  }
+
+  plans(): Observable<AdminPlan[]> {
+    return this.http.get<AdminPlan[]>(`${this.base}/plans`);
+  }
+
+  createPlan(plan: AdminPlanCreate): Observable<AdminPlan> {
+    return this.http.post<AdminPlan>(`${this.base}/plans`, plan);
+  }
+
+  updatePlan(id: string, change: AdminPlanUpdate): Observable<AdminPlan> {
+    return this.http.patch<AdminPlan>(`${this.base}/plans/${id}`, change);
+  }
+
+  organizations(q: string, which: 'all' | 'custom_pending', page: number): Observable<AdminOrganizationPage> {
+    return this.http.get<AdminOrganizationPage>(`${this.base}/organizations`, { params: toParams({ q, which, page }) });
+  }
+
+  organization(id: string): Observable<AdminOrganizationDetail> {
+    return this.http.get<AdminOrganizationDetail>(`${this.base}/organizations/${id}`);
+  }
+
+  updateOrganization(id: string, change: AdminOrganizationUpdate): Observable<AdminOrganizationDetail> {
+    return this.http.patch<AdminOrganizationDetail>(`${this.base}/organizations/${id}`, change);
+  }
+}
+
+/** Individual and enterprise accounts: plans, the person's organization, members and join links. */
+@Injectable({ providedIn: 'root' })
+export class OrganizationsApi {
+  private readonly http = inject(HttpClient);
+
+  plans(): Observable<Plan[]> {
+    return this.http.get<Plan[]>(`${API}/plans`);
+  }
+
+  chooseIndividual(): Observable<void> {
+    return this.http.post<void>(`${API}/account/individual`, {});
+  }
+
+  create(body: OrganizationCreate): Observable<Organization> {
+    return this.http.post<Organization>(`${API}/organizations`, body);
+  }
+
+  mine(): Observable<Organization> {
+    return this.http.get<Organization>(`${API}/organization`);
+  }
+
+  update(change: OrganizationUpdate): Observable<Organization> {
+    return this.http.patch<Organization>(`${API}/organization`, change);
+  }
+
+  changePlan(planCode: string): Observable<Organization> {
+    return this.http.post<Organization>(`${API}/organization/plan`, { plan_code: planCode });
+  }
+
+  members(): Observable<OrgMember[]> {
+    return this.http.get<OrgMember[]>(`${API}/organization/members`);
+  }
+
+  setRole(memberId: string, role: 'admin' | 'member'): Observable<void> {
+    return this.http.patch<void>(`${API}/organization/members/${memberId}`, { role });
+  }
+
+  makeOwner(memberId: string): Observable<void> {
+    return this.http.post<void>(`${API}/organization/members/${memberId}/owner`, {});
+  }
+
+  removeMember(memberId: string): Observable<void> {
+    return this.http.delete<void>(`${API}/organization/members/${memberId}`);
+  }
+
+  leave(): Observable<void> {
+    return this.http.post<void>(`${API}/organization/leave`, {});
+  }
+
+  invites(): Observable<OrgInvite[]> {
+    return this.http.get<OrgInvite[]>(`${API}/organization/invites`);
+  }
+
+  createInvite(role: 'admin' | 'member'): Observable<OrgInviteCreated> {
+    return this.http.post<OrgInviteCreated>(`${API}/organization/invites`, { role });
+  }
+
+  revokeInvite(id: string): Observable<void> {
+    return this.http.delete<void>(`${API}/organization/invites/${id}`);
+  }
+
+  previewInvite(token: string): Observable<InvitePreview> {
+    return this.http.get<InvitePreview>(`${API}/invites/${encodeURIComponent(token)}`);
+  }
+
+  acceptInvite(token: string): Observable<Organization> {
+    return this.http.post<Organization>(`${API}/invites/${encodeURIComponent(token)}/accept`, {});
   }
 }

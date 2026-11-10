@@ -8,6 +8,8 @@ import { Brand } from './brand';
 const TABS: { path: string; label: string; icon: IconName; exact: boolean }[] = [
   { path: '/', label: 'Overview', icon: 'overview', exact: true },
   { path: '/users', label: 'Users', icon: 'people', exact: false },
+  { path: '/organizations', label: 'Organizations', icon: 'building', exact: false },
+  { path: '/plans', label: 'Plans', icon: 'template', exact: false },
   { path: '/projects', label: 'Projects', icon: 'folder', exact: false },
   { path: '/activity', label: 'Activity', icon: 'history', exact: false },
 ];

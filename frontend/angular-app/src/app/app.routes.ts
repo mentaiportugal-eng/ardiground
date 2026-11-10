@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, guestGuard } from './core/auth';
+import { authGuard, choosingGuard, guestGuard } from './core/auth';
 import { Shell } from './shell/shell';
 
 export const routes: Routes = [
@@ -14,6 +14,19 @@ export const routes: Routes = [
     path: 'auth/github/callback',
     title: 'Sign in · Ardiground',
     loadComponent: () => import('./pages/github-callback').then((m) => m.GithubCallbackPage),
+  },
+  {
+    // New accounts choose Individual or Enterprise here, once.
+    path: 'welcome',
+    canActivate: [choosingGuard],
+    title: 'Welcome · Ardiground',
+    loadComponent: () => import('./pages/welcome').then((m) => m.WelcomePage),
+  },
+  {
+    // An invite link. Open to everyone: it asks signed-out people to sign in first.
+    path: 'join/:token',
+    title: 'Join an organization · Ardiground',
+    loadComponent: () => import('./pages/join').then((m) => m.JoinPage),
   },
   {
     path: '',
@@ -103,6 +116,11 @@ export const routes: Routes = [
         path: 'community',
         title: 'Community · Ardiground',
         loadComponent: () => import('./pages/community').then((m) => m.CommunityPage),
+      },
+      {
+        path: 'organization',
+        title: 'Organization · Ardiground',
+        loadComponent: () => import('./pages/organization').then((m) => m.OrganizationPage),
       },
       {
         path: 'settings',

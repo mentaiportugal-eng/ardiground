@@ -66,6 +66,16 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/users').then((m) => m.AdminUsersPage),
       },
       {
+        path: 'organizations',
+        title: 'Organizations · Ardiground Backoffice',
+        loadComponent: () => import('./pages/organizations').then((m) => m.AdminOrganizationsPage),
+      },
+      {
+        path: 'plans',
+        title: 'Plans · Ardiground Backoffice',
+        loadComponent: () => import('./pages/plans').then((m) => m.AdminPlansPage),
+      },
+      {
         path: 'projects',
         title: 'Projects · Ardiground Backoffice',
         loadComponent: () => import('./pages/projects').then((m) => m.AdminProjectsPage),
