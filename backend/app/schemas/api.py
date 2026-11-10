@@ -29,6 +29,11 @@ class UserOut(ORMModel):
     is_admin: bool
 
 
+class PasswordSignIn(BaseModel):
+    username: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+    password: Annotated[str, StringConstraints(min_length=1, max_length=256)]
+
+
 class AuthStatus(BaseModel):
     authenticated: bool
     user: UserOut | None

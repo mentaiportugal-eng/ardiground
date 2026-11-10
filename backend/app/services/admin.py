@@ -1,13 +1,18 @@
 """The backoffice's queries and changes, plus a command line for granting the first admin.
 
     python -m app.services.admin list
+    python -m app.services.admin create <username>          a backoffice admin with a password
+    python -m app.services.admin set-password <username>
     python -m app.services.admin grant <github-login>
     python -m app.services.admin revoke <github-login>
 
-The command line uses DATABASE_URL, like the server does.
+The command line uses DATABASE_URL, like the server does. `create` and `set-password` read the
+password from ARDIGROUND_NEW_PASSWORD, or ask for it (scripts/admin.sh asks without echoing it).
 """
 
 import argparse
+import getpass
+import os
 import sys
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -19,6 +24,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.core.errors import AppError, not_found
+from app.core.passwords import hash_password, password_problem
 from app.models import (
     AdminAction,
     AIUsageEvent,
@@ -345,6 +351,70 @@ def set_admin_by_login(db: Session, login: str, grant: bool) -> str:
     return f"{user.username} {'is now' if grant else 'is no longer'} an admin."
 
 
+def _one_user(db: Session, username: str) -> User:
+    # populate_existing: always the database's current values, so writing back a cleared
+    # lock is never skipped because a cached copy already looked cleared.
+    matches = db.scalars(
+        select(User)
+        .where(func.lower(User.username) == username.lower())
+        .execution_options(populate_existing=True)
+    ).all()
+    if len(matches) != 1:
+        raise LookupError(f"No single account is called '{username}'.")
+    return matches[0]
+
+
+def create_password_admin(db: Session, username: str, password: str) -> str:
+    """A new admin who signs in to the backoffice with a username and password."""
+    username = username.strip()
+    if not username or len(username) > 100:
+        raise ValueError("Use a username of 1 to 100 characters.")
+    problem = password_problem(password)
+    if problem:
+        raise ValueError(problem)
+    taken = db.scalar(select(User.id).where(func.lower(User.username) == username.lower()))
+    if taken is not None:
+        raise ValueError(
+            f"An account called '{username}' already exists."
+            " Use set-password to give it a password."
+        )
+    user = User(
+        username=username,
+        display_name=username,
+        is_admin=True,
+        password_hash=hash_password(password),
+    )
+    db.add(user)
+    db.flush()
+    record(db, None, "create_admin", user)
+    db.commit()
+    return f"{user.username} can now sign in to the backoffice."
+
+
+def set_password(db: Session, username: str, password: str) -> str:
+    problem = password_problem(password)
+    if problem:
+        raise ValueError(problem)
+    user = _one_user(db, username)
+    user.password_hash = hash_password(password)
+    user.failed_sign_ins = 0
+    user.locked_until = None
+    record(db, None, "set_password", user)
+    db.commit()
+    note = "" if user.is_admin else " They aren't an admin, so they can't sign in until granted."
+    return f"{user.username}'s backoffice password is set.{note}"
+
+
+def _new_password() -> str:
+    given = os.environ.get("ARDIGROUND_NEW_PASSWORD")
+    if given is not None:
+        return given
+    first = getpass.getpass("New password: ")
+    if getpass.getpass("Repeat it: ") != first:
+        raise ValueError("The two passwords don't match.")
+    return first
+
+
 def main(argv: list[str] | None = None) -> int:
     from app.core.db import get_session_factory
 
@@ -354,7 +424,26 @@ def main(argv: list[str] | None = None) -> int:
     for name in ("grant", "revoke"):
         command = commands.add_parser(name, help=f"{name} admin access")
         command.add_argument("login", help="the person's GitHub login, as shown in Ardiground")
+    for name, text in (
+        ("create", "create a backoffice admin who signs in with a password"),
+        ("set-password", "set or replace an account's backoffice password"),
+    ):
+        command = commands.add_parser(name, help=text)
+        command.add_argument("username")
     args = parser.parse_args(argv)
+
+    if args.command in ("create", "set-password"):
+        with get_session_factory()() as db:
+            try:
+                password = _new_password()
+                if args.command == "create":
+                    print(create_password_admin(db, args.username, password))
+                else:
+                    print(set_password(db, args.username, password))
+            except (ValueError, LookupError) as exc:
+                print(exc, file=sys.stderr)
+                return 1
+        return 0
 
     with get_session_factory()() as db:
         if args.command == "list":

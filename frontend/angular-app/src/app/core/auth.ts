@@ -5,6 +5,8 @@ import { catchError, firstValueFrom, Observable, of, tap, throwError } from 'rxj
 import { API, AuthStatus } from './api';
 
 const ME_URL = `${API}/auth/me`;
+// A wrong password is a 401 too, but it isn't an expired session.
+const PASSWORD_URL = `${API}/auth/password`;
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -57,7 +59,7 @@ export const sessionExpiredInterceptor: HttpInterceptorFn = (request, next) => {
   const router = inject(Router);
   return next(request).pipe(
     catchError((error: unknown) => {
-      if (error instanceof HttpErrorResponse && error.status === 401 && request.url !== ME_URL) {
+      if (error instanceof HttpErrorResponse && error.status === 401 && request.url !== ME_URL && request.url !== PASSWORD_URL) {
         auth.clear();
         void router.navigate(['/login'], { queryParams: { error: 'session_expired' } });
       }

@@ -17,8 +17,14 @@ from app.core.security import (
     sign_state,
     verifier_for_state,
 )
-from app.schemas.api import AuthStatus, UserOut
-from app.services.auth import create_session, revoke_session, upsert_github_user
+from app.schemas.api import AuthStatus, PasswordSignIn, UserOut
+from app.services.auth import (
+    PasswordRefused,
+    create_session,
+    password_user,
+    revoke_session,
+    upsert_github_user,
+)
 from app.services.github.oauth import GitHubOAuthError
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -117,6 +123,38 @@ def github_callback(
         path="/",
     )
     return response
+
+
+def _set_session_cookie(response: Response, settings: Settings, token: str) -> None:
+    response.set_cookie(
+        SESSION_COOKIE,
+        token,
+        max_age=settings.session_ttl_hours * 3600,
+        httponly=True,
+        secure=settings.cookie_secure,
+        samesite="lax",
+        path="/",
+    )
+
+
+@router.post("/password", response_model=AuthStatus)
+def password_sign_in(
+    body: PasswordSignIn, db: DbSession, settings: AppSettings, response: Response
+) -> AuthStatus:
+    """Backoffice sign-in. Only admins with a password set can use it."""
+    try:
+        user = password_user(db, body.username, body.password)
+    except PasswordRefused as refused:
+        db.commit()  # keeps the failed-attempt count
+        raise AppError(status.HTTP_401_UNAUTHORIZED, refused.code, refused.message) from None
+    token = create_session(db, settings, user)
+    db.commit()
+    _set_session_cookie(response, settings, token)
+    return AuthStatus(
+        authenticated=True,
+        user=UserOut.model_validate(user),
+        github_configured=settings.github_configured,
+    )
 
 
 @router.get("/me", response_model=AuthStatus)

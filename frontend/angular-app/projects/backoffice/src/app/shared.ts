@@ -9,6 +9,8 @@ const ACTIONS: Record<string, string> = {
   disable_user: "{actor} disabled {target}'s account",
   enable_user: "{actor} enabled {target}'s account",
   sign_out_user: '{actor} signed {target} out everywhere',
+  create_admin: '{actor} created the backoffice account {target}',
+  set_password: "{actor} set {target}'s backoffice password",
 };
 
 export function describeAction(action: AdminAction): string {

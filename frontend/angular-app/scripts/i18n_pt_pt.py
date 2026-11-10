@@ -278,4 +278,11 @@ PT_PT = {
     'For Ardiground admins. Sign in with the GitHub account you use for Ardiground.': 'Para administradores do Ardiground. Inicie sessão com a conta do GitHub que usa no Ardiground.',
     'You are signed in as {name}, which has no backoffice access. Another admin can grant it.': 'Iniciou sessão como {name}, que não tem acesso ao backoffice. Outro administrador pode conceder esse acesso.',
     'Sign in with another account': 'Iniciar sessão com outra conta',
+    'Username': 'Utilizador',
+    'Password': 'Palavra-passe',
+    'Signing in…': 'A iniciar sessão…',
+    "That username and password don't match.": 'O utilizador e a palavra-passe não correspondem.',
+    'Too many wrong passwords. Wait 15 minutes, then try again.': 'Demasiadas palavras-passe erradas. Aguarde 15 minutos e tente novamente.',
+    'Too many attempts from here. Wait a minute, then try again.': 'Demasiadas tentativas a partir daqui. Aguarde um minuto e tente novamente.',
+    "{actor} set {target}'s backoffice password": '{actor} definiu a palavra-passe de backoffice de {target}',
 }

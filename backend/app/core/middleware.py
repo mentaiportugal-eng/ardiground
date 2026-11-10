@@ -16,6 +16,7 @@ logger = logging.getLogger("ardiground.access")
 UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 # Only the sign-in redirects are strict; /auth/me runs on every page load.
 AUTH_PREFIX = "/api/v1/auth/github"
+PASSWORD_SIGN_IN_PATH = "/api/v1/auth/password"  # noqa: S105 (a URL path, not a password)
 Next = Callable[[Request], Awaitable[Response]]
 
 
@@ -53,7 +54,7 @@ def register_middleware(app: FastAPI, settings: Settings) -> None:
         started = time.perf_counter()
 
         client = request.client.host if request.client else "unknown"
-        is_auth = path.startswith(AUTH_PREFIX)
+        is_auth = path.startswith((AUTH_PREFIX, PASSWORD_SIGN_IN_PATH))
         limit = settings.auth_rate_limit_per_minute if is_auth else settings.rate_limit_per_minute
         origin = request.headers.get("origin")
 

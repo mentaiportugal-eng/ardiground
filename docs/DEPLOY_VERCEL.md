@@ -10,7 +10,7 @@ Ardiground runs as three Vercel projects built from this repository:
 | `ardiground-backoffice` | `frontend/angular-app/projects/backoffice` | The backoffice for admins, a separate Angular app in the same workspace |
 | `ardiground-be` | `backend` | The FastAPI API, as one Python function (`app/main.py`) |
 
-The browser never talks to `ardiground-be` directly. Each web app's `vercel.json` forwards `/api/*` to `https://ardiground-api.vercel.app`, so the API is on the same origin as the page. That keeps the session cookie first-party, and GitHub sign-in finishes on the address of the app it started from. Each app has its own session: signing in to one doesn't sign you in to the other.
+The browser never talks to `ardiground-be` directly. Each web app's `vercel.json` forwards `/api/*` to `https://ardiground-api.vercel.app`, so the API is on the same origin as the page. That keeps the session cookie first-party. Each app has its own session: signing in to one doesn't sign you in to the other. The web app signs in with GitHub; the backoffice signs in with a username and password.
 
 The backoffice's `vercel.json` installs and builds from the workspace two folders up (`npm ci`, then `ng build backoffice`). In `ardiground-backoffice` → Settings → Build and Deployment, keep **Include files outside the Root Directory** on, and leave the framework preset on **Other**.
 
@@ -28,15 +28,13 @@ The backoffice's `vercel.json` installs and builds from the workspace two folder
    | `SECRET_KEY` | `python -c "import secrets; print(secrets.token_hex(32))"` |
    | `TOKEN_ENCRYPTION_KEY` | `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` |
    | `PUBLIC_BASE_URL` | `https://ardiground-jade.vercel.app` (the frontend's address) |
-   | `BACKOFFICE_BASE_URL` | The backoffice's address, for example `https://ardiground-backoffice.vercel.app`. Without it, nobody can sign in to the backoffice |
+   | `BACKOFFICE_BASE_URL` | The backoffice's address, for example `https://ardiground-backoffice.vercel.app`. Without it, the API refuses the backoffice's changes (as from an unknown site) |
    | `ALLOWED_ORIGINS` | Optional. Other sites allowed to send writes. The two addresses above are always allowed |
    | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | From a GitHub OAuth App (next step) |
    | `ANTHROPIC_API_KEY` | A server-side API key. Without it, AI features say they are not configured |
 
    Keep `TOKEN_ENCRYPTION_KEY` safe. Changing it makes stored GitHub tokens unreadable.
-5. **GitHub App.** In GitHub, go to Settings → Developer settings → GitHub Apps → the app. Set the Homepage URL to the web app's address. Under **Callback URL**, add one for each web app:
-   - `https://ardiground-jade.vercel.app/auth/github/callback`
-   - `https://<backoffice address>/auth/github/callback`
+5. **GitHub App.** In GitHub, go to Settings → Developer settings → GitHub Apps → the app. Set the Homepage URL to the web app's address and the callback URL to `https://ardiground-jade.vercel.app/auth/github/callback`.
 6. **Create the tables and load the catalogue.** Vercel doesn't run migrations. Run them from a computer, from `backend/`, with the production values of the variables in step 4 set in the shell:
 
    ```
@@ -44,13 +42,15 @@ The backoffice's `vercel.json` installs and builds from the workspace two folder
    ```
 
    It asks for the database URL (use the provider's external URL), then runs `alembic upgrade head` and loads the hardware catalogue. Run it again after any change that adds a migration, **before** that deploy goes live: the new code expects the new columns.
-7. **First admin.** Sign in to the web app or the backoffice once, so your account exists, then from `backend/`:
+7. **Backoffice accounts.** Create each backoffice account from `backend/`:
 
    ```
-   bash scripts/admin.sh grant <your-github-login>
+   bash scripts/admin.sh create <username>
    ```
 
-   Then sign in to the backoffice. Anyone who isn't an admin sees a "not an admin" page there, and the API refuses every backoffice request from them. After that, admins grant and remove access for each other on the backoffice's Users tab, and every change is listed under Activity.
+   It asks for the database URL and a password (at least 12 characters, typed twice, never shown). Only a salted scrypt hash is stored. Then sign in to the backoffice with that username and password. Five wrong passwords in a row lock the account for 15 minutes.
+
+   To replace a forgotten password (this also unlocks the account): `bash scripts/admin.sh set-password <username>`. `bash scripts/admin.sh list` lists the admins. Admins can also make existing web-app accounts admins on the Users tab, but those accounts sign in to the backoffice only after they're given a password with `set-password`. Every change is listed under Activity.
 8. Redeploy all three projects. To check: `https://ardiground-jade.vercel.app/api/v1/auth/me` should return `401` (reached the API, not signed in), not `404`.
 
 ## What doesn't work on Vercel yet

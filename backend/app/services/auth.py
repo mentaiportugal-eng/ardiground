@@ -1,9 +1,10 @@
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.config import Settings
+from app.core.passwords import verify_password
 from app.core.security import encrypt_secret, hash_token, new_token
 from app.models import ExternalAccount, User, UserSession
 from app.services.github.oauth import GitHubToken, GitHubUser
@@ -90,3 +91,50 @@ def revoke_session(db: Session, token: str | None) -> None:
     if token:
         db.execute(delete(UserSession).where(UserSession.token_hash == hash_token(token)))
         db.commit()
+
+
+MAX_FAILED_SIGN_INS = 5
+LOCK_DURATION = timedelta(minutes=15)
+
+
+class PasswordRefused(Exception):
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+WRONG = PasswordRefused("invalid_credentials", "That username and password don't match.")
+
+
+def password_user(db: Session, username: str, password: str) -> User:
+    """The admin these credentials belong to, or PasswordRefused.
+
+    After MAX_FAILED_SIGN_INS wrong passwords in a row the account is locked for
+    LOCK_DURATION. Unknown usernames get the same answer, after the same hashing time, as
+    wrong passwords, so the form doesn't reveal which accounts exist.
+    """
+    now = datetime.now(UTC)
+    user = db.scalar(
+        select(User).where(
+            func.lower(User.username) == username.lower(), User.password_hash.is_not(None)
+        )
+    )
+    if user is not None and user.locked_until is not None and user.locked_until > now:
+        raise PasswordRefused(
+            "locked", "Too many wrong passwords. Wait 15 minutes, then try again."
+        )
+    if not verify_password(password, user.password_hash if user else None) or user is None:
+        if user is not None:
+            user.failed_sign_ins += 1
+            if user.failed_sign_ins >= MAX_FAILED_SIGN_INS:
+                user.failed_sign_ins = 0
+                user.locked_until = now + LOCK_DURATION
+        raise WRONG
+    user.failed_sign_ins = 0
+    user.locked_until = None
+    if user.disabled_at is not None:
+        raise PasswordRefused("account_disabled", "This account has been disabled.")
+    if not user.is_admin:
+        raise PasswordRefused("not_admin", "This account has no backoffice access.")
+    return user
