@@ -22,6 +22,7 @@ from app.circuit.board_profiles import PROFILES
 from app.core.config import Settings
 from app.firmware.schemas.firmware import CompileResult
 from app.firmware.services.firmware_validator import main_file
+from app.firmware.services.remote_compiler import compile_remotely
 from app.schemas.project_spec import SourceFile
 
 logger = logging.getLogger(__name__)
@@ -56,6 +57,10 @@ def _binary(settings: Settings) -> Path | None:
 
 def toolchain_reason(settings: Settings) -> str | None:
     """Why compilation can't run on this server, or None if it can."""
+    if settings.compiler_url:
+        if not settings.compiler_token.get_secret_value():
+            return "The compile service is set up without a token. Set COMPILER_TOKEN."
+        return None
     if _binary(settings) is None:
         return "Arduino CLI isn't configured on this server. Set ARDUINO_CLI_PATH."
     if settings.environment == "production" and not settings.compile_sandboxed:
@@ -110,6 +115,16 @@ def compile_firmware(
         return unavailable(reason)
     if profile is None:
         return unavailable("This board has no compile configuration.")
+    if settings.compiler_url:
+        main = main_file(list(files))
+        if main is None:
+            return CompileResult(
+                status="failed", message="There is no .ino sketch file.", source_hash=digest
+            )
+        rejected = _reject(files)
+        if rejected:
+            return CompileResult(status="failed", message=rejected, source_hash=digest)
+        return compile_remotely(settings, profile.fqbn, main, files, digest)
     binary = _binary(settings)
     assert binary is not None  # noqa: S101  # toolchain_reason returned None
     if _core_missing(binary, profile.fqbn):

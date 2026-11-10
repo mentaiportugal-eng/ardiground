@@ -281,6 +281,7 @@ class Settings(SimpleNamespace):
     compile_sandboxed = False
     compile_timeout_seconds = 30
     arduino_cli_path: str | None = None
+    compiler_url: str | None = None
 
 
 GOOD_FILES = [SourceFile(path="main.ino", content="void setup() {}\nvoid loop() {}\n")]

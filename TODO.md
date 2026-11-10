@@ -10,8 +10,10 @@
 
 ## Next: finish Phase 2
 
-- [ ] Free disk space and run `scripts/setup_toolchain.py`, then compile generated firmware for real. Compile has never run against the real toolchain.
-- [ ] Isolated compile worker for production (container, no network), plus Redis and Celery
+- [x] Compile against the real toolchain: Blink compiles for Uno, Nano and Mega through the compile service (2026-11-10)
+- [x] Compile worker apart from the API: `compiler/`, a container with no secrets, deployed as its own Vercel project
+- [ ] Block outbound network in the compile service (Vercel containers have network access), and add ESP32 and RP2040 cores
+- [ ] Redis and Celery for background jobs
 - [ ] Pin library versions in `scripts/setup_toolchain.py` once they have been installed and tested
 - [ ] ZIP export of all source files
 - [ ] Stream Ask Ardiground replies

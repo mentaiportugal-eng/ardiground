@@ -54,6 +54,10 @@ class Settings(BaseSettings):
     # GitHub usernames allowed to review community hardware submissions.
     hardware_reviewers: Annotated[list[str], NoDecode] = []
     arduino_cli_path: str | None = None
+    # The compile service (compiler/ in this repository). When set, builds go there and this
+    # server never runs the compiler itself.
+    compiler_url: str | None = None
+    compiler_token: SecretStr = SecretStr("")
     # Declares that this deployment isolates the compiler. Required in production.
     compile_sandboxed: bool = False
     compile_timeout_seconds: int = Field(default=300, ge=10, le=900)
@@ -84,6 +88,8 @@ class Settings(BaseSettings):
                 raise ValueError("PUBLIC_BASE_URL must use https in production")
             if self.backoffice_base_url and not self.backoffice_base_url.startswith("https://"):
                 raise ValueError("BACKOFFICE_BASE_URL must use https in production")
+            if self.compiler_url and not self.compiler_url.startswith("https://"):
+                raise ValueError("COMPILER_URL must use https in production")
             if (self.github_web_base, self.github_api_base) != (GITHUB_WEB_BASE, GITHUB_API_BASE):
                 raise ValueError("GitHub endpoints cannot be overridden in production")
             if self.anthropic_base_url is not None:

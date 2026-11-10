@@ -2,13 +2,14 @@
 
 Written for whoever sets up and maintains the Vercel deployment.
 
-Ardiground runs as three Vercel projects built from this repository:
+Ardiground runs as four Vercel projects built from this repository:
 
 | Project | Root Directory | What it is |
 | --- | --- | --- |
 | `ardiground-fe` | `frontend/angular-app` | The web app, served as static files |
 | `ardiground-backoffice` | `frontend/angular-app/projects/backoffice` | The backoffice for admins, a separate Angular app in the same workspace |
 | `ardiground-be` | `backend` | The FastAPI API, as one Python function (`app/main.py`) |
+| `ardiground-compiler` | `compiler` | The compile service: arduino-cli in a Docker image, with no secrets. See [compiler/README.md](../compiler/README.md) |
 
 The browser never talks to `ardiground-be` directly. Each web app's `vercel.json` forwards `/api/*` to `https://ardiground-api.vercel.app`, so the API is on the same origin as the page. That keeps the session cookie first-party. Each app has its own session: signing in to one doesn't sign you in to the other. The web app signs in with GitHub; the backoffice signs in with a username and password.
 
@@ -32,6 +33,7 @@ The backoffice's `vercel.json` installs and builds from the workspace two folder
    | `ALLOWED_ORIGINS` | Optional. Other sites allowed to send writes. The two addresses above are always allowed |
    | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | From a GitHub OAuth App (next step) |
    | `ANTHROPIC_API_KEY` | A server-side API key. Without it, AI features say they are not configured |
+   | `COMPILER_URL`, `COMPILER_TOKEN` | The compile service's address and token (compiler/README.md). Without them, Compile and the Playground say compiling isn't available |
 
    Keep `TOKEN_ENCRYPTION_KEY` safe. Changing it makes stored GitHub tokens unreadable.
 5. **GitHub App.** In GitHub, go to Settings → Developer settings → GitHub Apps → the app. Set the Homepage URL to the web app's address and the callback URL to `https://ardiground-jade.vercel.app/auth/github/callback`.
@@ -55,7 +57,7 @@ The backoffice's `vercel.json` installs and builds from the workspace two folder
 
 ## What doesn't work on Vercel yet
 
-- **Compile.** Vercel functions have no `arduino-cli`, so Compile reports that the toolchain is unavailable. It needs the isolated compile worker in TODO.md.
+- **Compiling for ESP32 and Raspberry Pi Pico.** The compile service has the AVR toolchain only (Uno, Nano, Mega). Other boards say compiling isn't available yet.
 - **Rate limiting** is per instance and keys on the connecting address. Behind Vercel's proxy, that may be Vercel's address rather than the person's. Move it to Redis before relying on it (TODO.md).
 - **Preview deployments** of the frontend still call the production backend, and Deployment Protection blocks forwarding to a protected backend preview. To test backend changes, use a local stack.
 - **Long AI steps** run inside one request. `backend/vercel.json` allows 800 seconds (Pro plan), but background jobs would be better (TODO.md).
