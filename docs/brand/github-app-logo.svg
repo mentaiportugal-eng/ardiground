@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <!-- Full-bleed for GitHub's own rounded crop; the mark is scaled into the middle 70%. -->
+  <rect width="32" height="32" fill="#00263b"/>
+  <g transform="translate(16 16) scale(0.78) translate(-16 -16)">
+    <path d="M9.4 9.5 22.6 9.2l.2 13.4-13.5.2-.1-13.3Z" stroke="#eae2b7" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M12.8 9.2V5.6M19.2 9.2V5.6M12.8 22.8v3.6M19.2 22.8v3.6M9.2 12.8H5.6M9.2 19.2H5.6M22.8 12.8h3.6M22.8 19.2h3.6" stroke="#eae2b7" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M16 11.6c2.6-.1 4.4 1.8 4.3 4.3s-1.9 4.4-4.4 4.3-4.2-1.8-4.2-4.3 1.8-4.2 4.3-4.3Z" fill="#f77f00"/>
+  </g>
+</svg>
