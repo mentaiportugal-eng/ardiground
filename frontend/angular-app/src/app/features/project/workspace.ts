@@ -1,3 +1,4 @@
+import { SkeletonLines } from '../../shared/loading';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -34,7 +35,7 @@ const TABS: { path: string; label: string; icon: IconName; key: WorkspaceTab }[]
 
 @Component({
   selector: 'app-project-workspace',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, Icon, AssistantPanel, TranslatePipe, LocalDatePipe],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, Icon, AssistantPanel, TranslatePipe, LocalDatePipe, SkeletonLines],
   providers: [ProjectStore, AssistantStore, SimulationStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -42,6 +43,20 @@ const TABS: { path: string; label: string; icon: IconName; key: WorkspaceTab }[]
       <div class="page">
         <p class="banner banner-error" role="alert">{{ message | t }}</p>
         <p class="back"><a routerLink="/projects">{{ 'Back to My Projects' | t }}</a></p>
+      </div>
+    }
+    @if (!store.project() && !store.loadError()) {
+      <div class="sk-workspace" aria-busy="true">
+        <span class="visually-hidden" role="status">{{ 'Loading…' | t }}</span>
+        <div class="sk-head" aria-hidden="true">
+          <div class="sk-names"><span class="skeleton sk-crumb"></span><span class="skeleton sk-name"></span></div>
+          <div class="sk-actions">@for (_ of [1, 2, 3]; track $index) { <span class="skeleton sk-button"></span> }</div>
+        </div>
+        <div class="sk-tabs" aria-hidden="true">@for (_ of [1, 2, 3, 4, 5, 6]; track $index) { <span class="skeleton sk-tab"></span> }</div>
+        <div class="sk-panels" aria-hidden="true">
+          <div class="panel sk-panel"><app-skeleton-lines [lines]="6" /></div>
+          <div class="panel sk-panel"><app-skeleton-lines [lines]="4" /></div>
+        </div>
       </div>
     }
     @if (store.project(); as p) {
@@ -133,6 +148,18 @@ const TABS: { path: string; label: string; icon: IconName; key: WorkspaceTab }[]
     }
   `,
   styles: `
+    .sk-workspace { display: flex; flex-direction: column; gap: 16px; padding: 14px 20px; }
+    .sk-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+    .sk-names { display: flex; flex-direction: column; gap: 8px; }
+    .sk-crumb { display: block; width: 120px; height: 11px; }
+    .sk-name { display: block; width: 220px; height: 26px; }
+    .sk-actions { display: flex; gap: 8px; }
+    .sk-button { display: block; width: 86px; height: 36px; border-radius: var(--radius); }
+    .sk-tabs { display: flex; gap: 18px; padding: 6px 4px 10px; }
+    .sk-tab { display: block; width: 78px; height: 14px; }
+    .sk-panels { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; }
+    .sk-panel { padding: 18px; min-height: 220px; }
+    @media (max-width: 860px) { .sk-panels { grid-template-columns: 1fr; } .sk-actions { display: none; } }
     .export-note { max-width: 260px; color: var(--danger-ink); }
     :host { display: block; height: 100vh; }
     .frame { display: grid; grid-template-columns: minmax(0, 1fr); height: 100%; transition: grid-template-columns var(--medium) var(--ease); }

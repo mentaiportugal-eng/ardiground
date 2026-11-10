@@ -1,3 +1,4 @@
+import { SkeletonCards } from '../shared/loading';
 import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -24,7 +25,7 @@ const TEXT_KEYS = ['q', 'category', 'manufacturer', 'family', 'architecture'] as
 
 @Component({
   selector: 'app-hardware-list',
-  imports: [RouterLink, VerificationBadge, HardwareImage, AddToProject, TranslatePipe],
+  imports: [RouterLink, VerificationBadge, HardwareImage, AddToProject, TranslatePipe, SkeletonCards],
   template: `
     <div class="page">
       <header class="page-head">
@@ -67,6 +68,13 @@ const TEXT_KEYS = ['q', 'category', 'manufacturer', 'family', 'architecture'] as
             }
           </nav>
 
+          @if (!facets()) {
+            <div class="group" aria-hidden="true">
+              @for (_ of [1, 2, 3, 4]; track $index) {
+                <span class="skeleton sk-field-label"></span><span class="skeleton sk-field"></span>
+              }
+            </div>
+          }
           @if (facets(); as f) {
             <div class="group">
               <label class="field"><span>{{ 'Manufacturer' | t }}</span>
@@ -149,6 +157,10 @@ const TEXT_KEYS = ['q', 'category', 'manufacturer', 'family', 'architecture'] as
             <p class="banner banner-error" role="alert">{{ message | t }}</p>
           }
 
+          @if (!items() && !error()) {
+            <p class="count"><span class="skeleton sk-count"></span></p>
+            <div class="grid"><app-skeleton-cards [count]="6" [thumb]="120" [lines]="3" /></div>
+          }
           @if (items(); as list) {
             <p class="count muted" role="status">{{ total() | t }} {{ total() === 1 ? 'product' : 'products' | t }}</p>
             @if (list.length) {
@@ -267,6 +279,9 @@ const TEXT_KEYS = ['q', 'category', 'manufacturer', 'family', 'architecture'] as
     .suggest a:hover { background: var(--surface-2); text-decoration: none; }
     .count { margin: 12px 0; font-size: 13px; }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+    .sk-count { display: inline-block; width: 110px; height: 12px; }
+    .sk-field-label { display: block; width: 45%; height: 11px; }
+    .sk-field { display: block; height: 32px; margin-bottom: 4px; border-radius: var(--radius); }
     .card { display: flex; flex-direction: column; gap: 7px; min-width: 0; padding: 12px; }
     .head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
     .head h2 { margin: 0; font: 600 14px/1.3 var(--sans); overflow-wrap: anywhere; }

@@ -260,6 +260,25 @@ export class ProjectStore implements OnDestroy {
     return this.catalogue().find((c) => c.slug === slug)?.name ?? slug;
   }
 
+  /**
+   * Sets the person's own name for a part, or clears it when the text is empty. Only this
+   * project's instance changes; the catalogue part keeps its name.
+   */
+  setLabel(instanceId: string, value: string): void {
+    const label = value.trim().slice(0, PART_LABEL_MAX) || null;
+    this.patchSpec((spec) => ({
+      ...spec,
+      components: (spec.components ?? []).map((c) =>
+        c.instance_id === instanceId && (c.label ?? null) !== label ? { ...c, label } : c,
+      ),
+    }));
+  }
+
+  /** What a part is called in this project: its own name when it has one, else the catalogue's. */
+  partTitle(part: { slug: string; label?: string | null }): string {
+    return part.label || this.nameOf(part.slug);
+  }
+
   toggleArchive(): void {
     this.status.update((s) => (s === 'archived' ? 'active' : 'archived'));
     this.saver.flush();
@@ -299,3 +318,6 @@ function withDesktopCompiler(capabilities: Capabilities): Capabilities {
     simulation: { ...capabilities.simulation, available: true, reason: null },
   };
 }
+
+/** The longest name a person can give a part (the API allows the same). */
+export const PART_LABEL_MAX = 60;

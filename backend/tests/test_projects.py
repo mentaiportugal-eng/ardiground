@@ -192,3 +192,24 @@ def test_delete(authed: TestClient) -> None:
     project = create(authed)
     assert authed.delete(f"{API}/{project['id']}").status_code == 204
     assert authed.get(f"{API}/{project['id']}").status_code == 404
+
+
+def test_parts_keep_a_name_of_their_own(authed: TestClient) -> None:
+    project = authed.post(f"{API}/from-example/blink").json()
+    spec = project["spec"]
+    part = spec["components"][0]
+    spec["components"][0] = {**part, "label": "  Status LED  "}
+    saved = authed.patch(
+        f"{API}/{project['id']}", json={"expected_revision": project["revision"], "spec": spec}
+    )
+    assert saved.status_code == 200, saved.text
+    stored = saved.json()["spec"]["components"][0]
+    assert stored["label"] == "Status LED"
+    assert stored["slug"] == part["slug"]  # the catalogue part is untouched
+
+    too_long = {**part, "label": "x" * 61}
+    spec["components"][0] = too_long
+    refused = authed.patch(
+        f"{API}/{project['id']}", json={"expected_revision": saved.json()["revision"], "spec": spec}
+    )
+    assert refused.status_code == 422

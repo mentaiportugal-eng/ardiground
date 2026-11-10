@@ -118,7 +118,7 @@ export class PlaygroundTab implements OnInit {
       .parts()
       .filter((p) => p.slug !== 'seeed-grove-4-digit-display')
       .filter((p) => UNSUPPORTED_CATEGORIES.has(this.store.catalogue().find((c) => c.slug === p.slug)?.category ?? ''))
-      .map((p) => this.store.nameOf(p.slug)),
+      .map((p) => this.store.partTitle(p)),
   );
   protected readonly readiness = computed(() => {
     const spec = this.store.spec();

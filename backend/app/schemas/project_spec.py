@@ -16,6 +16,7 @@ BOARD_INSTANCE_ID = "board"
 Slug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]{0,79}$")]
 InstanceId = Annotated[str, StringConstraints(pattern=r"^[a-zA-Z][a-zA-Z0-9_-]{0,39}$")]
 ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+PartLabel = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
 _SAFE_PATH = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$")
 
 
@@ -40,6 +41,9 @@ class ComponentInstance(SpecModel):
     slug: Slug
     quantity: int = Field(default=1, ge=1, le=1000)
     purpose: str | None = Field(default=None, max_length=500)
+    # The person's own name for this part in this project ("Status LED"). It never replaces
+    # the catalogue part's name, which `slug` still points at.
+    label: PartLabel | None = None
 
 
 class PinRef(SpecModel):

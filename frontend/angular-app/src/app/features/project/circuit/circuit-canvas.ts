@@ -109,6 +109,7 @@ let nextId = 0;
         @let p = pos(unit.key);
         <g [attr.transform]="unitTransform(unit, p)" [class]="'unit cat-' + unit.category" [class.board]="unit.isBoard"
           [class.selected]="isUnit(unit.key)" [attr.data-unit]="unit.key" [attr.data-lit]="live()?.[unit.key]?.lit ? 'on' : null" [attr.data-sounding]="live()?.[unit.key]?.sounding ? 'on' : null" [class.pressable]="live()?.[unit.key]?.pressable" (pointerdown)="unitDown($event, unit)" (pointerenter)="hovered.set(unit.key)" (pointerleave)="hovered.set(null)">
+          @if (unit.catalogueTitle) { <title>{{ unit.title }} · {{ unit.catalogueTitle }}</title> }
           <g appPartArt [art]="unit.art" [width]="unit.width" [height]="unit.height" [pins]="unit.pins" [category]="unit.category" [seed]="unit.key" [title]="unit.title" />
           @if (live()?.[unit.key]; as state) {
             @if (state.lit) {

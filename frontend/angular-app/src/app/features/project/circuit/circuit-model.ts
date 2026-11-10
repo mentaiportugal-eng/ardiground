@@ -31,6 +31,8 @@ export interface CircuitUnit {
   unit: number;
   slug: string;
   title: string;
+  /** The catalogue part, when the person has named it: shown on hover so it's never lost. */
+  catalogueTitle?: string;
   isBoard: boolean;
   category: string;
   art: string;
@@ -117,13 +119,15 @@ export function buildUnits(spec: ProjectSpec, details: Record<string, ComponentD
     if (!detail) continue;
     const quantity = component.quantity ?? 1;
     for (let unit = 0; unit < quantity; unit++) {
-      const base = shortTitle(detail);
+      // The person's own name, when given, captions the part; the catalogue name stays in the tooltip.
+      const base = component.label || shortTitle(detail);
       units.push({
         key: unitKey(component.instance_id, unit),
         instanceId: component.instance_id,
         unit,
         slug: component.slug,
         title: quantity > 1 ? `${base} #${unit + 1}` : base,
+        catalogueTitle: component.label ? detail.name : undefined,
         isBoard: false,
         category: detail.category,
         art: detail.footprint.art,

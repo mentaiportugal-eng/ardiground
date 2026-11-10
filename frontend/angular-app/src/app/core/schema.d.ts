@@ -1799,6 +1799,8 @@ export interface components {
         ComponentInstance: {
             /** Instance Id */
             instance_id: string;
+            /** Label */
+            label?: string | null;
             /** Purpose */
             purpose?: string | null;
             /**

@@ -4,7 +4,7 @@ import { apiErrorMessage, ProjectsApi } from '../../core/api';
 import { Icon } from '../../shared/icon';
 import { CircuitPreview } from './circuit/circuit-preview';
 import { EnclosurePreview } from './model/enclosure-preview';
-import { ProjectStore } from './project-store';
+import { PART_LABEL_MAX, ProjectStore } from './project-store';
 import { I18n, TranslatePipe } from '../../core/i18n';
 
 const KEYWORDS = /\b(void|int|long|float|double|bool|char|const|unsigned|return|if|else|for|while|include|define|static|uint8_t|uint16_t|uint32_t)\b/g;
@@ -92,15 +92,24 @@ const KEYWORDS = /\b(void|int|long|float|double|bool|char|const|unsigned|return|
                 @for (part of store.parts(); track part.instance_id) {
                   <li>
                     <a [routerLink]="['/hardware', part.slug]" [title]="(part.purpose ?? '') | t">
-                      {{ store.nameOf(part.slug) | t }}
+                      @if (part.label) {
+                        <span class="own-name">{{ part.label }}</span>
+                        <small class="catalogue-name">{{ store.nameOf(part.slug) | t }}</small>
+                      } @else {
+                        {{ store.nameOf(part.slug) | t }}
+                      }
                       @if (part.purpose) { <small class="purpose">{{ part.purpose | t }}</small> }
                     </a>
                     <input type="number" min="1" max="1000" [attr.aria-label]="('Quantity of ' | t) + store.nameOf(part.slug)"
                       [value]="part.quantity" [readOnly]="!owner()"
                       (change)="store.setQuantity(part.instance_id, $any($event.target).valueAsNumber)" />
                     @if (owner()) {
-                      <button type="button" class="icon-btn" [attr.aria-label]="('Remove ' | t) + store.nameOf(part.slug)"
+                      <button type="button" class="icon-btn" [attr.aria-label]="('Remove ' | t) + store.partTitle(part)"
                         (click)="store.removePart(part.instance_id)"><app-icon name="x" [size]="14" /></button>
+                      <input class="name-input" [attr.data-testid]="'part-name-' + part.instance_id" [maxLength]="labelMax"
+                        [placeholder]="'Name it (optional)' | t" [attr.aria-label]="('Your name for ' | t) + store.nameOf(part.slug)"
+                        [value]="part.label ?? ''" (change)="store.setLabel(part.instance_id, $any($event.target).value)"
+                        (keydown.enter)="$any($event.target).blur()" />
                     }
                   </li>
                 }
@@ -180,6 +189,9 @@ const KEYWORDS = /\b(void|int|long|float|double|bool|char|const|unsigned|return|
     .parts input { min-height: 30px; padding: 3px 6px; font: 12px var(--mono); }
     .parts .icon-btn { width: 26px; height: 26px; }
     .purpose { display: block; overflow: hidden; color: var(--text-3); font-size: 11px; text-overflow: ellipsis; }
+    .own-name { font-weight: 650; }
+    .catalogue-name { display: block; overflow: hidden; color: var(--text-2); font-size: 11.5px; text-overflow: ellipsis; }
+    .parts .name-input { grid-column: 1 / -1; margin-top: -3px; font: 12.5px var(--sans); }
     .code { height: 200px; margin: 0; padding: 4px 14px 12px; overflow: hidden; font: 11.5px/1.55 var(--mono); }
     .code :is(b) { color: var(--tangerine); font-weight: 500; }
     .code :is(i) { color: var(--text-3); font-style: normal; }
@@ -197,6 +209,7 @@ const KEYWORDS = /\b(void|int|long|float|double|bool|char|const|unsigned|return|
   `,
 })
 export class OverviewTab {
+  protected readonly labelMax = PART_LABEL_MAX;
   protected readonly store = inject(ProjectStore);
   private readonly i18n = inject(I18n);
   private readonly projects = inject(ProjectsApi);

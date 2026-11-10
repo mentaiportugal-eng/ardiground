@@ -1,3 +1,4 @@
+import { Spinner } from '../../../../src/app/shared/loading';
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
@@ -19,7 +20,7 @@ const ERRORS: Record<string, string> = {
 
 @Component({
   selector: 'bo-login',
-  imports: [TranslatePipe, LanguagePicker, Brand],
+  imports: [TranslatePipe, LanguagePicker, Brand, Spinner],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="wrap">
@@ -36,7 +37,7 @@ const ERRORS: Record<string, string> = {
         <label class="field"><span>{{ 'Password' | t }}</span>
           <input #pass name="password" type="password" autocomplete="current-password" required maxlength="256" [disabled]="busy()" />
         </label>
-        <button type="submit" class="btn btn-primary" [disabled]="busy()">{{ busy() ? ('Signing in…' | t) : ('Sign in' | t) }}</button>
+        <button type="submit" class="btn btn-primary" [disabled]="busy()">@if (busy()) { <app-spinner /> } {{ busy() ? ('Signing in…' | t) : ('Sign in' | t) }}</button>
         <app-language-picker />
       </form>
     </main>

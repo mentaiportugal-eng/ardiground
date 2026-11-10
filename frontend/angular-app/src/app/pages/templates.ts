@@ -1,3 +1,4 @@
+import { SkeletonCards, Spinner } from '../shared/loading';
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { catchError, of, switchMap } from 'rxjs';
@@ -8,7 +9,7 @@ import { TranslatePipe } from '../core/i18n';
 
 @Component({
   selector: 'app-templates',
-  imports: [RouterLink, TranslatePipe],
+  imports: [RouterLink, TranslatePipe, SkeletonCards, Spinner],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -23,6 +24,9 @@ import { TranslatePipe } from '../core/i18n';
       <p class="muted intro">{{ 'Circuit and code are included. Opening one makes your own copy to change.' | t }}</p>
       @if (error(); as message) {
         <p class="banner banner-error" role="alert">{{ message | t }}</p>
+      }
+      @if (!loaded() && !error()) {
+        <div class="examples"><app-skeleton-cards [count]="3" [lines]="5" /></div>
       }
       <ul class="examples">
         @for (e of examples(); track e.id) {
@@ -39,6 +43,7 @@ import { TranslatePipe } from '../core/i18n';
               <dt>{{ 'Try this' | t }}</dt><dd>{{ e.try_this | t }}</dd>
             </dl>
             <button type="button" class="btn btn-primary" [disabled]="opening() !== null" [attr.aria-label]="('Open example: ' | t) + e.title" (click)="open(e)">
+              @if (opening() === e.id) { <app-spinner /> }
               {{ opening() === e.id ? ('Preparing…' | t) : ('Open example' | t) }}
             </button>
           </li>

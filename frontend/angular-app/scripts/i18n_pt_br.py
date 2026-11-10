@@ -981,4 +981,9 @@ PT_BR = {
     'Too many attempts from here. Wait a minute, then try again.': 'Muitas tentativas a partir daqui. Aguarde um minuto e tente de novo.',
     '{actor} created the backoffice account {target}': '{actor} criou a conta de backoffice {target}',
     "{actor} set {target}'s backoffice password": '{actor} definiu a senha de backoffice de {target}',
+    'Name in this project': 'Nome neste projeto',
+    'For example: Status LED': 'Por exemplo: LED de status',
+    'Name it (optional)': 'Dê um nome (opcional)',
+    'Your name for': 'Seu nome para',
+    'Loading…': 'Carregando…',
 }

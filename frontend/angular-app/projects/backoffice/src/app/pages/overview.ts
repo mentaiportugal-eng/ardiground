@@ -1,3 +1,4 @@
+import { SkeletonLines } from '../../../../../src/app/shared/loading';
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
@@ -9,11 +10,22 @@ const USAGE_DAYS = 14;
 
 @Component({
   selector: 'app-admin-overview',
-  imports: [RouterLink, TranslatePipe, LocalDatePipe, CountPipe],
+  imports: [RouterLink, TranslatePipe, LocalDatePipe, CountPipe, SkeletonLines],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (error(); as message) {
       <p class="banner banner-error" role="alert">{{ message | t }}</p>
+    }
+    @if (!overview() && !error()) {
+      <dl class="stats" aria-hidden="true">
+        @for (_ of [1, 2, 3, 4]; track $index) {
+          <div><dt><span class="skeleton sk-label"></span></dt><dd><span class="skeleton sk-number"></span></dd><span class="skeleton sk-note"></span></div>
+        }
+      </dl>
+      <div class="cols">
+        <section class="panel"><div class="panel-body"><span class="skeleton sk-chart"></span></div></section>
+        <section class="panel"><div class="panel-body"><app-skeleton-lines [lines]="5" /></div></section>
+      </div>
     }
     @if (overview(); as o) {
       <dl class="stats" data-testid="admin-stats">
@@ -134,6 +146,10 @@ const USAGE_DAYS = 14;
     dt { color: var(--text-2); font-size: 12px; }
     dd { margin: 2px 0 0; color: var(--sunflower); font-size: 24px; font-weight: 600; }
     .note { color: var(--text-3); font-size: 12px; }
+    .sk-label { display: block; width: 60%; height: 11px; margin-top: 3px; }
+    .sk-number { display: block; width: 56px; height: 24px; margin: 6px 0 4px; }
+    .sk-note { display: block; width: 45%; height: 10px; }
+    .sk-chart { display: block; height: 180px; }
     .cols { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px; align-items: start; }
     .side { display: flex; flex-direction: column; gap: 16px; }
     h2 { font-size: 15px; }

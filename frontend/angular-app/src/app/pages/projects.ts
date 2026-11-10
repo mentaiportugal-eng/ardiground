@@ -1,3 +1,4 @@
+import { SkeletonCards, Spinner } from '../shared/loading';
 import { Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { apiErrorMessage, ProjectPage, ProjectQuery, ProjectsApi } from '../core/api';
@@ -13,7 +14,7 @@ const SORTS: Record<string, Pick<ProjectQuery, 'sort' | 'order'>> = {
 
 @Component({
   selector: 'app-projects',
-  imports: [RouterLink, ProjectCard, TranslatePipe],
+  imports: [RouterLink, ProjectCard, TranslatePipe, SkeletonCards, Spinner],
   template: `
     <div class="page">
       <header class="page-head">
@@ -25,6 +26,7 @@ const SORTS: Record<string, Pick<ProjectQuery, 'sort' | 'order'>> = {
           <label class="btn" [class.busy]="opening()" data-testid="open-file">
             <input class="visually-hidden" type="file" accept=".ardg,application/vnd.ardiground.project+zip" [disabled]="opening()"
               (change)="openFile($any($event.target))" />
+            @if (opening()) { <app-spinner /> }
             {{ opening() ? ('Opening…' | t) : ('Open project file' | t) }}
           </label>
           <a class="btn btn-primary" routerLink="/create">{{ 'New project' | t }}</a>
@@ -53,6 +55,9 @@ const SORTS: Record<string, Pick<ProjectQuery, 'sort' | 'order'>> = {
         <p class="banner banner-error" role="alert">{{ message | t }}</p>
       }
 
+      @if (!data() && !error()) {
+        <div class="grid"><app-skeleton-cards [count]="6" [thumb]="72" /></div>
+      }
       @if (data(); as result) {
         @if (result.items.length) {
           <div class="grid">

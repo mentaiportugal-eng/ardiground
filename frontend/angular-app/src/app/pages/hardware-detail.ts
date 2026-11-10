@@ -1,3 +1,4 @@
+import { SkeletonLines } from '../shared/loading';
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { apiErrorMessage, CompatibleItem, ComponentDetail, HardwareApi, ProjectExample, ProjectsApi } from '../core/api';
@@ -47,12 +48,23 @@ function isPhysical(spec: Spec): boolean {
 
 @Component({
   selector: 'app-hardware-detail',
-  imports: [RouterLink, VerificationBadge, HardwareImage, AddToProject, HardwareModelViewer, TranslatePipe, LocalDatePipe],
+  imports: [RouterLink, VerificationBadge, HardwareImage, AddToProject, HardwareModelViewer, TranslatePipe, LocalDatePipe, SkeletonLines],
   template: `
     <div class="page">
       <p class="crumb"><a routerLink="/hardware">{{ 'Hardware Library' | t }}</a></p>
       @if (error(); as message) {
         <p class="banner banner-error" role="alert">{{ message | t }}</p>
+      }
+      @if (!item() && !error()) {
+        <div class="sk-detail" aria-busy="true">
+          <span class="visually-hidden" role="status">{{ 'Loading…' | t }}</span>
+          <span class="skeleton sk-title"></span>
+          <span class="skeleton sk-sub"></span>
+          <div class="sk-body">
+            <span class="skeleton sk-picture"></span>
+            <div class="panel sk-facts"><app-skeleton-lines [lines]="8" /></div>
+          </div>
+        </div>
       }
       @if (item(); as c) {
         <header class="page-head">
@@ -303,6 +315,13 @@ function isPhysical(spec: Spec): boolean {
     </div>
   `,
   styles: `
+    .sk-detail { display: flex; flex-direction: column; gap: 10px; }
+    .sk-title { display: block; width: min(420px, 80%); height: 30px; }
+    .sk-sub { display: block; width: min(260px, 60%); height: 14px; margin-bottom: 14px; }
+    .sk-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
+    .sk-picture { display: block; height: 300px; border-radius: var(--radius-lg); }
+    .sk-facts { padding: 18px; }
+    @media (max-width: 860px) { .sk-body { grid-template-columns: 1fr; } }
     .crumb { margin-bottom: 10px; font-size: 13px; }
     .notes { margin-bottom: 18px; color: var(--text-2); }
     .notes strong { color: var(--text); font-weight: 600; }

@@ -1,3 +1,4 @@
+import { SkeletonRows } from '../../../../../src/app/shared/loading';
 import { ChangeDetectionStrategy, Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { AdminApi, AdminProjectPage, apiErrorMessage } from '../../../../../src/app/core/api';
 import { LocalDatePipe, TranslatePipe } from '../../../../../src/app/core/i18n';
@@ -9,7 +10,7 @@ import { CountPipe } from '../shared';
  */
 @Component({
   selector: 'app-admin-projects',
-  imports: [TranslatePipe, LocalDatePipe, CountPipe],
+  imports: [TranslatePipe, LocalDatePipe, CountPipe, SkeletonRows],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="filters">
@@ -18,6 +19,9 @@ import { CountPipe } from '../shared';
     </div>
     @if (error(); as message) {
       <p class="banner banner-error" role="alert">{{ message | t }}</p>
+    }
+    @if (!data() && !error()) {
+      <div class="panel"><app-skeleton-rows [count]="8" [avatar]="false" /></div>
     }
     @if (data(); as result) {
       <p class="faint small total">{{ (result.total === 1 ? '{count} project' : '{count} projects') | t: { count: (result.total | count) } }}</p>

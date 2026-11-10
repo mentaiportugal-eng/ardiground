@@ -87,7 +87,8 @@ export class DocumentationTab {
   protected readonly bom = computed(() => {
     const spec = this.store.spec();
     const rows = (spec?.components ?? []).map((c) => ({
-      name: this.store.nameOf(c.slug),
+      // A part the person named keeps its catalogue name too, which is what to buy.
+      name: c.label ? `${c.label} (${this.store.nameOf(c.slug)})` : this.store.nameOf(c.slug),
       quantity: c.quantity ?? 1,
       purpose: c.purpose ?? '',
     }));
@@ -103,7 +104,7 @@ export class DocumentationTab {
   private endLabel(end: { instance_id: string; pin: string; unit?: number }): string {
     if (end.instance_id === 'board') return `Board ${end.pin}`;
     const part = this.store.parts().find((p) => p.instance_id === end.instance_id);
-    const name = part ? this.store.nameOf(part.slug) : end.instance_id;
+    const name = part ? this.store.partTitle(part) : end.instance_id;
     const unit = (part?.quantity ?? 1) > 1 ? ` #${(end.unit ?? 0) + 1}` : '';
     return `${name}${unit} ${end.pin}`;
   }

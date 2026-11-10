@@ -1,10 +1,11 @@
+import { Spinner } from '../../../shared/loading';
 import { RouterLink } from '@angular/router';
 import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, HostListener, inject, OnDestroy, signal, untracked, viewChild } from '@angular/core';
 import { ComponentDetail, ComponentSummary, Connection, ProjectSpec, Severity } from '../../../core/api';
 import { LayoutState } from '../../../core/layout-state';
 import { Icon, IconName } from '../../../shared/icon';
 import { AssistantStore } from '../assistant-store';
-import { ProjectStore } from '../project-store';
+import { ProjectStore, PART_LABEL_MAX } from '../project-store';
 import { SimulationStore } from '../simulation-store';
 import { ToneOutput } from '../simulator/tone-output';
 import { Circuit3D, type Circuit3DApi } from './circuit-3d';
@@ -82,7 +83,7 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
 
 @Component({
   selector: 'app-circuit-tab',
-  imports: [CircuitCanvas, Circuit3D, Icon, PartArt, RouterLink, TranslatePipe],
+  imports: [CircuitCanvas, Circuit3D, Icon, PartArt, RouterLink, TranslatePipe, Spinner],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="layout enter" [class.side-open]="sideOpen() && !locked()" [class.max]="layout.focus()">
@@ -142,7 +143,7 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
                 <button type="button" data-testid="sync" [disabled]="assistant.busy() || !hasCode()" (click)="assistant.generate('sync')">{{ 'Sync Circuit and Code' | t }}</button>
               }
               <button type="button" data-testid="validate-project" (click)="validateNow()">{{ 'Validate Project' | t }}</button>
-              <button type="button" data-testid="compile" [disabled]="!canCompile()" [title]="(compileTitle()) | t" (click)="store.compile()">{{ store.compiling() ? ('Compiling…' | t) : ('Compile' | t) }}</button>
+              <button type="button" data-testid="compile" [disabled]="!canCompile()" [title]="(compileTitle()) | t" (click)="store.compile()">@if (store.compiling()) { <app-spinner [size]="14" /> } {{ store.compiling() ? ('Compiling…' | t) : ('Compile' | t) }}</button>
               <button type="button" data-testid="run-simulation" (click)="runSimulation()">{{ 'Run Simulation' | t }}</button>
             </div>
           </details>
@@ -178,6 +179,13 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
                 <h3 class="hand">{{ p.name | t }}</h3>
                 <button type="button" class="close" [attr.aria-label]="'Close properties' | t" (click)="closeProperties()">×</button>
               </div>
+              @if (p.instanceId) {
+                <label class="field own-name">
+                  <span>{{ 'Name in this project' | t }}</span>
+                  <input data-testid="part-name" [maxLength]="labelMax" [readOnly]="locked()" [placeholder]="'For example: Status LED' | t"
+                    [value]="p.label" (change)="store.setLabel(p.instanceId, $any($event.target).value)" (keydown.enter)="$any($event.target).blur()" />
+                </label>
+              }
               <dl>
                 <dt>{{ 'Maker' | t }}</dt><dd>{{ p.maker | t }}</dd>
                 <dt>{{ 'Model' | t }}</dt><dd class="mono">{{ p.model | t }}</dd>
@@ -443,6 +451,8 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
     .props { top: 56px; bottom: auto; width: 290px; max-height: calc(100% - 66px); overflow-y: auto; z-index: 3; }
     .props-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
     .props h3 { margin: 0; overflow-wrap: anywhere; }
+    .props .own-name { margin: 8px 0 4px; }
+    .props .own-name input { min-height: 32px; padding-block: 5px; font-size: 13px; }
     .props h4 { margin: 9px 0 2px; }
     .props .close { flex: none; width: 24px; height: 24px; border: 0; border-radius: var(--radius); background: none; color: var(--text-2); font-size: 18px; line-height: 1; cursor: pointer; }
     .props .close:hover { background: var(--surface-2); color: var(--text); }
@@ -557,6 +567,7 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
   `,
 })
 export class CircuitTab implements OnDestroy {
+  protected readonly labelMax = PART_LABEL_MAX;
   protected readonly layout = inject(LayoutState);
   protected readonly store = inject(ProjectStore);
   protected readonly assistant = inject(AssistantStore);
@@ -703,7 +714,7 @@ export class CircuitTab implements OnDestroy {
     const component = this.store.parts().find((p) => p.instance_id === instanceId);
     if (!component) return instanceId;
     const detail = this.store.details()[component.slug];
-    const base = detail ? shortTitle(detail) : component.slug;
+    const base = component.label || (detail ? shortTitle(detail) : component.slug);
     return (component.quantity ?? 1) > 1 ? `${base} #${unit + 1}` : base;
   }
 
@@ -748,7 +759,10 @@ export class CircuitTab implements OnDestroy {
   /** The selected part's catalogue record, in a few lines. Values come only from that record. */
   protected readonly properties = computed(() => {
     const selection = this.selection();
-    const slug = selection?.kind === 'unit' ? this.units().find((u) => u.key === selection.key)?.slug : this.inspected();
+    const unit = selection?.kind === 'unit' ? this.units().find((u) => u.key === selection.key) : undefined;
+    const slug = unit ? unit.slug : this.inspected();
+    // Only a part placed in this project can be named; the board and library previews can't.
+    const instance = unit && !unit.isBoard ? this.store.parts().find((c) => c.instance_id === unit.instanceId) : undefined;
     const d = slug ? this.store.details()[slug] : undefined;
     if (!d) return null;
     const dims = [d.length_mm, d.width_mm, d.height_mm].filter((v) => v != null).map(Number);
@@ -757,6 +771,8 @@ export class CircuitTab implements OnDestroy {
     return {
       slug: d.slug,
       name: d.name,
+      instanceId: instance?.instance_id ?? null,
+      label: instance?.label ?? '',
       maker: d.manufacturer ?? 'Generic part',
       model: d.model,
       type: SINGULAR[d.category] ?? d.category,

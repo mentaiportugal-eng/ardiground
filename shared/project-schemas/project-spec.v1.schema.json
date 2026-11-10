@@ -91,6 +91,20 @@
           "title": "Instance Id",
           "type": "string"
         },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
         "purpose": {
           "anyOf": [
             {

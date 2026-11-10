@@ -652,6 +652,35 @@ select option {
   animation: fade-up var(--medium) var(--ease);
 }
 
+/* Loading placeholders (shared/loading.ts): a soft vanilla band sweeping across a block. */
+.skeleton {
+  border-radius: 6px;
+  background: linear-gradient(
+      100deg,
+      rgb(234 226 183 / 0%) 30%,
+      rgb(234 226 183 / 10%) 50%,
+      rgb(234 226 183 / 0%) 70%
+    )
+    0 0 / 220% 100%,
+    rgb(234 226 183 / 8%);
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 120% 0, 0 0;
+  }
+  to {
+    background-position: -120% 0, 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}
+
 @media (max-width: 720px) {
   .page {
     padding: 20px 16px 40px;

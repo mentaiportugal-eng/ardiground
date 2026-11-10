@@ -1,3 +1,4 @@
+import { Spinner } from '../../../shared/loading';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { saveText } from '../../../core/files';
 import { Icon } from '../../../shared/icon';
@@ -21,7 +22,7 @@ const SAFE_NAME = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
 
 @Component({
   selector: 'app-code-tab',
-  imports: [Icon, MonacoEditorComponent, TranslatePipe],
+  imports: [Icon, MonacoEditorComponent, TranslatePipe, Spinner],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="layout enter">
@@ -54,7 +55,7 @@ const SAFE_NAME = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
             [title]="assistant.canAsk() ? '' : ('Needs a configured AI key and project ownership' | t)" (click)="generate()">
             <app-icon name="pencil" [size]="15" /> {{ files().length ? ('Regenerate code' | t) : ('Generate code' | t) }}
           </button>
-          <button type="button" class="btn" [disabled]="!canCompile()" data-testid="compile" [title]="(compileReason()) | t" (click)="store.compile()"><app-icon name="play" [size]="15" /> {{ store.compiling() ? ('Compiling…' | t) : ('Compile' | t) }}</button>
+          <button type="button" class="btn" [disabled]="!canCompile()" data-testid="compile" [title]="(compileReason()) | t" (click)="store.compile()">@if (store.compiling()) { <app-spinner [size]="15" /> } @else { <app-icon name="play" [size]="15" /> } {{ store.compiling() ? ('Compiling…' | t) : ('Compile' | t) }}</button>
           @if (firmwareStatus(); as s) { <span [class]="s.css" data-testid="firmware-status">{{ s.text | t }}</span> }
           <button type="button" class="btn" [disabled]="!active()" data-testid="copy-code" (click)="copy()"><app-icon name="copy" [size]="15" /> {{ copied() ? ('Copied' | t) : ('Copy' | t) }}</button>
           <button type="button" class="btn" [disabled]="!active()" data-testid="download-code" (click)="download()"><app-icon name="download" [size]="15" /> {{ 'Download' | t }}</button>

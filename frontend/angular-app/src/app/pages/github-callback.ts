@@ -1,3 +1,4 @@
+import { Spinner } from '../shared/loading';
 import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
 import { TranslatePipe } from '../core/i18n';
 import { API } from '../core/api';
@@ -10,12 +11,13 @@ import { API } from '../core/api';
  */
 @Component({
   selector: 'app-github-callback',
-  imports: [TranslatePipe],
+  imports: [TranslatePipe, Spinner],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<p class="signing-in" role="status">{{ 'Signing you in…' | t }}</p>`,
+  template: `<p class="signing-in" role="status"><app-spinner [size]="22" /> {{ 'Signing you in…' | t }}</p>`,
   styles: `
     :host { display: grid; min-height: 100vh; place-items: center; }
-    .signing-in { margin: 0; color: var(--text-2); font: 700 22px var(--hand); }
+    .signing-in { display: flex; align-items: center; gap: 10px; margin: 0; color: var(--text-2); font: 700 22px var(--hand); }
+    .signing-in app-spinner { color: var(--tangerine); }
   `,
 })
 export class GithubCallbackPage implements OnInit {

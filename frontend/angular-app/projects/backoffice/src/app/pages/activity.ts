@@ -1,3 +1,4 @@
+import { SkeletonRows } from '../../../../../src/app/shared/loading';
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { AdminActionPage, AdminApi, apiErrorMessage } from '../../../../../src/app/core/api';
 import { LocalDatePipe, TranslatePipe } from '../../../../../src/app/core/i18n';
@@ -6,11 +7,14 @@ import { describeAction } from '../shared';
 /** Every change made in the backoffice or with the admin command line, newest first. */
 @Component({
   selector: 'app-admin-activity',
-  imports: [TranslatePipe, LocalDatePipe],
+  imports: [TranslatePipe, LocalDatePipe, SkeletonRows],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (error(); as message) {
       <p class="banner banner-error" role="alert">{{ message | t }}</p>
+    }
+    @if (!data() && !error()) {
+      <div class="panel"><app-skeleton-rows [count]="8" /></div>
     }
     @if (data(); as result) {
       @if (result.items.length) {

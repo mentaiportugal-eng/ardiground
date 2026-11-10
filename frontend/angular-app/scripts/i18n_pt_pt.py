@@ -285,4 +285,8 @@ PT_PT = {
     'Too many wrong passwords. Wait 15 minutes, then try again.': 'Demasiadas palavras-passe erradas. Aguarde 15 minutos e tente novamente.',
     'Too many attempts from here. Wait a minute, then try again.': 'Demasiadas tentativas a partir daqui. Aguarde um minuto e tente novamente.',
     "{actor} set {target}'s backoffice password": '{actor} definiu a palavra-passe de backoffice de {target}',
+    'For example: Status LED': 'Por exemplo: LED de estado',
+    'Name it (optional)': 'Atribua um nome (opcional)',
+    'Your name for': 'O seu nome para',
+    'Loading…': 'A carregar…',
 }

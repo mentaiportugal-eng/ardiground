@@ -1,3 +1,4 @@
+import { SkeletonRows } from '../../../../../src/app/shared/loading';
 import { ChangeDetectionStrategy, Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Observable } from 'rxjs';
@@ -15,7 +16,7 @@ const CONFIRM: Record<Pending['kind'], { question: string; button: string }> = {
 
 @Component({
   selector: 'app-admin-users',
-  imports: [TranslatePipe, LocalDatePipe, CountPipe],
+  imports: [TranslatePipe, LocalDatePipe, CountPipe, SkeletonRows],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="filters">
@@ -35,6 +36,9 @@ const CONFIRM: Record<Pending['kind'], { question: string; button: string }> = {
       <p class="banner banner-info" role="status">{{ message.text | t: message.params }}</p>
     }
 
+    @if (!data() && !error()) {
+      <div class="panel"><app-skeleton-rows [count]="8" [avatar]="true" /></div>
+    }
     @if (data(); as result) {
       <p class="faint small total">{{ (result.total === 1 ? '{count} person' : '{count} people') | t: { count: (result.total | count) } }}</p>
       @if (result.items.length) {

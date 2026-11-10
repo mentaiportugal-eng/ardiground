@@ -1,3 +1,4 @@
+import { SkeletonCards } from '../shared/loading';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
@@ -8,7 +9,7 @@ import { TranslatePipe } from '../core/i18n';
 
 @Component({
   selector: 'app-dashboard',
-  imports: [RouterLink, ProjectCard, TranslatePipe],
+  imports: [RouterLink, ProjectCard, TranslatePipe, SkeletonCards],
   template: `
     <div class="page">
       <header class="page-head">
@@ -23,6 +24,13 @@ import { TranslatePipe } from '../core/i18n';
         <p class="banner banner-error" role="alert">{{ message | t }}</p>
       }
 
+      @if (!stats() && !error()) {
+        <dl class="stats" aria-hidden="true">
+          @for (_ of [1, 2, 3, 4]; track $index) {
+            <div><dt><span class="skeleton sk-label"></span></dt><dd><span class="skeleton sk-number"></span></dd></div>
+          }
+        </dl>
+      }
       @if (stats(); as s) {
         <dl class="stats">
           <div><dt>{{ 'Projects' | t }}</dt><dd class="mono">{{ s.total | t }}</dd></div>
@@ -32,6 +40,10 @@ import { TranslatePipe } from '../core/i18n';
         </dl>
       }
 
+      @if (!recent() && !error()) {
+        <div class="section-head"><span class="skeleton sk-heading"></span></div>
+        <div class="grid"><app-skeleton-cards [count]="3" [thumb]="72" /></div>
+      }
       @if (recent(); as projects) {
         <div class="section-head">
           <h2>{{ 'Recent projects' | t }}</h2>
@@ -65,6 +77,9 @@ import { TranslatePipe } from '../core/i18n';
     dt { color: var(--text-2); font-size: 12px; }
     dd { margin: 2px 0 0; color: var(--sunflower); font-size: 24px; font-weight: 600; }
     .section-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 12px; }
+    .sk-label { display: block; width: 60%; height: 11px; margin-top: 3px; }
+    .sk-number { display: block; width: 40px; height: 24px; margin-top: 6px; }
+    .sk-heading { display: block; width: 160px; height: 20px; }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; }
     .banner { margin-bottom: 16px; }
     @media (max-width: 720px) {
