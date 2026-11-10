@@ -41,7 +41,7 @@ import { OrganizationForm, planFacts } from './organization-form';
             </button>
           </div>
         } @else {
-          <h2>{{ 'Your organization' | t }}</h2>
+          <h2>{{ 'Enterprise account' | t }}</h2>
           <app-organization-form [plans]="plans()" [busy]="busy()" [error]="error()" (created)="create($event)">
             <button type="button" class="btn" [disabled]="busy()" (click)="step.set('choose'); error.set(null)">{{ 'Back' | t }}</button>
           </app-organization-form>

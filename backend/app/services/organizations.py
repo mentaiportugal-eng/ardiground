@@ -130,6 +130,7 @@ def account_of(db: Session, user: User) -> dict[str, Any]:
         plan = individual_plan(db)
         return {
             "type": "individual",
+            # Everyone is asked once on first sign-in after migration 0011, existing accounts too.
             "needs_choice": user.account_chosen_at is None,
             "plan": {"code": plan.code, "name": plan.name},
             "organization": None,

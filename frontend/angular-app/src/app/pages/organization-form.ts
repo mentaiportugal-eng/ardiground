@@ -76,6 +76,9 @@ export class PlanPicker {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <form class="org-form" (submit)="$event.preventDefault(); submit(name.value, website.value, size.value, country.value)" data-testid="organization-form">
+      <h3 class="step"><span class="num">1</span> {{ 'Choose an enterprise plan' | t }}</h3>
+      <app-plan-picker [plans]="enterprisePlans()" [selected]="plan()" [disabled]="busy()" (picked)="plan.set($event)" />
+      <h3 class="step"><span class="num">2</span> {{ 'Your organization' | t }}</h3>
       <label class="field"><span>{{ 'Organization name' | t }}</span>
         <input #name name="organization" required minlength="2" maxlength="120" [disabled]="busy()" autocomplete="organization" />
       </label>
@@ -93,21 +96,24 @@ export class PlanPicker {
       <label class="field"><span>{{ 'Country' | t }} <small>{{ '(optional)' | t }}</small></span>
         <input #country name="country" maxlength="80" [disabled]="busy()" autocomplete="country-name" />
       </label>
-      <div class="field">
-        <span>{{ 'Plan' | t }}</span>
-        <app-plan-picker [plans]="enterprisePlans()" [selected]="plan()" [disabled]="busy()" (picked)="plan.set($event)" />
-      </div>
       @if (error(); as message) { <p class="banner banner-error" role="alert">{{ message | t }}</p> }
+      @if (!plan()) { <p class="small faint pick-first">{{ 'Choose a plan above to continue.' | t }}</p> }
       <div class="actions">
         <ng-content />
         <button type="submit" class="btn btn-primary" [disabled]="busy() || !plan()">
-          @if (busy()) { <app-spinner /> } {{ 'Create organization' | t }}
+          @if (busy()) { <app-spinner /> } {{ submitLabel() | t }}
         </button>
       </div>
     </form>
   `,
   styles: `
     .org-form { display: flex; flex-direction: column; gap: 14px; }
+    .step { display: flex; align-items: center; gap: 9px; margin: 4px 0 0; font-size: 15px; }
+    .num {
+      display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
+      background: var(--tangerine); color: var(--ink); font: 700 13px var(--sans);
+    }
+    .pick-first { margin: 0; text-align: right; }
     .row { display: grid; grid-template-columns: minmax(0, 1fr) 200px; gap: 12px; }
     small { color: var(--text-3); font-weight: 400; }
     .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
@@ -118,6 +124,7 @@ export class PlanPicker {
 export class OrganizationForm {
   readonly plans = input.required<Plan[]>();
   readonly busy = input(false);
+  readonly submitLabel = input('Create organization');
   readonly error = input<string | null>(null);
   readonly created = output<OrganizationCreate>();
   protected readonly sizes = ORG_SIZES;

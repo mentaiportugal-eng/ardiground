@@ -39,8 +39,8 @@ def third_user(github: FakeGitHub) -> Iterator[TestClient]:
         yield third
 
 
-def test_new_people_choose_existing_ones_are_individual(authed: TestClient, db: Session) -> None:
-    # New accounts haven't chosen yet; the migration marked everyone already here as chosen.
+def test_everyone_chooses_once(authed: TestClient, db: Session) -> None:
+    # Nobody has chosen until they answer the question on their first sign-in.
     assert account(authed) == {
         "type": "individual",
         "needs_choice": True,

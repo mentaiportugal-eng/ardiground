@@ -35,9 +35,12 @@ import { LanguagePicker, LocalDatePipe, TranslatePipe } from '../core/i18n';
                 <dt>{{ 'Organization' | t }}</dt><dd>{{ org.name }}</dd>
               }
             </dl>
-            <a class="btn org-link" routerLink="/organization">
-              {{ (account.organization ? 'Manage organization' : 'Create an organization') | t }}
-            </a>
+            @if (account.organization) {
+              <a class="btn org-link" routerLink="/organization">{{ 'Manage organization' | t }}</a>
+            } @else {
+              <p class="small muted upgrade-note">{{ 'For a company, school or team: choose an enterprise plan and invite people.' | t }}</p>
+              <a class="btn btn-primary org-link" routerLink="/organization" data-testid="upgrade-link">{{ 'Upgrade to Enterprise' | t }}</a>
+            }
           </div>
         </section>
       }
@@ -50,6 +53,7 @@ import { LanguagePicker, LocalDatePipe, TranslatePipe } from '../core/i18n';
     dd { margin: 0; }
     section + section { margin-top: 16px; }
     .org-link { margin-top: 14px; }
+    .upgrade-note { margin: 14px 0 0; }
   `,
 })
 export class SettingsPage {

@@ -352,4 +352,8 @@ PT_PT = {
     'You already belong to another organization. Leave it first.': 'Já pertence a outra organização. Saia primeiro dela.',
     'Join an organization': 'Aderir a uma organização',
     'Welcome': 'Bem-vindo',
+    'For a company, school or team: choose an enterprise plan and invite people.': 'Para uma empresa, escola ou equipa: escolha um plano empresarial e convide pessoas.',
+    'Manage organization': 'Gerir organização',
+    'Upgrading creates an organization for your company, school or team. You become its owner and can invite people. Your projects stay yours.': 'A mudança cria uma organização para a sua empresa, escola ou equipa. Torna-se o proprietário e pode convidar pessoas. Os seus projetos continuam a ser seus.',
+    'Your account is now Enterprise.': 'A sua conta é agora Empresarial.',
 }

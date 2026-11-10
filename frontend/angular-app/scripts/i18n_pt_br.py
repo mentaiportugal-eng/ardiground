@@ -1119,4 +1119,12 @@ PT_BR = {
     'Join an organization': 'Entrar em uma organização',
     'Plans': 'Planos',
     '1 member': '1 membro',
+    'Choose a plan above to continue.': 'Escolha um plano acima para continuar.',
+    'Choose an enterprise plan': 'Escolha um plano empresarial',
+    'Enterprise account': 'Conta empresarial',
+    'For a company, school or team: choose an enterprise plan and invite people.': 'Para uma empresa, escola ou equipe: escolha um plano empresarial e convide pessoas.',
+    'Manage organization': 'Gerenciar organização',
+    'Upgrade to Enterprise': 'Mudar para Empresarial',
+    'Upgrading creates an organization for your company, school or team. You become its owner and can invite people. Your projects stay yours.': 'A mudança cria uma organização para sua empresa, escola ou equipe. Você se torna o dono e pode convidar pessoas. Seus projetos continuam seus.',
+    'Your account is now Enterprise.': 'Sua conta agora é Empresarial.',
 }

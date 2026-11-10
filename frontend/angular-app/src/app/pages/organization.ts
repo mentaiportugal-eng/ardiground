@@ -15,7 +15,7 @@ import { ORG_SIZES, OrganizationForm, PlanPicker, planFacts } from './organizati
     <div class="page">
       <header class="page-head">
         <div>
-          <h1>{{ org()?.name ?? ('Organization' | t) }}</h1>
+          <h1>{{ org()?.name ?? (loaded() ? ('Upgrade to Enterprise' | t) : ('Organization' | t)) }}</h1>
           @if (org(); as o) {
             <p>{{ o.plan.name | t }} · {{ roleLabel(o.your_role) | t }} · {{ (o.member_count === 1 ? '1 member' : '{count} members') | t: { count: o.member_count } }}</p>
           } @else if (loaded()) {
@@ -29,11 +29,11 @@ import { ORG_SIZES, OrganizationForm, PlanPicker, planFacts } from './organizati
       @if (!loaded()) {
         <div class="panel pad"><app-skeleton-lines [lines]="5" /></div>
       } @else if (!org()) {
-        <section class="panel">
-          <div class="panel-title"><h2>{{ 'Create an organization' | t }}</h2></div>
+        <section class="panel" data-testid="upgrade">
+          <div class="panel-title"><h2>{{ 'Enterprise account' | t }}</h2></div>
           <div class="panel-body">
-            <p class="muted">{{ 'An organization is for a company, school or team. You become its owner and can invite people.' | t }}</p>
-            <app-organization-form [plans]="plans()" [busy]="busy()" [error]="formError()" (created)="create($event)" />
+            <p class="muted">{{ 'Upgrading creates an organization for your company, school or team. You become its owner and can invite people. Your projects stay yours.' | t }}</p>
+            <app-organization-form [plans]="plans()" [busy]="busy()" [error]="formError()" submitLabel="Upgrade to Enterprise" (created)="create($event)" />
           </div>
         </section>
       } @else {
@@ -283,6 +283,7 @@ export class OrganizationPage implements OnInit {
       await firstValueFrom(this.api.create(body));
       await this.refresh();
       await firstValueFrom(this.auth.load());
+      this.notice.set('Your account is now Enterprise.');
     } catch (error: unknown) {
       this.formError.set(apiErrorMessage(error));
     } finally {

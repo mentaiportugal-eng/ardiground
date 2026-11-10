@@ -190,12 +190,11 @@ def upgrade() -> None:
         "organization_invites",
         ["organization_id"],
     )
-    # New people choose Individual or Enterprise once; everyone already here counts as having
-    # chosen Individual, so nobody is interrupted.
+    # Everyone chooses Individual or Enterprise once, on their next sign-in: people who were
+    # already here are asked too, like new accounts.
     op.add_column(
         "users", sa.Column("account_chosen_at", sa.DateTime(timezone=True), nullable=True)
     )
-    op.execute("UPDATE users SET account_chosen_at = now()")
 
 
 def downgrade() -> None:
