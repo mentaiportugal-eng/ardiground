@@ -419,7 +419,7 @@ type Busy = 'analyzing' | 'recommending' | 'saving' | null;
     .checks .check-warning { border-color: var(--gold); }
     .wide { width: 100%; }
     .ack { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; color: var(--text-2); }
-    .ack input { width: auto; min-height: 0; margin-top: 3px; }
+    .ack input { margin-top: 3px; }
     @media (max-width: 1320px) { .doodle, .aside { display: none; } }
     @media (max-width: 960px) {
       .cols { grid-template-columns: 1fr; }

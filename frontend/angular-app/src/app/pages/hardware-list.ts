@@ -253,7 +253,10 @@ const TEXT_KEYS = ['q', 'category', 'manufacturer', 'family', 'architecture'] as
       background: none; color: var(--text-2); font-size: 12px; cursor: pointer;
     }
     .chip.on { border-color: var(--accent); background: var(--accent-dim); color: var(--text); }
-    .check { display: flex; align-items: center; gap: 7px; color: var(--text-2); cursor: pointer; }
+    .group .field { gap: 4px; }
+    .group select, .group input[type='number'] { min-height: 32px; padding-block: 5px; font-size: 13px; }
+    .check { display: flex; align-items: center; gap: 8px; min-height: 26px; color: var(--text-2); cursor: pointer; }
+    .check:hover { color: var(--text); }
     details.filters > .btn { margin-top: 14px; width: 100%; }
     .search { position: relative; }
     .search input { width: 100%; }

@@ -395,7 +395,6 @@ const round2 = (v: number) => Math.round(v * 100) / 100;
     .danger:hover { border-color: var(--flag-red); }
     .grow { flex: 1; }
     .check { display: flex; align-items: center; gap: 5px; color: var(--text-2); }
-    .check input, .mini input { width: auto; min-height: 0; }
     .canvas { flex: 1; min-height: 0; }
     .waiting { padding: 20px; }
     .preview { margin: 0 10px 6px; }

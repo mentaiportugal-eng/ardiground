@@ -416,7 +416,7 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
     .tool.on { border-color: var(--tangerine); color: var(--tangerine); }
     .tool:disabled { cursor: not-allowed; opacity: 0.42; }
     .tool.check { justify-content: center; }
-    .tool.check input { width: auto; min-height: 0; margin: 2px 0 3px; }
+    .tool.check input { margin: 2px 0 3px; }
     .sep { width: 1.5px; height: 28px; margin: 0 3px; background: var(--border); }
     .grow { flex: 1; }
     .compact { min-height: 28px; padding: 0 10px; font-size: 12px; }

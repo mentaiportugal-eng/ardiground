@@ -163,7 +163,6 @@ const STATUS_TEXT: Record<Proposal['status'], string> = {
     .diff .same { color: var(--text-3); }
     .row, .verify { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .ack { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
-    .ack input { width: auto; min-height: 0; }
     .retry { margin-top: 6px; }
     .thinking { color: var(--sunflower); font-size: 17px; animation: breathe 1.4s infinite; }
     @keyframes breathe { 50% { opacity: 0.45; } }
