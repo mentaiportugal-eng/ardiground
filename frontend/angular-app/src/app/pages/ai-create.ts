@@ -361,6 +361,7 @@ type Busy = 'analyzing' | 'recommending' | 'saving' | null;
       box-shadow: 3px 4px 0 var(--ink); color: var(--ink); font: 19px/31px var(--hand); resize: vertical;
     }
     .note textarea::selection { background: var(--highlight-on-paper); color: var(--ink); }
+    .note textarea { --scrollbar-thumb: rgb(0 38 59 / 28%); --scrollbar-thumb-hover: rgb(0 38 59 / 50%); color-scheme: light; }
     .note textarea::placeholder { color: rgb(0 48 73 / 60%); }
     .note textarea:focus { border-color: var(--tangerine); }
     .doodle { position: absolute; top: 26px; left: calc(100% + 6px); width: 110px; color: var(--sunflower); transform: scaleY(-1) rotate(6deg); }
