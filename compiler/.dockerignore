@@ -1,4 +1,4 @@
 *
-!Dockerfile
+!Dockerfile.vercel
 !requirements.txt
 !service.py

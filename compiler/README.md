@@ -12,15 +12,15 @@ The only secret here is `COMPILER_TOKEN`, which the API sends with each request.
 
 ## What it compiles
 
-Arduino AVR boards: Uno, Nano and Mega 2560. The simulator only runs AVR firmware. Other boards (ESP32, Raspberry Pi Pico) get "isn't available yet", not a failed build. Adding one means installing its core in the `Dockerfile` and adding its FQBN to `FQBNS` in `service.py`. ESP32 makes the image several times larger.
+Arduino AVR boards: Uno, Nano and Mega 2560. The simulator only runs AVR firmware. Other boards (ESP32, Raspberry Pi Pico) get "isn't available yet", not a failed build. Adding one means installing its core in `Dockerfile.vercel` and adding its FQBN to `FQBNS` in `service.py`. ESP32 makes the image several times larger.
 
-Versions are pinned in the `Dockerfile`: arduino-cli 1.5.1 and `arduino:avr` 1.8.8.
+Versions are pinned in `Dockerfile.vercel`: arduino-cli 1.5.1 and `arduino:avr` 1.8.8.
 
 ## Deploy on Vercel
 
 It runs on Vercel's Container Runtime (Beta, all plans) as its own project:
 
-1. **New project** from this repository, with **Root Directory** `compiler`. Vercel detects the `Dockerfile` and selects the Container preset.
+1. **New project** from this repository, with **Root Directory** `compiler`. Vercel selects the Container preset because of `Dockerfile.vercel` (named that way so it wins over the FastAPI it would otherwise detect from `requirements.txt`). If the project was created as FastAPI, set Settings → Build and Deployment → Framework Preset to **Container**.
 2. **Environment variable** `COMPILER_TOKEN`: a long random value, for example from `python -c "import secrets; print(secrets.token_urlsafe(32))"`. Add nothing else; the service needs no other secrets.
 3. Deploy. `https://<compiler address>/health` should answer `{"status":"ok","arduino_cli":true,"avr":true}`.
 4. On **ardiground-api**, set `COMPILER_URL` to `https://<compiler address>` and `COMPILER_TOKEN` to the same value, then redeploy the API.
