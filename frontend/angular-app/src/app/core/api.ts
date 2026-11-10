@@ -45,6 +45,9 @@ export type ModelResolution = Schemas['ModelResolution'];
 export type ModelRevision = Schemas['ModelRevision'];
 export type ModelComparison = Schemas['ModelComparison'];
 export type Build = Schemas['BuildOut'];
+export type CompileJob = Schemas['CompileJob'];
+export type CompileJobOut = Schemas['CompileJobOut'];
+export type DesktopBuild = Schemas['DesktopBuild'];
 export type GenerateKind = 'circuit' | 'code' | 'sync';
 export type AdminOverview = Schemas['AdminOverview'];
 export type AdminUser = Schemas['AdminUser'];
@@ -168,6 +171,16 @@ export class WorkspaceApi {
 
   compile(projectId: string): Observable<Build> {
     return this.http.post<Build>(`${API}/projects/${projectId}/firmware/compile`, {});
+  }
+
+  /** For the desktop app: the checked code and board, to compile on the computer. */
+  compileJob(projectId: string): Observable<CompileJobOut> {
+    return this.http.post<CompileJobOut>(`${API}/projects/${projectId}/firmware/compile-job`, {});
+  }
+
+  /** Records a build the desktop app made, so build status and the Playground see it. */
+  recordBuild(projectId: string, build: DesktopBuild): Observable<Build> {
+    return this.http.post<Build>(`${API}/projects/${projectId}/firmware/builds`, build);
   }
 
   latestBuild(projectId: string): Observable<Build | null> {

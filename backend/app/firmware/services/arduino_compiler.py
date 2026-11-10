@@ -101,6 +101,32 @@ def _reject(files: Sequence[SourceFile]) -> str | None:
     return None
 
 
+def prepare_build(
+    board_slug: str, files: Sequence[SourceFile], digest: str
+) -> tuple[str, SourceFile] | CompileResult:
+    """The board's FQBN and the sketch file, or the result that stops the build here.
+
+    Shared by every way of compiling (here, the compile service, the desktop app), so
+    they all refuse the same code.
+    """
+    profile = PROFILES.get(board_slug)
+    if profile is None:
+        return CompileResult(
+            status="unavailable",
+            message="This board has no compile configuration.",
+            source_hash=digest,
+        )
+    main = main_file(list(files))
+    if main is None:
+        return CompileResult(
+            status="failed", message="There is no .ino sketch file.", source_hash=digest
+        )
+    rejected = _reject(files)
+    if rejected:
+        return CompileResult(status="failed", message=rejected, source_hash=digest)
+    return profile.fqbn, main
+
+
 def compile_firmware(
     settings: Settings, board_slug: str, files: Sequence[SourceFile]
 ) -> CompileResult:
@@ -115,33 +141,21 @@ def compile_firmware(
         return unavailable(reason)
     if profile is None:
         return unavailable("This board has no compile configuration.")
+    prepared = prepare_build(board_slug, files, digest)
+    if isinstance(prepared, CompileResult):
+        return prepared
+    fqbn, main = prepared
     if settings.compiler_url:
-        main = main_file(list(files))
-        if main is None:
-            return CompileResult(
-                status="failed", message="There is no .ino sketch file.", source_hash=digest
-            )
-        rejected = _reject(files)
-        if rejected:
-            return CompileResult(status="failed", message=rejected, source_hash=digest)
-        return compile_remotely(settings, profile.fqbn, main, files, digest)
+        return compile_remotely(settings, fqbn, main, files, digest)
     binary = _binary(settings)
     assert binary is not None  # noqa: S101  # toolchain_reason returned None
-    if _core_missing(binary, profile.fqbn):
-        return unavailable(f"The toolchain for this board ({profile.fqbn}) isn't installed.")
-    main = main_file(list(files))
-    if main is None:
-        return CompileResult(
-            status="failed", message="There is no .ino sketch file.", source_hash=digest
-        )
-    rejected = _reject(files)
-    if rejected:
-        return CompileResult(status="failed", message=rejected, source_hash=digest)
+    if _core_missing(binary, fqbn):
+        return unavailable(f"The toolchain for this board ({fqbn}) isn't installed.")
     if not _CONCURRENT.acquire(timeout=settings.compile_timeout_seconds):
         return unavailable("The compiler is busy. Please try again shortly.")
     try:
         with tempfile.TemporaryDirectory(prefix="ardiground-build-") as tmp:
-            return _run(settings, binary, profile.fqbn, main, files, Path(tmp), digest)
+            return _run(settings, binary, fqbn, main, files, Path(tmp), digest)
     finally:
         _CONCURRENT.release()
 

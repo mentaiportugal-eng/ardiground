@@ -1,7 +1,7 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { apiErrorMessage, ProjectsApi } from './api';
+import { apiErrorMessage, CompileJob, ProjectsApi } from './api';
 
 /** A project file handed over by the desktop app. */
 export interface DesktopFile {
@@ -16,6 +16,17 @@ export interface DesktopBridge {
   onOpenFile(callback: (file: DesktopFile) => void): () => void;
   /** Absent in desktop builds made before menus were translated. */
   setLanguage?(language: string): Promise<void>;
+  /** Compiles with the desktop app's own toolchain. Absent in builds made before it had one. */
+  compile?(job: CompileJob): Promise<DesktopCompileResult>;
+}
+
+/** What the desktop app's compiler answers. */
+export interface DesktopCompileResult {
+  status: 'passed' | 'failed' | 'unavailable';
+  message: string;
+  output: string;
+  size?: string | null;
+  hex?: string | null;
 }
 
 export function desktopBridge(): DesktopBridge | null {

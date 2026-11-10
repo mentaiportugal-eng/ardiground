@@ -107,7 +107,7 @@ test('the desktop app opens and saves .ardg files', async ({ page }) => {
 
     // The page gets the narrow bridge, and no Node.js.
     expect(await win.evaluate(() => typeof (window as unknown as { require?: unknown }).require)).toBe('undefined');
-    expect(await win.evaluate(() => Object.keys((window as unknown as { ardigroundDesktop: object }).ardigroundDesktop).sort())).toEqual(['info', 'onOpenFile', 'saveFile', 'setLanguage', 'takePendingFiles']);
+    expect(await win.evaluate(() => Object.keys((window as unknown as { ardigroundDesktop: object }).ardigroundDesktop).sort())).toEqual(['compile', 'info', 'onOpenFile', 'saveFile', 'setLanguage', 'takePendingFiles']);
     expect(await win.evaluate(() => 'ardigroundSetup' in window)).toBe(false);
     expect(errors).toEqual([]);
   } finally {
@@ -151,6 +151,46 @@ test('the desktop app asks for a server, then explains when it is unreachable', 
     await expect.poll(() => JSON.parse(readFileSync(join(userData, 'settings.json'), 'utf8')).language).toBe('pt-BR');
     await win.getByTestId('language').selectOption('en');
     await expect.poll(async () => (await menu()).map((m) => m[0])).toEqual(['File', 'Edit', 'View', 'Help']);
+  } finally {
+    await app.close();
+  }
+});
+
+// A toolchain already on disk (backend/scripts/setup_toolchain.py), so the test needs no download.
+const TOOLCHAIN = resolve(__dirname, '../../../backend/.tools/arduino');
+
+test('the desktop app compiles with its own toolchain, not the server', async () => {
+  test.skip(!existsSync(join(TOOLCHAIN, 'data/packages/arduino/hardware/avr')), 'run backend/scripts/setup_toolchain.py first');
+  test.setTimeout(240_000);
+  const env = {
+    ...process.env,
+    ARDIGROUND_SERVER: 'http://localhost:4200',
+    ARDIGROUND_ARDUINO_CLI: join(TOOLCHAIN, process.platform === 'win32' ? 'arduino-cli.exe' : 'arduino-cli'),
+    ARDIGROUND_ARDUINO_DATA: TOOLCHAIN,
+  } as Record<string, string>;
+  delete env['ELECTRON_RUN_AS_NODE'];
+  const userData = mkdtempSync(join(tmpdir(), 'ardiground-desktop-data-'));
+  const app = await electron.launch({ executablePath: ELECTRON, args: argsWith(`--user-data-dir=${userData}`), env });
+  try {
+    const win = await app.firstWindow();
+    const calls: string[] = [];
+    win.on('request', (request) => {
+      const path = new URL(request.url()).pathname;
+      if (path.includes('/firmware/')) calls.push(`${request.method()} ${path.replace(/[0-9a-f-]{36}/, ':id')}`);
+    });
+    await signIn(win, false);
+    await win.goto('http://localhost:4200/templates');
+    await win.getByRole('button', { name: 'Open example: Blink an LED' }).click();
+    await expect(win).toHaveURL(/\/projects\/[0-9a-f-]{36}/);
+    await win.getByRole('link', { name: 'Code' }).click();
+    await win.getByTestId('compile').click();
+    await expect(win.getByTestId('code-output')).toContainText('Compiled successfully', { timeout: 180_000 });
+    await expect(win.getByTestId('code-output')).toContainText('Sketch uses');
+    await win.screenshot({ path: 'test-results/desktop-5-compiled.png' });
+
+    expect(calls).toContain('POST /api/v1/projects/:id/firmware/compile-job');
+    expect(calls).toContain('POST /api/v1/projects/:id/firmware/builds');
+    expect(calls).not.toContain('POST /api/v1/projects/:id/firmware/compile');
   } finally {
     await app.close();
   }

@@ -834,6 +834,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/firmware/builds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record Desktop Build
+         * @description Stores a build the desktop app made, so build status and the Playground see it.
+         */
+        post: operations["record_desktop_build_api_v1_projects__project_id__firmware_builds_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/firmware/compile": {
         parameters: {
             query?: never;
@@ -845,6 +865,26 @@ export interface paths {
         put?: never;
         /** Compile Project */
         post: operations["compile_project_api_v1_projects__project_id__firmware_compile_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/firmware/compile-job": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compile Job
+         * @description For the desktop app: the checked code and board, so it can compile on the computer.
+         */
+        post: operations["compile_job_api_v1_projects__project_id__firmware_compile_job_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1625,6 +1665,35 @@ export interface components {
             /** Status */
             status: string;
         };
+        /**
+         * CompileJob
+         * @description What the desktop app compiles with its own toolchain.
+         */
+        CompileJob: {
+            /** Files */
+            files: components["schemas"]["CompileJobFile"][];
+            /** Fqbn */
+            fqbn: string;
+            /** Main */
+            main: string;
+            /** Source Hash */
+            source_hash: string;
+        };
+        /** CompileJobFile */
+        CompileJobFile: {
+            /** Content */
+            content: string;
+            /** Path */
+            path: string;
+        };
+        /**
+         * CompileJobOut
+         * @description Either a job to compile, or the build's result when the code can't be compiled.
+         */
+        CompileJobOut: {
+            build: components["schemas"]["BuildOut"] | null;
+            job: components["schemas"]["CompileJob"] | null;
+        };
         /** ComponentDetail */
         ComponentDetail: {
             /** Architecture */
@@ -1882,6 +1951,30 @@ export interface components {
             y: number;
             /** Z */
             z: number;
+        };
+        /**
+         * DesktopBuild
+         * @description A build the desktop app made from a job. It is recorded only if the code still matches.
+         */
+        DesktopBuild: {
+            /** Hex */
+            hex?: string | null;
+            /** Message */
+            message: string;
+            /**
+             * Output
+             * @default
+             */
+            output: string;
+            /** Size */
+            size?: string | null;
+            /** Source Hash */
+            source_hash: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "passed" | "failed";
         };
         /** Documentation */
         Documentation: {
@@ -4908,6 +5001,43 @@ export interface operations {
             };
         };
     };
+    record_desktop_build_api_v1_projects__project_id__firmware_builds_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: {
+                ardiground_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DesktopBuild"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     compile_project_api_v1_projects__project_id__firmware_compile_post: {
         parameters: {
             query?: never;
@@ -4928,6 +5058,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BuildOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compile_job_api_v1_projects__project_id__firmware_compile_job_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: {
+                ardiground_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompileJobOut"];
                 };
             };
             /** @description Validation Error */

@@ -33,6 +33,12 @@ export default defineConfig({
         ARDIGROUND_FAKE_AI: '1',
         // These tests cover both toolchain states by faking it, so a local install mustn't change them.
         ARDUINO_CLI_PATH: '',
+        COMPILER_URL: '',
+        // Pinned so values in backend/.env (which may hold a deployment's) never reach the tests.
+        ENVIRONMENT: 'development',
+        PUBLIC_BASE_URL: 'http://localhost:4200',
+        ALLOWED_ORIGINS: 'http://localhost:4200',
+        BACKOFFICE_BASE_URL: 'http://localhost:4400',
       },
     },
     {

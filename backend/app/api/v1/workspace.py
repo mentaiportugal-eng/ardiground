@@ -1,9 +1,10 @@
 """Project workspace endpoints: wiring checks, feature availability and Ask Ardiground."""
 
 import uuid
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.ai.schemas.assistant import AssistantProposalOut, AssistantRequest, ProposalApply
 from app.ai.services import project_assistant as assistant
@@ -14,7 +15,12 @@ from app.circuit.schemas.circuit import CircuitReport
 from app.circuit.services.circuit_validator import validate_circuit
 from app.core.errors import AppError
 from app.firmware.schemas.firmware import CompileResult
-from app.firmware.services.arduino_compiler import compile_firmware, source_hash, toolchain_reason
+from app.firmware.services.arduino_compiler import (
+    compile_firmware,
+    prepare_build,
+    source_hash,
+    toolchain_reason,
+)
 from app.model_3d.schemas.model import ModelComparison, ModelRevision
 from app.model_3d.services import model_revision_service as revisions
 from app.project.services import builds
@@ -110,15 +116,97 @@ def _build_out(result: CompileResult) -> BuildOut:
 def compile_project(
     db: DbSession, user: CurrentUser, settings: AppSettings, project_id: uuid.UUID
 ) -> BuildOut:
+    spec = _owned_spec(db, user, project_id)
+    assert spec.board is not None  # noqa: S101  # _owned_spec checked it
+    db.commit()  # A build can take minutes; don't hold a transaction open across it.
+    result = compile_firmware(settings, spec.board.slug, spec.firmware.files)
+    builds.record(db, project_id, result)
+    return _build_out(result)
+
+
+class CompileJobFile(BaseModel):
+    path: str
+    content: str
+
+
+class CompileJob(BaseModel):
+    """What the desktop app compiles with its own toolchain."""
+
+    fqbn: str
+    main: str
+    files: list[CompileJobFile]
+    source_hash: str
+
+
+class CompileJobOut(BaseModel):
+    """Either a job to compile, or the build's result when the code can't be compiled."""
+
+    job: CompileJob | None
+    build: BuildOut | None
+
+
+class DesktopBuild(BaseModel):
+    """A build the desktop app made from a job. It is recorded only if the code still matches."""
+
+    source_hash: Annotated[str, Field(min_length=64, max_length=64)]
+    status: Literal["passed", "failed"]
+    message: Annotated[str, Field(max_length=500)]
+    output: Annotated[str, Field(max_length=20_000)] = ""
+    size: Annotated[str | None, Field(max_length=300)] = None
+    # Base64 Intel HEX; the largest AVR board (Mega, 256 kB) stays well under this.
+    hex: Annotated[str | None, Field(max_length=1_500_000)] = None
+
+
+def _owned_spec(db: DbSession, user: CurrentUser, project_id: uuid.UUID) -> ProjectSpec:
     project = project_service.get_readable_project(db, user, project_id)
     if project.owner_id != user.id:
         raise AppError(status.HTTP_403_FORBIDDEN, "forbidden", "Only the owner can compile this.")
     spec = project_service.read_spec(project)
     if spec.board is None or not spec.firmware.files:
         raise AppError(status.HTTP_409_CONFLICT, "no_code", "There is no code to compile yet.")
-    db.commit()  # A build can take minutes; don't hold a transaction open across it.
-    result = compile_firmware(settings, spec.board.slug, spec.firmware.files)
+    return spec
+
+
+@router.post("/projects/{project_id}/firmware/compile-job", response_model=CompileJobOut)
+def compile_job(db: DbSession, user: CurrentUser, project_id: uuid.UUID) -> CompileJobOut:
+    """For the desktop app: the checked code and board, so it can compile on the computer."""
+    spec = _owned_spec(db, user, project_id)
+    assert spec.board is not None  # noqa: S101  # _owned_spec checked it
+    digest = source_hash(spec.board.slug, spec.firmware.files)
+    prepared = prepare_build(spec.board.slug, spec.firmware.files, digest)
+    if isinstance(prepared, CompileResult):
+        builds.record(db, project_id, prepared)
+        db.commit()
+        return CompileJobOut(job=None, build=_build_out(prepared))
+    fqbn, main = prepared
+    return CompileJobOut(
+        job=CompileJob(
+            fqbn=fqbn,
+            main=main.path,
+            files=[CompileJobFile(path=f.path, content=f.content) for f in spec.firmware.files],
+            source_hash=digest,
+        ),
+        build=None,
+    )
+
+
+@router.post("/projects/{project_id}/firmware/builds", response_model=BuildOut)
+def record_desktop_build(
+    db: DbSession, user: CurrentUser, project_id: uuid.UUID, body: DesktopBuild
+) -> BuildOut:
+    """Stores a build the desktop app made, so build status and the Playground see it."""
+    spec = _owned_spec(db, user, project_id)
+    assert spec.board is not None  # noqa: S101  # _owned_spec checked it
+    if body.source_hash != source_hash(spec.board.slug, spec.firmware.files):
+        raise AppError(
+            status.HTTP_409_CONFLICT,
+            "stale_build",
+            "The code changed while it was compiling. Compile again.",
+        )
+    fqbn = PROFILES[spec.board.slug].fqbn if spec.board.slug in PROFILES else None
+    result = CompileResult(**body.model_dump(), fqbn=fqbn)
     builds.record(db, project_id, result)
+    db.commit()
     return _build_out(result)
 
 

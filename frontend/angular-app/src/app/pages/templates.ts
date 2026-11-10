@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@ang
 import { Router, RouterLink } from '@angular/router';
 import { catchError, of, switchMap } from 'rxjs';
 import { apiErrorMessage, ProjectExample, ProjectsApi, WorkspaceApi } from '../core/api';
+import { desktopBridge } from '../core/desktop';
 import { TEMPLATES } from '../core/templates';
 import { TranslatePipe } from '../core/i18n';
 
@@ -117,7 +118,12 @@ export class TemplatesPage implements OnInit {
       .openExample(example.id)
       .pipe(
         // Compile straight away so the simulator is ready. A server without a toolchain says so there.
-        switchMap((project) => this.workspace.compile(project.id).pipe(catchError(() => of(null)), switchMap(() => of(project)))),
+        // The desktop app compiles with its own toolchain when Run or Compile is pressed instead.
+        switchMap((project) =>
+          desktopBridge()?.compile
+            ? of(project)
+            : this.workspace.compile(project.id).pipe(catchError(() => of(null)), switchMap(() => of(project))),
+        ),
       )
       .subscribe({
         next: (project) => void this.router.navigate(['/projects', project.id, example.simulates ? 'playground' : 'circuit']),

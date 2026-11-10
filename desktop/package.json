@@ -9,7 +9,10 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test test/",
-    "dist": "electron-builder --win nsis"
+    "dist": "electron-builder --win nsis",
+    "fetch-arduino-cli": "node scripts/fetch-arduino-cli.js",
+    "prestart": "node scripts/fetch-arduino-cli.js",
+    "predist": "node scripts/fetch-arduino-cli.js"
   },
   "devDependencies": {
     "electron": "44.9.3",
@@ -45,7 +48,17 @@
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true
-    }
+    },
+    "extraResources": [
+      {
+        "from": "vendor/arduino-cli",
+        "to": "arduino-cli",
+        "filter": [
+          "arduino-cli.exe",
+          "LICENSE.txt"
+        ]
+      }
+    ]
   },
   "allowScripts": {
     "electron-winstaller": false

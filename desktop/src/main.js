@@ -7,12 +7,14 @@ const path = require('node:path');
 const { app, BrowserWindow, dialog, ipcMain, Menu, session, shell } = require('electron');
 const { EXTENSION, MAX_FILE_BYTES, normaliseServer, allowedInWindow, safeExternal, projectFilesIn } = require('./policy');
 const { isLanguage, languageFor, text } = require('./menu-text');
+const { Compiler, bundledArduinoCli } = require('./compiler');
 
 const SETTINGS = () => path.join(app.getPath('userData'), 'settings.json');
 let window = null;
 let server = null;
 let pending = [];
 let rendererReady = false;
+let compiler = null;
 /** The workspace's language: Windows' until the workspace reports one, then remembered. */
 let language = 'en';
 const t = (key, values) => text(language, key, values);
@@ -196,6 +198,28 @@ ipcMain.handle('ardiground:set-server', async (_event, value) => {
 });
 
 ipcMain.handle('ardiground:retry', () => loadServer());
+
+/** True only for the app's own window while it shows the configured server. */
+function fromServerPage(event) {
+  if (!window || event.sender !== window.webContents || !server) return false;
+  try {
+    return new URL(event.senderFrame?.url ?? '').origin === new URL(server).origin;
+  } catch {
+    return false;
+  }
+}
+
+// Compiles on this computer with the app's own arduino-cli (src/compiler.js).
+ipcMain.handle('ardiground:compile', async (event, job) => {
+  if (!fromServerPage(event)) return { status: 'unavailable', message: 'Not allowed from this page.', output: '' };
+  // ARDIGROUND_ARDUINO_CLI and ARDIGROUND_ARDUINO_DATA are for development: they reuse a
+  // toolchain already on disk (for example backend/.tools/arduino) instead of the bundled one.
+  compiler ??= new Compiler({
+    binary: process.env.ARDIGROUND_ARDUINO_CLI || bundledArduinoCli(process.resourcesPath, path.join(__dirname, '..')),
+    dataRoot: process.env.ARDIGROUND_ARDUINO_DATA || path.join(app.getPath('userData'), 'arduino'),
+  });
+  return compiler.compile(job);
+});
 
 ipcMain.handle('ardiground:set-language', async (_event, value) => {
   if (!isLanguage(value) || value === language) return;

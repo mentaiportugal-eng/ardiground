@@ -17,6 +17,8 @@ contextBridge.exposeInMainWorld('ardigroundDesktop', {
   info: () => ipcRenderer.invoke('ardiground:info'),
   /** Tells the app the workspace's language ('en', 'pt-BR' or 'pt-PT'), so its menu matches. */
   setLanguage: (language) => ipcRenderer.invoke('ardiground:set-language', language),
+  /** Compiles a job from the server with the app's own toolchain. The first build installs it. */
+  compile: (job) => ipcRenderer.invoke('ardiground:compile', job),
 });
 
 // Only the app's own setup and offline pages may change the server.

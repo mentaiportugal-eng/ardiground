@@ -18,6 +18,7 @@ import {
   WorkspaceApi,
 } from '../../core/api';
 import { Autosave } from '../../core/autosave';
+import { desktopBridge } from '../../core/desktop';
 
 const AUTOSAVE_DELAY_MS = 700;
 
@@ -113,13 +114,38 @@ export class ProjectStore implements OnDestroy {
         this.compileError.set('Your latest edits are not saved yet.');
         return;
       }
-      this.build.set(await firstValueFrom(this.workspace.compile(project.id)));
+      this.build.set(await this.runCompile(project.id));
       this.revalidate();
     } catch (error) {
       this.compileError.set(apiErrorMessage(error));
     } finally {
       this.compiling.set(false);
     }
+  }
+
+  /**
+   * In the desktop app, compiles with its own toolchain: the server hands out the checked job
+   * and records the result. Elsewhere the server compiles.
+   */
+  private async runCompile(projectId: string): Promise<Build> {
+    const desktop = desktopBridge();
+    if (!desktop?.compile) return firstValueFrom(this.workspace.compile(projectId));
+    const { job, build } = await firstValueFrom(this.workspace.compileJob(projectId));
+    if (!job) return build!;
+    const result = await desktop.compile(job);
+    if (result.status === 'unavailable') {
+      return { status: 'unavailable', message: result.message, output: result.output, size: null, hex: null, source_hash: job.source_hash };
+    }
+    return firstValueFrom(
+      this.workspace.recordBuild(projectId, {
+        source_hash: job.source_hash,
+        status: result.status,
+        message: result.message,
+        output: result.output,
+        size: result.size ?? null,
+        hex: result.hex ?? null,
+      }),
+    );
   }
 
   confirmCheck(key: string): void {
@@ -139,7 +165,7 @@ export class ProjectStore implements OnDestroy {
     }).subscribe({
       next: ({ project, catalogue, capabilities, details }) => {
         this.catalogue.set(catalogue.items);
-        this.capabilities.set(capabilities);
+        this.capabilities.set(withDesktopCompiler(capabilities));
         this.details.set(Object.fromEntries(details.map((d) => [d.slug, d])));
         this.adopt(project);
         this.saver.reset();
@@ -262,4 +288,14 @@ export class ProjectStore implements OnDestroy {
       })
       .pipe(tap((saved) => this.project()?.id === saved.id && this.project.set(saved)));
   }
+}
+
+/** The desktop app compiles (and so simulates) with its own toolchain, whatever the server has. */
+function withDesktopCompiler(capabilities: Capabilities): Capabilities {
+  if (!desktopBridge()?.compile) return capabilities;
+  return {
+    ...capabilities,
+    compile: { available: true, reason: null },
+    simulation: { ...capabilities.simulation, available: true, reason: null },
+  };
 }

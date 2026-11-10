@@ -2,7 +2,7 @@
 
 Written for developers working on the desktop app.
 
-The desktop app shows the Ardiground workspace from an Ardiground server in its own window, and makes `.ardg` project files behave like documents: double-click one in Explorer to open it, and **Export** saves through a native Save dialog. It is Electron with no project logic of its own. Everything (the canonical spec, catalogue, AI, compile) stays on the server, so the app needs the server to be reachable and doesn't work offline.
+The desktop app shows the Ardiground workspace from an Ardiground server in its own window, and makes `.ardg` project files behave like documents: double-click one in Explorer to open it, and **Export** saves through a native Save dialog. It is Electron with no project logic of its own. The canonical spec, catalogue and AI stay on the server, so the app needs the server to be reachable and doesn't work offline. The one exception is compiling, which the app does itself (below).
 
 ## Run it
 
@@ -37,9 +37,21 @@ The menu and the app's own dialogs follow the workspace's language: the workspac
 
 Saving goes the other way: `saveBlob` in `core/files.ts` calls the bridge's `saveFile` when it exists, and does an ordinary download otherwise. That covers Export and the other downloads (code, documentation, models).
 
+## Compiling
+
+The desktop app compiles with its own arduino-cli, never the server's compile service:
+
+1. The workspace asks the server for a compile job (`POST /projects/{id}/firmware/compile-job`). The server checks the code the same way it does for its own builds, and answers with the board's FQBN and the files.
+2. `src/compiler.js` checks the job again (file names, forbidden includes, sizes) and runs `arduino-cli compile` in a temporary folder, with only `PATH` and its own folders in the environment.
+3. The workspace sends the result to `POST /projects/{id}/firmware/builds`. The server keeps it only if the code hasn't changed since the job, so the Playground and build status see the same build as in the browser.
+
+The installer ships arduino-cli 1.5.1 (`npm run fetch-arduino-cli` downloads it into `vendor/` and checks its SHA-256; `npm start` and `npm run dist` run it). The AVR core (Uno, Nano, Mega) is installed the first time something is compiled, into `%APPDATA%\ardiground-desktop\arduino`: a one-time download of about 100 MB, so the first build takes a few minutes and needs internet. Other boards say compiling isn't available in the desktop app yet.
+
+For development, `ARDIGROUND_ARDUINO_CLI` and `ARDIGROUND_ARDUINO_DATA` point the app at a toolchain already on disk, such as `backend/.tools/arduino`, instead of the bundled one.
+
 ## Security
 
-- The page runs sandboxed with context isolation and no Node.js. `preload.js` exposes only `saveFile`, `takePendingFiles`, `onOpenFile` and `info`. Changing the server is available only to the app's own `file:` pages.
+- The page runs sandboxed with context isolation and no Node.js. `preload.js` exposes only `saveFile`, `takePendingFiles`, `onOpenFile`, `info`, `setLanguage` and `compile`. `compile` answers only the app's window while it shows the configured server. Changing the server is available only to the app's own `file:` pages.
 - The window shows only the server's origin and GitHub sign-in (and, for a localhost server, the simulated GitHub on port 8100). Every other link opens in the person's browser, and only `http`/`https` links are passed on.
 - Server addresses must be `https`, or `http` on this computer. Addresses with credentials are refused.
 - All permission requests are refused except clipboard writes (for **Copy link**).

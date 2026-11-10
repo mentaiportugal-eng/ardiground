@@ -15,3 +15,6 @@ dist/
 test-results/
 playwright-report/
 backend/.tools/
+
+# Downloaded by desktop/scripts/fetch-arduino-cli.js
+desktop/vendor/

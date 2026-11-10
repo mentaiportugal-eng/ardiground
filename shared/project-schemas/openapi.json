@@ -1603,6 +1603,87 @@
         "title": "CompatibleItem",
         "type": "object"
       },
+      "CompileJob": {
+        "description": "What the desktop app compiles with its own toolchain.",
+        "properties": {
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/CompileJobFile"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "fqbn": {
+            "title": "Fqbn",
+            "type": "string"
+          },
+          "main": {
+            "title": "Main",
+            "type": "string"
+          },
+          "source_hash": {
+            "title": "Source Hash",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fqbn",
+          "main",
+          "files",
+          "source_hash"
+        ],
+        "title": "CompileJob",
+        "type": "object"
+      },
+      "CompileJobFile": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "content"
+        ],
+        "title": "CompileJobFile",
+        "type": "object"
+      },
+      "CompileJobOut": {
+        "description": "Either a job to compile, or the build's result when the code can't be compiled.",
+        "properties": {
+          "build": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BuildOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CompileJob"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "job",
+          "build"
+        ],
+        "title": "CompileJobOut",
+        "type": "object"
+      },
       "ComponentDetail": {
         "properties": {
           "architecture": {
@@ -2554,6 +2635,67 @@
           "height"
         ],
         "title": "Connector",
+        "type": "object"
+      },
+      "DesktopBuild": {
+        "description": "A build the desktop app made from a job. It is recorded only if the code still matches.",
+        "properties": {
+          "hex": {
+            "anyOf": [
+              {
+                "maxLength": 1500000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hex"
+          },
+          "message": {
+            "maxLength": 500,
+            "title": "Message",
+            "type": "string"
+          },
+          "output": {
+            "default": "",
+            "maxLength": 20000,
+            "title": "Output",
+            "type": "string"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size"
+          },
+          "source_hash": {
+            "maxLength": 64,
+            "minLength": 64,
+            "title": "Source Hash",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "passed",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_hash",
+          "status",
+          "message"
+        ],
+        "title": "DesktopBuild",
         "type": "object"
       },
       "Documentation": {
@@ -9370,6 +9512,76 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/firmware/builds": {
+      "post": {
+        "description": "Stores a build the desktop app made, so build status and the Playground see it.",
+        "operationId": "record_desktop_build_api_v1_projects__project_id__firmware_builds_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesktopBuild"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record Desktop Build",
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/firmware/compile": {
       "post": {
         "operationId": "compile_project_api_v1_projects__project_id__firmware_compile_post",
@@ -9424,6 +9636,66 @@
           }
         },
         "summary": "Compile Project",
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/firmware/compile-job": {
+      "post": {
+        "description": "For the desktop app: the checked code and board, so it can compile on the computer.",
+        "operationId": "compile_job_api_v1_projects__project_id__firmware_compile_job_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompileJobOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Compile Job",
         "tags": [
           "workspace"
         ]
