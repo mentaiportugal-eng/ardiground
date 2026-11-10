@@ -36,7 +36,7 @@
         "description": "Ardiground project",
         "mimeType": "application/vnd.ardiground.project+zip",
         "role": "Editor",
-        "icon": "assets/ardg.ico"
+        "icon": "assets/ardg-file.ico"
       }
     ],
     "win": {

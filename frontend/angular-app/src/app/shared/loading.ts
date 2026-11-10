@@ -90,6 +90,35 @@ export class SkeletonCards {
   protected readonly items = computed(() => Array.from({ length: this.count() }));
 }
 
+/** Placeholder file tiles (icon, name, date), for the project grids. */
+@Component({
+  selector: 'app-skeleton-files',
+  imports: [TranslatePipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <span class="visually-hidden" role="status">{{ 'Loading…' | t }}</span>
+    @for (_ of items(); track $index) {
+      <div class="tile" aria-hidden="true">
+        <span class="skeleton icon"></span>
+        <span class="skeleton name"></span>
+        <span class="skeleton date"></span>
+      </div>
+    }
+  `,
+  host: { 'aria-busy': 'true' },
+  styles: `
+    :host { display: contents; }
+    .tile { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 10px 12px; }
+    .icon { display: block; width: 68px; height: 80px; margin-bottom: 2px; border-radius: 8px; }
+    .name { display: block; width: 70%; height: 13px; }
+    .date { display: block; width: 45%; height: 10px; }
+  `,
+})
+export class SkeletonFiles {
+  readonly count = input(8);
+  protected readonly items = computed(() => Array.from({ length: this.count() }));
+}
+
 /** Placeholder table rows, for lists such as the backoffice's users and projects. */
 @Component({
   selector: 'app-skeleton-rows',

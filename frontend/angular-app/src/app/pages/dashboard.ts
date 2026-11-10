@@ -1,4 +1,4 @@
-import { SkeletonCards } from '../shared/loading';
+import { SkeletonFiles } from '../shared/loading';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
@@ -9,7 +9,7 @@ import { TranslatePipe } from '../core/i18n';
 
 @Component({
   selector: 'app-dashboard',
-  imports: [RouterLink, ProjectCard, TranslatePipe, SkeletonCards],
+  imports: [RouterLink, ProjectCard, TranslatePipe, SkeletonFiles],
   template: `
     <div class="page">
       <header class="page-head">
@@ -42,7 +42,7 @@ import { TranslatePipe } from '../core/i18n';
 
       @if (!recent() && !error()) {
         <div class="section-head"><span class="skeleton sk-heading"></span></div>
-        <div class="grid"><app-skeleton-cards [count]="3" [thumb]="72" /></div>
+        <div class="grid"><app-skeleton-files [count]="6" /></div>
       }
       @if (recent(); as projects) {
         <div class="section-head">
@@ -80,7 +80,7 @@ import { TranslatePipe } from '../core/i18n';
     .sk-label { display: block; width: 60%; height: 11px; margin-top: 3px; }
     .sk-number { display: block; width: 40px; height: 24px; margin-top: 6px; }
     .sk-heading { display: block; width: 160px; height: 20px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
     .banner { margin-bottom: 16px; }
     @media (max-width: 720px) {
       .stats { grid-template-columns: repeat(2, 1fr); }

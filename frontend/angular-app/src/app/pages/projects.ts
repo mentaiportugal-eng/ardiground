@@ -1,4 +1,4 @@
-import { SkeletonCards, Spinner } from '../shared/loading';
+import { SkeletonFiles, Spinner } from '../shared/loading';
 import { Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { apiErrorMessage, ProjectPage, ProjectQuery, ProjectsApi } from '../core/api';
@@ -14,7 +14,7 @@ const SORTS: Record<string, Pick<ProjectQuery, 'sort' | 'order'>> = {
 
 @Component({
   selector: 'app-projects',
-  imports: [RouterLink, ProjectCard, TranslatePipe, SkeletonCards, Spinner],
+  imports: [RouterLink, ProjectCard, TranslatePipe, SkeletonFiles, Spinner],
   template: `
     <div class="page">
       <header class="page-head">
@@ -56,7 +56,7 @@ const SORTS: Record<string, Pick<ProjectQuery, 'sort' | 'order'>> = {
       }
 
       @if (!data() && !error()) {
-        <div class="grid"><app-skeleton-cards [count]="6" [thumb]="72" /></div>
+        <div class="grid"><app-skeleton-files [count]="12" /></div>
       }
       @if (data(); as result) {
         @if (result.items.length) {
@@ -90,7 +90,7 @@ const SORTS: Record<string, Pick<ProjectQuery, 'sort' | 'order'>> = {
     .head-actions label:focus-within { outline: 2px solid var(--sunflower); outline-offset: 2px; }
     .head-actions .busy { opacity: 0.6; pointer-events: none; }
     .filters { display: grid; grid-template-columns: minmax(0, 1fr) 140px 160px; gap: 10px; margin-bottom: 18px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
     .pager { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 22px; }
     .banner { margin-bottom: 16px; }
     @media (max-width: 720px) { .filters { grid-template-columns: 1fr 1fr; } .filters input { grid-column: 1 / -1; } }

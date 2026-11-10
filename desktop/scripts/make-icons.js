@@ -41,7 +41,9 @@ async function render(page, svg, size) {
   const app = fs.readFileSync(path.resolve(root, '../frontend/angular-app/public/favicon.svg'), 'utf8');
   const doc = fs.readFileSync(path.join(root, 'assets/ardg.svg'), 'utf8');
   fs.writeFileSync(path.join(root, 'assets/icon.png'), await render(page, app, 512));
-  for (const [name, svg] of [['icon.ico', app], ['ardg.ico', doc]]) {
+  // ardg-file.ico, not ardg.ico: a new name makes Windows load the new design instead of a
+  // cached copy of the old one, on machines that had an earlier version installed.
+  for (const [name, svg] of [['icon.ico', app], ['ardg-file.ico', doc]]) {
     const images = [];
     for (const size of SIZES) images.push({ size, png: await render(page, svg, size) });
     fs.writeFileSync(path.join(root, 'assets', name), ico(images));

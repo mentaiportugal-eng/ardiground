@@ -1,68 +1,44 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ProjectSummary } from '../core/api';
 import { LocalDatePipe, TranslatePipe } from '../core/i18n';
 
-const MAX_NODES = 12;
-
-/** The thumbnail is drawn from the project's real data: one node per component, up to a cap. */
+/**
+ * A project shown like a file in a file browser: the project icon, its name as a file name in
+ * Ardiground's project format (.ardg), and when it last changed. Board and parts are in the
+ * hover text.
+ */
 @Component({
   selector: 'app-project-card',
   imports: [RouterLink, TranslatePipe, LocalDatePipe],
   template: `
-    <a class="card" [routerLink]="['/projects', project().id]">
-      <svg class="thumb" viewBox="0 0 280 72" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-        <rect x="16" y="20" width="44" height="32" rx="3" class="chip"
-          [class.chip-set]="project().board" />
-        @for (node of nodes(); track node.x) {
-          <path class="wire" [attr.d]="'M60 36 H' + (node.x - 16) + ' L' + node.x + ' ' + node.y" />
-          <circle class="node" [attr.cx]="node.x" [attr.cy]="node.y" r="3.5" />
-        }
-      </svg>
-      <div class="body">
-        <div class="top">
-          <h3>{{ project().name | t }}</h3>
-          @if (project().status === 'archived') {
-            <span class="badge">{{ 'archived' | t }}</span>
-          }
-        </div>
-        <p class="meta mono">
-          <span>{{ project().board?.name ?? ('No board selected' | t) }}</span>
-        </p>
-        <p class="meta foot">
-          <span>{{ project().component_count | t }} {{ 'component' | t }}{{ project().component_count === 1 ? '' : 's' | t }}</span>
-          <span>{{ project().updated_at | localDate: 'MMM d, y, HH:mm' }}</span>
-        </p>
-      </div>
+    <a class="file" [class.archived]="project().status === 'archived'" [routerLink]="['/projects', project().id]"
+      [title]="project().name + '.ardg · ' + ((project().board?.name ?? 'No board selected') | t) + ' · ' + project().component_count + ' ' + ((project().component_count === 1 ? 'component' : 'components') | t)">
+      <img class="icon" src="images/project-file.svg" alt="" width="68" height="80" loading="lazy" decoding="async" />
+      <span class="name"><span class="base">{{ project().name | t }}</span><span class="ext">.ardg</span></span>
+      <span class="meta">{{ project().updated_at | localDate: 'MMM d, y, HH:mm' }}</span>
+      @if (project().status === 'archived') { <span class="badge">{{ 'archived' | t }}</span> }
     </a>
   `,
   styles: `
-    .card {
-      display: block; height: 100%; overflow: hidden; border: 1px solid var(--border);
-      border-radius: var(--radius); background: var(--surface); color: inherit;
-      transition: border-color 120ms;
+    .file {
+      display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; padding: 14px 10px 12px;
+      border: 1.5px solid transparent; border-radius: var(--radius-lg); color: inherit; text-align: center;
+      transition: background-color var(--fast) var(--ease), border-color var(--fast) var(--ease);
     }
-    .card:hover { border-color: var(--accent); text-decoration: none; }
-    .thumb { display: block; width: 100%; height: 72px; border-bottom: 1px solid var(--border); background: var(--bg-2); }
-    .chip { fill: none; stroke: var(--border-strong); stroke-dasharray: 3 3; }
-    .chip-set { fill: var(--accent-dim); stroke: var(--accent); stroke-dasharray: none; }
-    .wire { fill: none; stroke: var(--border-strong); }
-    .node { fill: var(--gold); }
-    .body { padding: 12px 14px; }
-    .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    h3 { overflow: hidden; margin: 0; font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-    .meta { margin-top: 3px; color: var(--text-2); font-size: 12px; }
-    .foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 10px; color: var(--text-3); }
+    .file:hover { background: var(--surface); border-color: var(--border); text-decoration: none; }
+    .file:focus-visible { outline: 2px solid var(--tangerine); outline-offset: 2px; }
+    .icon { display: block; width: 68px; height: auto; margin-bottom: 4px; transition: transform var(--fast) var(--ease); }
+    .file:hover .icon { transform: translateY(-2px); }
+    .name {
+      display: -webkit-box; overflow: hidden; max-width: 100%; font-size: 13.5px; font-weight: 600; line-height: 1.3;
+      overflow-wrap: anywhere; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    }
+    .ext { color: var(--text-3); font-weight: 400; }
+    .meta { color: var(--text-3); font-size: 11.5px; }
+    .archived .icon { opacity: 0.45; filter: grayscale(0.6); }
   `,
 })
 export class ProjectCard {
   readonly project = input.required<ProjectSummary>();
-
-  protected readonly nodes = computed(() => {
-    const count = Math.min(this.project().component_count, MAX_NODES);
-    return Array.from({ length: count }, (_, i) => ({
-      x: 108 + i * 13.5,
-      y: i % 2 === 0 ? 20 : 52,
-    }));
-  });
 }
