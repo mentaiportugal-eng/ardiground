@@ -6,6 +6,7 @@ import { AiUsageService } from '../core/ai-usage';
 import { AiMeter } from '../shared/ai-meter';
 import { AuthService } from '../core/auth';
 import { DesktopFiles } from '../core/desktop';
+import { DesktopMenu } from '../core/desktop-menu';
 import { LayoutState } from '../core/layout-state';
 import { Icon, IconName } from '../shared/icon';
 import { TranslatePipe } from '../core/i18n';
@@ -190,10 +191,13 @@ export class Shell implements OnInit, OnDestroy {
   /** In the desktop app, project files opened from Explorer arrive here once someone is signed in. */
   protected readonly desktop = inject(DesktopFiles);
   private readonly aiUsage = inject(AiUsageService);
+  /** In the desktop app, its menu's commands (New project, Settings, Sign out…) arrive here. */
+  private readonly desktopMenu = inject(DesktopMenu);
   private navigations?: Subscription;
 
   ngOnInit(): void {
     void this.desktop.start();
+    this.desktopMenu.start();
     this.aiUsage.refresh(true);
     this.navigations = this.router.events.subscribe((event) => {
       if (event instanceof NavigationEnd) this.aiUsage.refresh();
@@ -208,6 +212,7 @@ export class Shell implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.desktop.pause();
+    this.desktopMenu.stopListening();
     this.navigations?.unsubscribe();
   }
 

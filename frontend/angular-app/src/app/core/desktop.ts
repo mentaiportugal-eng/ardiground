@@ -16,6 +16,9 @@ export interface DesktopBridge {
   onOpenFile(callback: (file: DesktopFile) => void): () => void;
   /** Absent in desktop builds made before menus were translated. */
   setLanguage?(language: string): Promise<void>;
+  /** Commands chosen in the desktop app's menu. Absent in builds made before the menu had them. */
+  onMenuCommand?(callback: (command: string) => void): () => void;
+  setMenuState?(state: { project: boolean; shortcuts: Record<string, string> }): Promise<void>;
   /** Compiles with the desktop app's own toolchain. Absent in builds made before it had one. */
   compile?(job: CompileJob): Promise<DesktopCompileResult>;
 }

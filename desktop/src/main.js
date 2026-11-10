@@ -7,6 +7,7 @@ const path = require('node:path');
 const { app, BrowserWindow, dialog, ipcMain, Menu, session, shell } = require('electron');
 const { EXTENSION, MAX_FILE_BYTES, normaliseServer, allowedInWindow, safeExternal, projectFilesIn } = require('./policy');
 const { isLanguage, languageFor, text } = require('./menu-text');
+const { RECENT_LIMIT, WEB_COMMANDS, acceleratorFor, addRecent, menuState } = require('./menu-state');
 const { Compiler, bundledArduinoCli } = require('./compiler');
 
 const SETTINGS = () => path.join(app.getPath('userData'), 'settings.json');
@@ -18,6 +19,13 @@ let compiler = null;
 /** The workspace's language: Windows' until the workspace reports one, then remembered. */
 let language = 'en';
 const t = (key, values) => text(language, key, values);
+/** Project files opened recently, newest first (File → Open recent). */
+let recent = [];
+/** What the workspace last reported: whether a project is open, and its current shortcuts. */
+let state = menuState(null);
+// Where Help leads. Set ARDIGROUND_DOCS_URL to the docs site once it's deployed.
+const DOCS_URL = process.env.ARDIGROUND_DOCS_URL || 'https://github.com/mentaiportugal-eng/ardiground/tree/main/docs-site/guide';
+const ISSUES_URL = 'https://github.com/mentaiportugal-eng/ardiground/issues';
 
 async function loadSettings() {
   try {
@@ -48,10 +56,13 @@ async function queueFile(filePath) {
     if (stat.size > MAX_FILE_BYTES) throw new Error(t('tooLarge'));
     const bytes = await fs.readFile(filePath);
     const file = { name: path.basename(filePath), bytes: new Uint8Array(bytes) };
+    rememberRecent(filePath);
     if (window && rendererReady) window.webContents.send('ardiground:open-file', file);
     else pending.push(file);
   } catch (error) {
     dialog.showErrorBox('Ardiground', t('cantOpen', { name: path.basename(filePath), reason: error.message }));
+    // A recent file that has moved or gone is dropped from the list.
+    if (recent.includes(filePath)) setRecent(recent.filter((item) => item !== filePath));
   }
   if (window) {
     if (window.isMinimized()) window.restore();
@@ -77,14 +88,115 @@ async function chooseAndOpen() {
   if (!result.canceled && result.filePaths[0]) await queueFile(result.filePaths[0]);
 }
 
+function setRecent(list) {
+  recent = list;
+  buildMenu();
+  void updateSettings({ recent });
+}
+
+function rememberRecent(filePath) {
+  const absolute = path.resolve(filePath);
+  setRecent(addRecent(recent, absolute));
+  app.addRecentDocument(absolute);
+}
+
+/** Asks the workspace to do something only it can do, such as open a page or export the project. */
+function send(command) {
+  if (window && server && WEB_COMMANDS.has(command)) window.webContents.send('ardiground:menu-command', command);
+}
+
+function goHistory(direction) {
+  const history = window?.webContents.navigationHistory;
+  if (!history) return;
+  if (direction < 0 && history.canGoBack()) history.goBack();
+  if (direction > 0 && history.canGoForward()) history.goForward();
+}
+
+/** A shortcut the workspace handles itself: shown in the menu, while the key press stays with the page. */
+function shown(id) {
+  const accelerator = acceleratorFor(state.shortcuts[id]);
+  return accelerator ? { accelerator, registerAccelerator: false } : {};
+}
+
+let about = null;
+
+/** Help → About: a small window in the app's own style, not a plain Windows message box. */
+function showAbout() {
+  if (about) {
+    about.focus();
+    return;
+  }
+  about = new BrowserWindow({
+    parent: window ?? undefined,
+    modal: !!window,
+    width: 380,
+    height: 340,
+    useContentSize: true,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    frame: false,
+    show: false,
+    title: t('about'),
+    backgroundColor: '#0f3d55',
+    icon: path.join(__dirname, '..', 'assets', 'icon.png'),
+    // Its own page needs nothing from the app: no bridge, and it can't go anywhere else.
+    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
+  });
+  about.setMenu(null);
+  about.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  about.webContents.on('will-navigate', (event) => event.preventDefault());
+  about.once('ready-to-show', () => about?.show());
+  about.on('closed', () => {
+    about = null;
+  });
+  void about.loadFile(path.join(__dirname, 'about.html'), {
+    query: {
+      lang: language,
+      version: app.getVersion(),
+      versionLabel: t('version'),
+      serverLabel: t('serverLabel'),
+      server: server ?? t('noServer'),
+      ok: t('ok'),
+      close: t('close'),
+    },
+  });
+}
+
 function buildMenu() {
+  const signedIn = !!server;
+  const inProject = state.project;
+  const tab = (key, shortcut) => ({ label: t(key), enabled: inProject, click: () => send(`tab-${key}`), ...shown(shortcut) });
   const menu = Menu.buildFromTemplate([
     {
       label: t('file'),
       submenu: [
+        { label: t('newProject'), accelerator: 'CmdOrCtrl+N', enabled: signedIn, click: () => send('new-project') },
         { label: t('openFile'), accelerator: 'CmdOrCtrl+O', click: () => void chooseAndOpen() },
+        {
+          label: t('openRecent'),
+          submenu: [
+            ...(recent.length
+              ? recent.map((filePath) => ({ label: path.basename(filePath), toolTip: filePath, click: () => void queueFile(filePath) }))
+              : [{ label: t('noRecent'), enabled: false }]),
+            { type: 'separator' },
+            {
+              label: t('clearRecent'),
+              enabled: recent.length > 0,
+              click: () => {
+                setRecent([]);
+                app.clearRecentDocuments();
+              },
+            },
+          ],
+        },
         { type: 'separator' },
+        { label: t('exportProject'), accelerator: 'CmdOrCtrl+E', enabled: inProject, click: () => send('export') },
+        { type: 'separator' },
+        { label: t('settings'), accelerator: 'CmdOrCtrl+,', enabled: signedIn, click: () => send('settings') },
         { label: t('changeServer'), click: () => window.loadFile(path.join(__dirname, 'setup.html')) },
+        { label: t('signOut'), enabled: signedIn, click: () => send('sign-out') },
         { type: 'separator' },
         { role: 'quit', label: t('quit') },
       ],
@@ -98,12 +210,26 @@ function buildMenu() {
         { role: 'cut', label: t('cut') },
         { role: 'copy', label: t('copy') },
         { role: 'paste', label: t('paste') },
+        { role: 'delete', label: t('delete') },
+        { type: 'separator' },
         { role: 'selectAll', label: t('selectAll') },
       ],
     },
     {
       label: t('view'),
       submenu: [
+        { label: t('back'), accelerator: 'Alt+Left', click: () => goHistory(-1) },
+        { label: t('forward'), accelerator: 'Alt+Right', click: () => goHistory(1) },
+        { type: 'separator' },
+        { label: t('home'), enabled: signedIn, click: () => send('go-home') },
+        { label: t('aiCreator'), enabled: signedIn, click: () => send('go-create') },
+        { label: t('myProjects'), enabled: signedIn, click: () => send('go-projects') },
+        { label: t('hardware'), enabled: signedIn, click: () => send('go-hardware') },
+        { label: t('examples'), enabled: signedIn, click: () => send('go-examples') },
+        { label: t('community'), enabled: signedIn, click: () => send('go-community') },
+        { type: 'separator' },
+        { label: t('toggleSidebar'), accelerator: 'CmdOrCtrl+B', enabled: signedIn, click: () => send('toggle-sidebar') },
+        { type: 'separator' },
         { role: 'reload', label: t('reload') },
         { role: 'toggleDevTools', label: t('devTools') },
         { type: 'separator' },
@@ -115,12 +241,28 @@ function buildMenu() {
       ],
     },
     {
+      label: t('project'),
+      submenu: [
+        tab('overview', 'workspace.overview'),
+        tab('circuit', 'workspace.circuit'),
+        tab('code', 'workspace.code'),
+        tab('model', 'workspace.model'),
+        tab('playground', 'workspace.playground'),
+        tab('documentation', 'workspace.documentation'),
+        { type: 'separator' },
+        { label: t('compile'), accelerator: 'CmdOrCtrl+Shift+B', enabled: inProject, click: () => send('compile') },
+        { label: t('run'), enabled: inProject, click: () => send('run'), ...shown('workspace.run') },
+      ],
+    },
+    {
       label: t('help'),
       submenu: [
-        {
-          label: t('about'),
-          click: () => dialog.showMessageBox(window, { type: 'info', title: 'Ardiground', message: `Ardiground ${app.getVersion()}`, detail: server ? t('server', { server }) : t('noServer') }),
-        },
+        { label: t('docs'), accelerator: 'F1', click: () => void shell.openExternal(DOCS_URL) },
+        { label: t('keyboardShortcuts'), enabled: signedIn, click: () => send('shortcuts') },
+        { type: 'separator' },
+        { label: t('reportProblem'), click: () => void shell.openExternal(ISSUES_URL) },
+        { type: 'separator' },
+        { label: t('about'), click: () => showAbout() },
       ],
     },
   ]);
@@ -155,7 +297,14 @@ function createWindow() {
   });
   // A new document (a reload, or sign-in returning) has no listener yet, so hold files until it asks.
   contents.on('did-start-navigation', (details, _url, isInPlace, isMainFrame) => {
-    if ((details.isMainFrame ?? isMainFrame) && !(details.isSameDocument ?? isInPlace)) rendererReady = false;
+    if ((details.isMainFrame ?? isMainFrame) && !(details.isSameDocument ?? isInPlace)) {
+      rendererReady = false;
+      // The new page reports again once a project is open.
+      if (state.project) {
+        state = { ...state, project: false };
+        buildMenu();
+      }
+    }
   });
   contents.on('did-fail-load', (_event, code, description, url, isMainFrame) => {
     if (isMainFrame && code !== -3) window.loadFile(path.join(__dirname, 'offline.html'), { query: { server: server ?? '', reason: description } });
@@ -221,6 +370,15 @@ ipcMain.handle('ardiground:compile', async (event, job) => {
   return compiler.compile(job);
 });
 
+// The workspace reports whether a project is open and its shortcuts, so the menu matches.
+ipcMain.handle('ardiground:menu-state', (event, value) => {
+  if (!fromServerPage(event)) return;
+  const next = menuState(value);
+  if (JSON.stringify(next) === JSON.stringify(state)) return;
+  state = next;
+  buildMenu();
+});
+
 ipcMain.handle('ardiground:set-language', async (_event, value) => {
   if (!isLanguage(value) || value === language) return;
   language = value;
@@ -251,6 +409,7 @@ if (!app.requestSingleInstanceLock()) {
     const settings = await loadSettings();
     server = normaliseServer(process.env.ARDIGROUND_SERVER) ?? normaliseServer(settings.server);
     language = isLanguage(settings.language) ? settings.language : languageFor(app.getPreferredSystemLanguages()[0] ?? app.getLocale());
+    recent = Array.isArray(settings.recent) ? settings.recent.filter((item) => typeof item === 'string').slice(0, RECENT_LIMIT) : [];
     buildMenu();
     createWindow();
     for (const file of projectFilesIn(process.argv.slice(1))) await queueFile(file);

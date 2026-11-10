@@ -18,6 +18,8 @@ import { filter, firstValueFrom, map } from 'rxjs';
 import { apiErrorMessage, ProjectsApi, WorkspaceTab } from '../../core/api';
 import { saveBlob } from '../../core/files';
 import { LayoutState } from '../../core/layout-state';
+import { DesktopMenu, ProjectMenuCommand } from '../../core/desktop-menu';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Icon, IconName } from '../../shared/icon';
 import { AssistantPanel } from './assistant-panel';
 import { AssistantStore } from './assistant-store';
@@ -228,6 +230,7 @@ export class ProjectWorkspacePage implements OnDestroy {
 
   protected readonly tabs = TABS;
   protected readonly keys = inject(Shortcuts);
+  private readonly desktopMenu = inject(DesktopMenu);
   /** In the desktop app, the Run button shows its keys (they may have been changed there). */
   protected readonly runKeys = computed(() => (this.keys.customizable && this.keys.combo('workspace.run') ? displayCombo(this.keys.combo('workspace.run')) : ''));
   protected readonly shareOpen = signal(false);
@@ -263,6 +266,27 @@ export class ProjectWorkspacePage implements OnDestroy {
       const id = loadedId();
       if (id) untracked(() => this.assistant.init(id));
     });
+    // The desktop app's Project menu works on this project while it is open.
+    this.desktopMenu.projectOpen.set(true);
+    this.desktopMenu.projectCommands.pipe(takeUntilDestroyed()).subscribe((command) => this.menuCommand(command));
+  }
+
+  private menuCommand(command: ProjectMenuCommand): void {
+    if (command === 'export') void this.exportProject();
+    else if (command === 'run') this.run();
+    else if (command === 'compile') {
+      this.openTab('code');
+      void this.store.compile();
+    } else {
+      const tab = TABS.find((t) => `tab-${t.key}` === command);
+      if (tab) this.openTab(tab.path);
+    }
+  }
+
+  /** Run: on the Circuit tab it starts or stops the simulation there; elsewhere it opens the Playground. */
+  private run(): void {
+    if (this.activeTab() === 'circuit') this.toggleRun();
+    else this.openTab('playground');
   }
 
   protected toggleRun(): void {
@@ -271,6 +295,7 @@ export class ProjectWorkspacePage implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.desktopMenu.projectOpen.set(false);
     this.simulation.reset();
     this.store.saver.dispose();
   }
@@ -280,8 +305,7 @@ export class ProjectWorkspacePage implements OnDestroy {
     if (typingIn(event) || this.keys.recording()) return;
     if (this.keys.matches(event, 'workspace.run')) {
       event.preventDefault();
-      if (this.activeTab() === 'circuit') this.toggleRun();
-      else this.openTab('playground');
+      this.run();
       return;
     }
     const tab = this.tabs.find((t) => this.keys.matches(event, t.shortcut));

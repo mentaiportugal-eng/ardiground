@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'" />
+    <title>Ardiground</title>
+    <link rel="stylesheet" href="pages.css" />
+  </head>
+  <body class="dialog">
+    <main class="card about" role="dialog" aria-labelledby="title" aria-describedby="details">
+      <button class="close" type="button" id="close" aria-label="Close">×</button>
+      <img class="logo" src="../assets/icon.png" alt="" width="64" height="64" />
+      <h1 id="title">Ardiground</h1>
+      <p class="version"><span id="version-label">Version</span> <strong id="version"></strong></p>
+      <dl id="details">
+        <dt id="server-label">Server</dt>
+        <dd id="server"></dd>
+      </dl>
+      <div class="squiggle" aria-hidden="true"></div>
+      <div class="actions">
+        <button class="primary" type="button" id="ok">OK</button>
+      </div>
+    </main>
+    <script src="about.js"></script>
+  </body>
+</html>
