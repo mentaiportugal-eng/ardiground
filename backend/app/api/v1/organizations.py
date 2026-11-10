@@ -5,9 +5,10 @@ from typing import Any
 
 from fastapi import APIRouter, Response, status
 
-from app.api.deps import CurrentUser, DbSession
+from app.api.deps import AppSettings, CurrentUser, DbSession
 from app.models import Organization, OrganizationMember
 from app.schemas.organizations import (
+    AIUsageOut,
     InviteCreate,
     InviteCreated,
     InviteOut,
@@ -22,6 +23,7 @@ from app.schemas.organizations import (
     RoleChange,
 )
 from app.services import organizations as orgs
+from app.services.ai_usage import tokens_24h_by_user, usage_for
 
 router = APIRouter(tags=["organizations"])
 MANAGERS = ("owner", "admin")
@@ -48,6 +50,12 @@ def organization_out(db: DbSession, member: OrganizationMember) -> OrganizationO
 def plans(db: DbSession, _: CurrentUser) -> Any:
     """The plans people can pick themselves."""
     return orgs.offered_plans(db)
+
+
+@router.get("/account/ai-usage", response_model=AIUsageOut)
+def ai_usage(db: DbSession, settings: AppSettings, user: CurrentUser) -> Any:
+    """The signed-in person's AI tokens against their plan's 24-hour limit."""
+    return usage_for(db, settings, user.id)
 
 
 @router.post("/account/individual", status_code=status.HTTP_204_NO_CONTENT)
@@ -84,6 +92,10 @@ def change_plan(db: DbSession, user: CurrentUser, body: PlanChange) -> Any:
 @router.get("/organization/members", response_model=list[MemberOut])
 def members(db: DbSession, user: CurrentUser) -> Any:
     member = orgs.require_member(db, user)
+    everyone = orgs.members_of(db, member.organization_id)
+    usage = (
+        tokens_24h_by_user(db, (m.user_id for m in everyone)) if member.role in MANAGERS else None
+    )
     return [
         MemberOut(
             id=m.id,
@@ -94,8 +106,9 @@ def members(db: DbSession, user: CurrentUser) -> Any:
             role=m.role,
             joined_at=m.joined_at,
             is_you=m.user_id == user.id,
+            ai_tokens_24h=usage.get(m.user_id, 0) if usage is not None else None,
         )
-        for m in orgs.members_of(db, member.organization_id)
+        for m in everyone
     ]
 
 

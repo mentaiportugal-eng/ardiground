@@ -43,6 +43,75 @@
         "title": "AIStatus",
         "type": "object"
       },
+      "AIUsageOut": {
+        "description": "A person's AI use over the rolling 24 hours the limit counts, and the last 7 days.",
+        "properties": {
+          "by_day": {
+            "items": {
+              "$ref": "#/components/schemas/app__schemas__organizations__UsageDay"
+            },
+            "title": "By Day",
+            "type": "array"
+          },
+          "exhausted": {
+            "title": "Exhausted",
+            "type": "boolean"
+          },
+          "frees_from": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frees From"
+          },
+          "limit_24h": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit 24H"
+          },
+          "paused_for_everyone": {
+            "title": "Paused For Everyone",
+            "type": "boolean"
+          },
+          "remaining_24h": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining 24H"
+          },
+          "used_24h": {
+            "title": "Used 24H",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "used_24h",
+          "limit_24h",
+          "remaining_24h",
+          "exhausted",
+          "frees_from",
+          "paused_for_everyone",
+          "by_day"
+        ],
+        "title": "AIUsageOut",
+        "type": "object"
+      },
       "AccountOrganization": {
         "properties": {
           "id": {
@@ -978,7 +1047,7 @@
         "properties": {
           "by_day": {
             "items": {
-              "$ref": "#/components/schemas/UsageDay"
+              "$ref": "#/components/schemas/app__schemas__admin__UsageDay"
             },
             "title": "By Day",
             "type": "array"
@@ -4676,6 +4745,17 @@
       },
       "MemberOut": {
         "properties": {
+          "ai_tokens_24h": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Tokens 24H"
+          },
           "avatar_url": {
             "anyOf": [
               {
@@ -7357,35 +7437,6 @@
         "title": "ToolInfo",
         "type": "object"
       },
-      "UsageDay": {
-        "properties": {
-          "day": {
-            "format": "date",
-            "title": "Day",
-            "type": "string"
-          },
-          "input_tokens": {
-            "title": "Input Tokens",
-            "type": "integer"
-          },
-          "output_tokens": {
-            "title": "Output Tokens",
-            "type": "integer"
-          },
-          "requests": {
-            "title": "Requests",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "day",
-          "input_tokens",
-          "output_tokens",
-          "requests"
-        ],
-        "title": "UsageDay",
-        "type": "object"
-      },
       "UsageUser": {
         "properties": {
           "requests": {
@@ -7535,6 +7586,54 @@
         ],
         "title": "VersionRestore",
         "type": "object"
+      },
+      "app__schemas__admin__UsageDay": {
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "requests": {
+            "title": "Requests",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "input_tokens",
+          "output_tokens",
+          "requests"
+        ],
+        "title": "UsageDay",
+        "type": "object"
+      },
+      "app__schemas__organizations__UsageDay": {
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "tokens": {
+            "title": "Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "tokens"
+        ],
+        "title": "UsageDay",
+        "type": "object"
       }
     }
   },
@@ -7544,6 +7643,56 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/account/ai-usage": {
+      "get": {
+        "description": "The signed-in person's AI tokens against their plan's 24-hour limit.",
+        "operationId": "ai_usage_api_v1_account_ai_usage_get",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AIUsageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ai Usage",
+        "tags": [
+          "organizations"
+        ]
+      }
+    },
     "/api/v1/account/individual": {
       "post": {
         "operationId": "choose_individual_api_v1_account_individual_post",

@@ -92,7 +92,7 @@ import { ORG_SIZES, OrganizationForm, PlanPicker, planFacts } from './organizati
                 @if (m.avatar_url) { <img [src]="m.avatar_url" alt="" width="30" height="30" /> } @else { <span class="initial" aria-hidden="true">{{ m.username[0].toUpperCase() }}</span> }
                 <span class="who">
                   <span class="name">{{ m.display_name ?? m.username }} @if (m.is_you) { <span class="badge">{{ 'You' | t }}</span> }</span>
-                  <span class="mono small faint">{{ m.username }} · {{ 'joined' | t }} {{ m.joined_at | localDate }}</span>
+                  <span class="mono small faint">{{ m.username }} · {{ 'joined' | t }} {{ m.joined_at | localDate }}@if (m.ai_tokens_24h !== null && m.ai_tokens_24h !== undefined) { · {{ 'AI 24h:' | t }} {{ m.ai_tokens_24h.toLocaleString() }}@if (o.limits.ai_daily_tokens_per_member) { / {{ o.limits.ai_daily_tokens_per_member.toLocaleString() }} } }</span>
                 </span>
                 @if (o.your_role === 'owner' && m.role !== 'owner') {
                   <select [attr.aria-label]="('Role of ' | t) + m.username" [disabled]="busy()" (change)="setRole(m, $any($event.target).value)">

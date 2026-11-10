@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/api/v1/account/ai-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ai Usage
+         * @description The signed-in person's AI tokens against their plan's 24-hour limit.
+         */
+        get: operations["ai_usage_api_v1_account_ai_usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/account/individual": {
         parameters: {
             query?: never;
@@ -1396,6 +1416,26 @@ export interface components {
             /** Reason */
             reason: string | null;
         };
+        /**
+         * AIUsageOut
+         * @description A person's AI use over the rolling 24 hours the limit counts, and the last 7 days.
+         */
+        AIUsageOut: {
+            /** By Day */
+            by_day: components["schemas"]["app__schemas__organizations__UsageDay"][];
+            /** Exhausted */
+            exhausted: boolean;
+            /** Frees From */
+            frees_from: string | null;
+            /** Limit 24H */
+            limit_24h: number | null;
+            /** Paused For Everyone */
+            paused_for_everyone: boolean;
+            /** Remaining 24H */
+            remaining_24h: number | null;
+            /** Used 24H */
+            used_24h: number;
+        };
         /** AccountOrganization */
         AccountOrganization: {
             /**
@@ -1763,7 +1803,7 @@ export interface components {
         /** AdminUsage */
         AdminUsage: {
             /** By Day */
-            by_day: components["schemas"]["UsageDay"][];
+            by_day: components["schemas"]["app__schemas__admin__UsageDay"][];
             /** Daily Tokens Global */
             daily_tokens_global: number;
             /** Daily Tokens Per User */
@@ -3026,6 +3066,8 @@ export interface components {
         };
         /** MemberOut */
         MemberOut: {
+            /** Ai Tokens 24H */
+            ai_tokens_24h?: number | null;
             /** Avatar Url */
             avatar_url: string | null;
             /** Display Name */
@@ -3945,20 +3987,6 @@ export interface components {
                 [key: string]: string;
             };
         };
-        /** UsageDay */
-        UsageDay: {
-            /**
-             * Day
-             * Format: date
-             */
-            day: string;
-            /** Input Tokens */
-            input_tokens: number;
-            /** Output Tokens */
-            output_tokens: number;
-            /** Requests */
-            requests: number;
-        };
         /** UsageUser */
         UsageUser: {
             /** Requests */
@@ -4014,6 +4042,30 @@ export interface components {
             /** Expected Revision */
             expected_revision: number;
         };
+        /** UsageDay */
+        app__schemas__admin__UsageDay: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Requests */
+            requests: number;
+        };
+        /** UsageDay */
+        app__schemas__organizations__UsageDay: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Tokens */
+            tokens: number;
+        };
     };
     responses: never;
     parameters: never;
@@ -4023,6 +4075,37 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    ai_usage_api_v1_account_ai_usage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                ardiground_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIUsageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     choose_individual_api_v1_account_individual_post: {
         parameters: {
             query?: never;

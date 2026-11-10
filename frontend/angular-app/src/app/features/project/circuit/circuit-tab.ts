@@ -1,3 +1,4 @@
+import { comboOf, ShortcutId, Shortcuts, typingIn } from '../../../core/shortcuts';
 import { Spinner } from '../../../shared/loading';
 import { RouterLink } from '@angular/router';
 import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, HostListener, inject, OnDestroy, signal, untracked, viewChild } from '@angular/core';
@@ -67,10 +68,10 @@ const SINGULAR: Record<string, string> = {
   output: 'Output',
   actuator: 'Actuator',
 };
-const TOOLS: { id: CircuitTool; icon: IconName; label: string }[] = [
-  { id: 'select', icon: 'cursor', label: 'Select' },
-  { id: 'move', icon: 'move', label: 'Move' },
-  { id: 'wire', icon: 'wire', label: 'Wire' },
+const TOOLS: { id: CircuitTool; icon: IconName; label: string; shortcut: ShortcutId }[] = [
+  { id: 'select', icon: 'cursor', label: 'Select', shortcut: 'circuit.select' },
+  { id: 'move', icon: 'move', label: 'Move', shortcut: 'circuit.move' },
+  { id: 'wire', icon: 'wire', label: 'Wire', shortcut: 'circuit.wire' },
 ];
 const SEVERITY_BADGE: Record<Severity, string> = {
   ok: 'badge badge-ok',
@@ -96,21 +97,21 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
           }
           @if (store.isOwner() && !locked()) {
             @for (t of tools; track t.id) {
-              <button type="button" class="tool" [class.on]="tool() === t.id" [attr.aria-pressed]="tool() === t.id" [attr.aria-label]="(t.label) | t" (click)="setTool(t.id)">
+              <button type="button" class="tool" [class.on]="tool() === t.id" [attr.aria-pressed]="tool() === t.id" [attr.aria-label]="(t.label) | t" [title]="keys.hint(t.label | t, t.shortcut)" (click)="setTool(t.id)">
                 <app-icon [name]="t.icon" [size]="20" /><span>{{ t.label | t }}</span>
               </button>
             }
-            <button type="button" class="tool" [attr.aria-label]="'Component' | t" (click)="focusSearch(search)"><app-icon name="plus" [size]="20" /><span>{{ 'Component' | t }}</span></button>
-            <button type="button" class="tool" [class.on]="tool() === 'delete'" [attr.aria-pressed]="tool() === 'delete'" [attr.aria-label]="'Delete' | t" (click)="setTool('delete')"><app-icon name="trash" [size]="20" /><span>{{ 'Delete' | t }}</span></button>
-            <button type="button" class="tool" [attr.aria-label]="'Rotate' | t" data-testid="rotate" [disabled]="!canRotate()" (click)="rotateSelected()"><app-icon name="restart" [size]="20" /><span>{{ 'Rotate' | t }}</span></button>
+            <button type="button" class="tool" [attr.aria-label]="'Component' | t" [title]="keys.hint('Component' | t, 'circuit.component')" (click)="focusSearch(search)"><app-icon name="plus" [size]="20" /><span>{{ 'Component' | t }}</span></button>
+            <button type="button" class="tool" [class.on]="tool() === 'delete'" [attr.aria-pressed]="tool() === 'delete'" [attr.aria-label]="'Delete' | t" [title]="keys.hint('Delete' | t, 'circuit.delete-tool')" (click)="setTool('delete')"><app-icon name="trash" [size]="20" /><span>{{ 'Delete' | t }}</span></button>
+            <button type="button" class="tool" [attr.aria-label]="'Rotate' | t" [title]="keys.hint('Rotate' | t, 'circuit.rotate')" data-testid="rotate" [disabled]="!canRotate()" (click)="rotateSelected()"><app-icon name="restart" [size]="20" /><span>{{ 'Rotate' | t }}</span></button>
             <span class="sep"></span>
-            <button type="button" class="tool" [attr.aria-label]="'Undo' | t" data-testid="undo" [disabled]="!past().length" (click)="undo()"><app-icon name="undo" [size]="20" /><span>{{ 'Undo' | t }}</span></button>
-            <button type="button" class="tool" [attr.aria-label]="'Redo' | t" data-testid="redo" [disabled]="!future().length" (click)="redo()"><app-icon name="redo" [size]="20" /><span>{{ 'Redo' | t }}</span></button>
+            <button type="button" class="tool" [attr.aria-label]="'Undo' | t" [title]="keys.hint('Undo' | t, 'circuit.undo')" data-testid="undo" [disabled]="!past().length" (click)="undo()"><app-icon name="undo" [size]="20" /><span>{{ 'Undo' | t }}</span></button>
+            <button type="button" class="tool" [attr.aria-label]="'Redo' | t" [title]="keys.hint('Redo' | t, 'circuit.redo')" data-testid="redo" [disabled]="!future().length" (click)="redo()"><app-icon name="redo" [size]="20" /><span>{{ 'Redo' | t }}</span></button>
             <span class="sep"></span>
           }
-          <button type="button" class="tool" [attr.aria-label]="'Zoom in' | t" [disabled]="show3d()" (click)="canvas()?.zoom(0.8)"><app-icon name="plus" [size]="20" /><span>{{ 'Zoom In' | t }}</span></button>
-          <button type="button" class="tool" [attr.aria-label]="'Zoom out' | t" [disabled]="show3d()" (click)="canvas()?.zoom(1.25)"><app-icon name="minus" [size]="20" /><span>{{ 'Zoom Out' | t }}</span></button>
-          <button type="button" class="tool" [attr.aria-label]="'Fit to screen' | t" [disabled]="show3d()" (click)="canvas()?.fit()"><app-icon name="fit" [size]="20" /><span>{{ 'Fit' | t }}</span></button>
+          <button type="button" class="tool" [attr.aria-label]="'Zoom in' | t" [title]="keys.hint('Zoom in' | t, 'circuit.zoom-in')" [disabled]="show3d()" (click)="canvas()?.zoom(0.8)"><app-icon name="plus" [size]="20" /><span>{{ 'Zoom In' | t }}</span></button>
+          <button type="button" class="tool" [attr.aria-label]="'Zoom out' | t" [title]="keys.hint('Zoom out' | t, 'circuit.zoom-out')" [disabled]="show3d()" (click)="canvas()?.zoom(1.25)"><app-icon name="minus" [size]="20" /><span>{{ 'Zoom Out' | t }}</span></button>
+          <button type="button" class="tool" [attr.aria-label]="'Fit to screen' | t" [title]="keys.hint('Fit to screen' | t, 'circuit.fit')" [disabled]="show3d()" (click)="canvas()?.fit()"><app-icon name="fit" [size]="20" /><span>{{ 'Fit' | t }}</span></button>
           @if (!locked()) {
           <span class="sep"></span>
           <div class="views surface" role="radiogroup" [attr.aria-label]="'Work surface' | t">
@@ -121,9 +122,9 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
           <span class="grow"></span>
           @if (layout.focus()) { <span [class]="statusBadge()" data-testid="max-status">{{ statusText() | t }}</span> }
           @if (!locked()) {
-          <button type="button" class="tool" data-testid="toggle-library" [class.on]="sideOpen()" [attr.aria-label]="(sideOpen() ? ('Hide' | t) : ('Show' | t)) + (' components library' | t)" [attr.aria-expanded]="sideOpen()" (click)="sideOpen.set(!sideOpen())"><app-icon name="chip" [size]="20" /><span>{{ 'Library' | t }}</span></button>
+          <button type="button" class="tool" data-testid="toggle-library" [title]="keys.hint('Library' | t, 'circuit.library')" [class.on]="sideOpen()" [attr.aria-label]="(sideOpen() ? ('Hide' | t) : ('Show' | t)) + (' components library' | t)" [attr.aria-expanded]="sideOpen()" (click)="sideOpen.set(!sideOpen())"><app-icon name="chip" [size]="20" /><span>{{ 'Library' | t }}</span></button>
           }
-          <button type="button" class="tool" data-testid="maximize" [attr.aria-label]="layout.focus() ? ('Restore' | t) : ('Maximize' | t)" [attr.aria-pressed]="layout.focus()" (click)="layout.focus.set(!layout.focus())"><app-icon [name]="layout.focus() ? 'minimize' : 'maximize'" [size]="20" /><span>{{ layout.focus() ? ('Restore' | t) : ('Maximize' | t) }}</span></button>
+          <button type="button" class="tool" data-testid="maximize" [title]="keys.hint((layout.focus() ? 'Restore' : 'Maximize') | t, 'circuit.maximize')" [attr.aria-label]="layout.focus() ? ('Restore' | t) : ('Maximize' | t)" [attr.aria-pressed]="layout.focus()" (click)="layout.focus.set(!layout.focus())"><app-icon [name]="layout.focus() ? 'minimize' : 'maximize'" [size]="20" /><span>{{ layout.focus() ? ('Restore' | t) : ('Maximize' | t) }}</span></button>
         </div>
 
         <div class="stage" [class.dropping]="dropping()" data-testid="circuit-stage" (dragover)="dragOver($event)" (dragleave)="dragLeave($event)" (drop)="drop($event)">
@@ -569,6 +570,8 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
 export class CircuitTab implements OnDestroy {
   protected readonly labelMax = PART_LABEL_MAX;
   protected readonly layout = inject(LayoutState);
+  protected readonly keys = inject(Shortcuts);
+  private readonly searchBox = viewChild<ElementRef<HTMLInputElement>>('search');
   protected readonly store = inject(ProjectStore);
   protected readonly assistant = inject(AssistantStore);
   protected readonly sim = inject(SimulationStore);
@@ -914,7 +917,7 @@ export class CircuitTab implements OnDestroy {
 
   @HostListener('window:keydown', ['$event'])
   protected keydown(event: KeyboardEvent): void {
-    if ((event.target as HTMLElement).matches?.('input, textarea, select')) return;
+    if (typingIn(event) || this.keys.recording()) return;
     if (this.locked()) {
       if (event.key === 'Escape') this.layout.focus.set(false);
       return;
@@ -927,17 +930,32 @@ export class CircuitTab implements OnDestroy {
       }
       this.canvas()?.cancelWire();
       this.selection.set(null);
-    } else if ((event.key === 'Delete' || event.key === 'Backspace') && this.selection()) {
+      return;
+    }
+    if ((event.key === 'Delete' || event.key === 'Backspace') && this.selection()) {
       this.removeSelection(this.selection());
-    } else if (event.key.toLowerCase() === 'r' && !event.ctrlKey && !event.metaKey && this.canRotate()) {
-      this.rotateSelected();
-    } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+      return;
+    }
+    const k = this.keys;
+    const owner = this.store.isOwner();
+    const action: (() => void) | undefined =
+      owner && k.matches(event, 'circuit.select') ? () => this.setTool('select')
+      : owner && k.matches(event, 'circuit.move') ? () => this.setTool('move')
+      : owner && k.matches(event, 'circuit.wire') ? () => this.setTool('wire')
+      : owner && k.matches(event, 'circuit.delete-tool') ? () => this.setTool('delete')
+      : owner && k.matches(event, 'circuit.component') ? () => this.focusSearch(this.searchBox()!.nativeElement)
+      : owner && k.matches(event, 'circuit.rotate') && this.canRotate() ? () => this.rotateSelected()
+      : owner && (k.matches(event, 'circuit.undo')) ? () => this.undo()
+      : owner && (k.matches(event, 'circuit.redo') || comboOf(event) === 'Mod+Y') ? () => this.redo()
+      : k.matches(event, 'circuit.zoom-in') && !this.show3d() ? () => this.canvas()?.zoom(0.8)
+      : k.matches(event, 'circuit.zoom-out') && !this.show3d() ? () => this.canvas()?.zoom(1.25)
+      : k.matches(event, 'circuit.fit') && !this.show3d() ? () => this.canvas()?.fit()
+      : k.matches(event, 'circuit.library') ? () => this.sideOpen.set(!this.sideOpen())
+      : k.matches(event, 'circuit.maximize') ? () => this.layout.focus.set(!this.layout.focus())
+      : undefined;
+    if (action) {
       event.preventDefault();
-      if (event.shiftKey) this.redo();
-      else this.undo();
-    } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'y') {
-      event.preventDefault();
-      this.redo();
+      action();
     }
   }
 

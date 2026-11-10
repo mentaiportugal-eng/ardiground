@@ -1,7 +1,7 @@
 """Contracts for individual and enterprise accounts (/api/v1/account, /organization, /invites)."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints, field_validator
@@ -90,6 +90,8 @@ class MemberOut(BaseModel):
     role: Role
     joined_at: datetime
     is_you: bool
+    # AI tokens in the last 24 hours. Shown to owners and admins only; null for members.
+    ai_tokens_24h: int | None = None
 
 
 class RoleChange(BaseModel):
@@ -119,3 +121,21 @@ class InvitePreview(BaseModel):
     role: InviteRole
     member_count: int
     max_members: int | None
+
+
+class UsageDay(BaseModel):
+    day: date
+    tokens: int
+
+
+class AIUsageOut(BaseModel):
+    """A person's AI use over the rolling 24 hours the limit counts, and the last 7 days."""
+
+    used_24h: int
+    # Null: the plan sets no per-person limit.
+    limit_24h: int | None
+    remaining_24h: int | None
+    exhausted: bool
+    frees_from: datetime | None
+    paused_for_everyone: bool
+    by_day: list[UsageDay]

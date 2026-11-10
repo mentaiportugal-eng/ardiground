@@ -1,3 +1,4 @@
+import { displayCombo, ShortcutId, Shortcuts, typingIn } from '../../core/shortcuts';
 import { SkeletonLines } from '../../shared/loading';
 import {
   ChangeDetectionStrategy,
@@ -24,13 +25,13 @@ import { ProjectStore } from './project-store';
 import { SimulationStore } from './simulation-store';
 import { LocalDatePipe, TranslatePipe } from '../../core/i18n';
 
-const TABS: { path: string; label: string; icon: IconName; key: WorkspaceTab }[] = [
-  { path: '.', label: 'Overview', icon: 'overview', key: 'overview' },
-  { path: 'circuit', label: 'Circuit', icon: 'circuit', key: 'circuit' },
-  { path: 'code', label: 'Code', icon: 'code', key: 'code' },
-  { path: 'model', label: '3D Model', icon: 'cube', key: 'model' },
-  { path: 'playground', label: 'Playground', icon: 'terminal', key: 'playground' },
-  { path: 'documentation', label: 'Documentation', icon: 'doc', key: 'documentation' },
+const TABS: { path: string; label: string; icon: IconName; key: WorkspaceTab; shortcut: ShortcutId }[] = [
+  { path: '.', label: 'Overview', icon: 'overview', key: 'overview', shortcut: 'workspace.overview' },
+  { path: 'circuit', label: 'Circuit', icon: 'circuit', key: 'circuit', shortcut: 'workspace.circuit' },
+  { path: 'code', label: 'Code', icon: 'code', key: 'code', shortcut: 'workspace.code' },
+  { path: 'model', label: '3D Model', icon: 'cube', key: 'model', shortcut: 'workspace.model' },
+  { path: 'playground', label: 'Playground', icon: 'terminal', key: 'playground', shortcut: 'workspace.playground' },
+  { path: 'documentation', label: 'Documentation', icon: 'doc', key: 'documentation', shortcut: 'workspace.documentation' },
 ];
 
 @Component({
@@ -91,11 +92,12 @@ const TABS: { path: string; label: string; icon: IconName; key: WorkspaceTab }[]
                 <app-icon name="share" [size]="15" /> {{ 'Share' | t }}
               </button>
               @if (activeTab() === 'circuit') {
-                <button class="btn" type="button" data-testid="run" [disabled]="simulation.busy()" (click)="toggleRun()">
+                <button class="btn" type="button" data-testid="run" [disabled]="simulation.busy()" [title]="keys.hint('Run' | t, 'workspace.run')" (click)="toggleRun()">
                   <app-icon [name]="simulation.running() ? 'stop' : 'play'" [size]="15" /> {{ simulation.running() ? ('Stop' | t) : simulation.busy() ? ('Compiling…' | t) : ('Run' | t) }}
+                  @if (runKeys()) { <kbd class="key" data-testid="run-keys">{{ runKeys() }}</kbd> }
                 </button>
               } @else {
-                <a class="btn" data-testid="run" routerLink="playground"><app-icon name="play" [size]="15" /> {{ 'Run' | t }}</a>
+                <a class="btn" data-testid="run" routerLink="playground" [title]="keys.hint('Run' | t, 'workspace.run')"><app-icon name="play" [size]="15" /> {{ 'Run' | t }}@if (runKeys()) { <kbd class="key" data-testid="run-keys">{{ runKeys() }}</kbd> }</a>
               }
               <button class="btn btn-primary ask" type="button" data-testid="assistant-toggle" [attr.aria-expanded]="assistant.open()"
                 (click)="assistant.open.set(!assistant.open())">
@@ -121,7 +123,7 @@ const TABS: { path: string; label: string; icon: IconName; key: WorkspaceTab }[]
 
           <nav class="tabs" [attr.aria-label]="'Project workspace' | t">
             @for (tab of tabs; track tab.key) {
-              <a [routerLink]="tab.path" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">
+              <a [routerLink]="tab.path" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page" [title]="keys.hint(tab.label | t, tab.shortcut)">
                 <app-icon [name]="tab.icon" [size]="16" /> {{ tab.label | t }}
               </a>
             }
@@ -148,6 +150,10 @@ const TABS: { path: string; label: string; icon: IconName; key: WorkspaceTab }[]
     }
   `,
   styles: `
+    .key {
+      margin-left: 2px; padding: 0 5px; border: 1px solid var(--border-strong); border-bottom-width: 2px; border-radius: 4px;
+      color: var(--text-2); font: 600 10.5px/16px var(--mono);
+    }
     .sk-workspace { display: flex; flex-direction: column; gap: 16px; padding: 14px 20px; }
     .sk-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
     .sk-names { display: flex; flex-direction: column; gap: 8px; }
@@ -221,6 +227,9 @@ export class ProjectWorkspacePage implements OnDestroy {
   readonly id = input.required<string>();
 
   protected readonly tabs = TABS;
+  protected readonly keys = inject(Shortcuts);
+  /** In the desktop app, the Run button shows its keys (they may have been changed there). */
+  protected readonly runKeys = computed(() => (this.keys.customizable && this.keys.combo('workspace.run') ? displayCombo(this.keys.combo('workspace.run')) : ''));
   protected readonly shareOpen = signal(false);
   protected readonly copied = signal(false);
   protected readonly link = computed(() => `${location.origin}/projects/${this.id()}`);
@@ -264,6 +273,27 @@ export class ProjectWorkspacePage implements OnDestroy {
   ngOnDestroy(): void {
     this.simulation.reset();
     this.store.saver.dispose();
+  }
+
+  @HostListener('window:keydown', ['$event'])
+  protected workspaceKeys(event: KeyboardEvent): void {
+    if (typingIn(event) || this.keys.recording()) return;
+    if (this.keys.matches(event, 'workspace.run')) {
+      event.preventDefault();
+      if (this.activeTab() === 'circuit') this.toggleRun();
+      else this.openTab('playground');
+      return;
+    }
+    const tab = this.tabs.find((t) => this.keys.matches(event, t.shortcut));
+    if (tab) {
+      event.preventDefault();
+      this.openTab(tab.path);
+    }
+  }
+
+  private openTab(path: string): void {
+    const id = this.store.project()?.id;
+    if (id) void this.router.navigate(path === '.' ? ['/projects', id] : ['/projects', id, path]);
   }
 
   @HostListener('window:beforeunload', ['$event'])

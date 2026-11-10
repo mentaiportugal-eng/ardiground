@@ -1,6 +1,9 @@
 import { pendingInvite, rememberInvite } from '../pages/join';
 import { ChangeDetectionStrategy, Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Subscription } from 'rxjs';
+import { AiUsageService } from '../core/ai-usage';
+import { AiMeter } from '../shared/ai-meter';
 import { AuthService } from '../core/auth';
 import { DesktopFiles } from '../core/desktop';
 import { LayoutState } from '../core/layout-state';
@@ -19,7 +22,7 @@ const NAV: { path: string; label: string; icon: IconName }[] = [
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, TranslatePipe],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, TranslatePipe, AiMeter],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.collapsed]': 'layout.railCollapsed()', '[class.focus]': 'layout.focus()' },
   template: `
@@ -57,6 +60,7 @@ const NAV: { path: string; label: string; icon: IconName }[] = [
           </a>
         }
       </nav>
+      <app-ai-meter class="ai-meter" [compact]="true" />
       <div class="who">
         @if (auth.user(); as user) {
           @if (user.avatar_url) {
@@ -86,11 +90,22 @@ const NAV: { path: string; label: string; icon: IconName }[] = [
   `,
   styles: `
     .desktop-error { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 12px 16px 0; }
-    :host { display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: 100vh; }
+    :host {
+      display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: 100vh;
+      /* The menu slides between wide and narrow; its labels fade (below). */
+      transition: grid-template-columns 240ms var(--ease);
+    }
     .rail {
       position: sticky; top: 0; z-index: 30; display: flex; flex-direction: column; height: 100vh;
-      padding: 14px 10px 10px; background: var(--bg-2);
+      padding: 14px 10px 10px; background: var(--bg-2); overflow-x: hidden;
       border-right: 1.5px solid var(--border);
+      transition: padding 240ms var(--ease);
+    }
+    /* Labels fade out before they are removed, and fade in once the menu has room again. */
+    .word, .text, .id, .ai-meter {
+      white-space: nowrap;
+      transition: opacity 160ms var(--ease) 90ms, display 160ms allow-discrete;
+      @starting-style { opacity: 0; }
     }
     .top { display: flex; align-items: center; justify-content: space-between; }
     .brand {
@@ -103,11 +118,13 @@ const NAV: { path: string; label: string; icon: IconName }[] = [
     nav a {
       display: flex; align-items: center; gap: 11px; padding: 8px 10px; border-radius: var(--radius);
       color: var(--text-2); font-size: 13.5px;
-      transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease), transform var(--fast) var(--ease);
+      transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease), transform var(--fast) var(--ease), padding 240ms var(--ease);
     }
     nav a:hover { background: var(--surface); color: var(--text); text-decoration: none; transform: translateX(2px); }
     nav a.on { background: var(--tangerine); color: var(--ink); font-weight: 650; }
     nav a.on:hover { background: var(--tangerine); color: var(--ink); }
+    .ai-meter { display: block; margin: auto 0 6px; }
+    .ai-meter + .who { margin-top: 0; }
     .who {
       display: flex; align-items: center; gap: 9px; margin-top: auto; padding: 12px 4px 2px;
       background: var(--squiggle) left top repeat-x;
@@ -128,7 +145,10 @@ const NAV: { path: string; label: string; icon: IconName }[] = [
       :host(.collapsed) { grid-template-columns: 60px minmax(0, 1fr); }
       :host(.collapsed) .rail { padding-inline: 8px; align-items: center; }
       :host(.collapsed) .top { flex-direction: column; gap: 4px; padding-bottom: 8px; }
-      :host(.collapsed) .word, :host(.collapsed) .text, :host(.collapsed) .id { display: none; }
+      :host(.collapsed) .word, :host(.collapsed) .text, :host(.collapsed) .id, :host(.collapsed) .ai-meter {
+        display: none; opacity: 0; transition-delay: 0s;
+      }
+      :host(.collapsed) .ai-meter + .who { margin-top: auto; }
       :host(.collapsed) .brand { padding: 2px 0; }
       :host(.collapsed) nav a { padding: 9px; }
       :host(.collapsed) nav a:hover { transform: none; }
@@ -139,7 +159,8 @@ const NAV: { path: string; label: string; icon: IconName }[] = [
     @media (max-width: 1120px) {
       :host { grid-template-columns: 60px minmax(0, 1fr); }
       .rail { padding-inline: 8px; align-items: center; }
-      .word, .text, .id { display: none; }
+      .word, .text, .id, .ai-meter { display: none; }
+      .ai-meter + .who { margin-top: auto; }
       .brand { padding-inline: 0; }
       nav a { padding: 9px; }
       nav a:hover { transform: none; }
@@ -154,9 +175,13 @@ const NAV: { path: string; label: string; icon: IconName }[] = [
       .menu { display: inline-grid; }
       nav, .who { display: none; }
       .open nav, .open .who { display: flex; }
+      .open .ai-meter { display: block; margin-top: 8px; }
       .open .text, .open .id { display: inline-flex; }
       .open nav { margin-top: 6px; }
       .open .who { flex-direction: row; margin-top: 8px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      :host, .rail, nav a, .word, .text, .id, .ai-meter { transition: none; }
     }
   `,
 })
@@ -164,9 +189,15 @@ export class Shell implements OnInit, OnDestroy {
   protected readonly auth = inject(AuthService);
   /** In the desktop app, project files opened from Explorer arrive here once someone is signed in. */
   protected readonly desktop = inject(DesktopFiles);
+  private readonly aiUsage = inject(AiUsageService);
+  private navigations?: Subscription;
 
   ngOnInit(): void {
     void this.desktop.start();
+    this.aiUsage.refresh(true);
+    this.navigations = this.router.events.subscribe((event) => {
+      if (event instanceof NavigationEnd) this.aiUsage.refresh();
+    });
     // Someone who opened an invite link while signed out comes back to it after signing in.
     const invite = pendingInvite();
     if (invite) {
@@ -177,6 +208,7 @@ export class Shell implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.desktop.pause();
+    this.navigations?.unsubscribe();
   }
 
   protected readonly layout = inject(LayoutState);

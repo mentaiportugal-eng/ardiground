@@ -1,3 +1,4 @@
+import { ConfirmDialog } from '../../../shared/confirm-dialog';
 import { Spinner } from '../../../shared/loading';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { saveText } from '../../../core/files';
@@ -5,7 +6,7 @@ import { Icon } from '../../../shared/icon';
 import { AssistantStore } from '../assistant-store';
 import { ProjectStore } from '../project-store';
 import { MonacoEditorComponent } from './monaco-editor';
-import { I18n, TranslatePipe } from '../../../core/i18n';
+import { TranslatePipe } from '../../../core/i18n';
 
 const IMPROVEMENTS = [
   { label: 'Performance', request: 'Improve the performance of this code.' },
@@ -19,34 +20,62 @@ const GENERATE =
   'Generate complete Arduino code for this project, using its board, components and wiring. ' +
   'Say what is still unknown.';
 const SAFE_NAME = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
+const OUTPUT_HEIGHT_KEY = 'ardiground.code-output-height';
+
+function readOutputHeight(fallback: number): number {
+  try {
+    const saved = Number(localStorage.getItem(OUTPUT_HEIGHT_KEY));
+    return Number.isFinite(saved) && saved >= 40 ? saved : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+/** The kinds of file the compiler builds (see backend/app/firmware/services/arduino_compiler.py). */
+const SOURCE_EXTENSIONS = ['.ino', '.h', '.hpp', '.c', '.cpp'];
+
+/** What a new file starts with: a header guard for headers, Arduino for C and C++ sources. */
+function starterFor(path: string): string {
+  if (path.endsWith('.h') || path.endsWith('.hpp')) return '#pragma once\n\n';
+  if (path.endsWith('.c') || path.endsWith('.cpp')) return '#include <Arduino.h>\n\n';
+  return '';
+}
 
 @Component({
   selector: 'app-code-tab',
-  imports: [Icon, MonacoEditorComponent, TranslatePipe, Spinner],
+  imports: [Icon, MonacoEditorComponent, TranslatePipe, Spinner, ConfirmDialog],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="layout enter">
       <aside class="files" [attr.aria-label]="'Source files' | t">
-        <h2>{{ 'Files' | t }}</h2>
+        <div class="files-head">
+          <h2>{{ 'Files' | t }}</h2>
+          @if (store.isOwner()) {
+            <button type="button" class="icon-btn mini add" data-testid="add-file" [attr.aria-label]="'New file' | t" [title]="'New file' | t"
+              [attr.aria-expanded]="creating()" (click)="startCreating()"><app-icon name="plus" [size]="15" /></button>
+          }
+        </div>
+        @if (creating()) {
+          <form class="new-file" (submit)="addFile($event, newName)">
+            <input #newName id="new-file-name" [attr.aria-label]="'New file name' | t" [placeholder]="'helpers.h' | t" data-testid="new-file" maxlength="80"
+              autocomplete="off" spellcheck="false" (keydown.escape)="stopCreating()" (input)="fileError.set(null)" />
+            <button type="submit" class="btn">{{ 'Create' | t }}</button>
+          </form>
+          <p class="small faint hint">{{ 'Ends in .ino, .h, .hpp, .c or .cpp.' | t }}</p>
+          @if (fileError(); as e) { <p class="small err" role="alert">{{ e | t }}</p> }
+        }
         <ul>
           @for (f of files(); track f.path) {
             <li [class.on]="f.path === activePath()">
               <button type="button" class="file mono" (click)="selected.set(f.path)">{{ f.path | t }}</button>
               @if (store.isOwner()) {
-                <button type="button" class="icon-btn mini" [attr.aria-label]="('Delete ' | t) + f.path" (click)="deleteFile(f.path)"><app-icon name="x" [size]="13" /></button>
+                <button type="button" class="icon-btn mini" [attr.aria-label]="('Delete ' | t) + f.path" (click)="deleting.set(f.path)"><app-icon name="x" [size]="13" /></button>
               }
             </li>
           } @empty {
             <li class="small faint none">{{ 'No source files yet.' | t }}</li>
           }
         </ul>
-        @if (store.isOwner()) {
-          <form (submit)="addFile($event, newName)">
-            <input #newName [attr.aria-label]="'New file name' | t" [placeholder]="'helpers.h' | t" data-testid="new-file" maxlength="80" />
-            <button type="submit" class="btn">{{ 'New' | t }}</button>
-          </form>
-          @if (fileError(); as e) { <p class="small err">{{ e | t }}</p> }
-        }
       </aside>
 
       <section class="main">
@@ -81,6 +110,10 @@ const SAFE_NAME = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
           }
         </div>
 
+        <div class="resizer" role="separator" aria-orientation="horizontal" tabindex="0" data-testid="output-resizer"
+          [attr.aria-label]="'Resize the output panel' | t" [title]="'Drag to resize. Double-click to reset.' | t"
+          [attr.aria-valuenow]="outputHeight()" [attr.aria-valuemin]="minOutput" [class.dragging]="dragging()"
+          (pointerdown)="startResize($event)" (keydown)="resizeWithKeys($event)" (dblclick)="setOutputHeight(defaultOutput)"></div>
         <div class="output">
           <div class="out-tabs" role="tablist">
             <button type="button" role="tab" [class.on]="pane() === 'build'" [attr.aria-selected]="pane() === 'build'" (click)="pane.set('build')">{{ 'Compile output' | t }}</button>
@@ -88,7 +121,7 @@ const SAFE_NAME = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
             <button type="button" role="tab" [class.on]="pane() === 'setup'" [attr.aria-selected]="pane() === 'setup'" (click)="pane.set('setup')">{{ 'Setup' | t }}</button>
             <button type="button" role="tab" [class.on]="pane() === 'serial'" [attr.aria-selected]="pane() === 'serial'" (click)="pane.set('serial')">{{ 'Serial monitor' | t }}</button>
           </div>
-          <div class="small muted out" data-testid="code-output">
+          <div class="small muted out" data-testid="code-output" [style.height.px]="outputHeight()">
             @if (pane() === 'build') {
               @if (store.compileError(); as e) { <p class="err">{{ e | t }}</p> }
               @if (buildMessage(); as m) { <p>{{ m | t }}</p> }
@@ -107,6 +140,9 @@ const SAFE_NAME = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
         </div>
       </section>
     </div>
+    <app-confirm-dialog [open]="!!deleting()" [danger]="true" confirmLabel="Delete" title="Delete {name}?"
+      message="The file and its code are removed from this project. Undo it with the project's history." [params]="{ name: deleting() ?? '' }"
+      (confirmed)="deleteFile()" (cancelled)="deleting.set(null)" />
   `,
   styles: `
     :host { display: block; height: 100%; }
@@ -119,6 +155,10 @@ const SAFE_NAME = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
     .file { flex: 1; min-width: 0; padding: 5px 7px; overflow: hidden; border: 0; background: none; color: var(--text-2); font-size: 12px; text-align: left; text-overflow: ellipsis; cursor: pointer; }
     li.on .file { color: var(--text); }
     .mini { width: 22px; height: 22px; }
+    .files-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .add { color: var(--tangerine); }
+    .new-file { display: flex; gap: 5px; }
+    .hint { margin: -2px 0 0; }
     form { display: flex; gap: 5px; }
     form input { min-height: 30px; padding: 3px 7px; font: 12px var(--mono); }
     form .btn { min-height: 30px; padding: 0 9px; }
@@ -133,13 +173,23 @@ const SAFE_NAME = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
     .menu button { padding: 6px 9px; border: 0; border-radius: var(--radius); background: none; color: var(--text); font: 13px var(--sans); text-align: left; cursor: pointer; }
     .menu button:hover:not(:disabled) { background: var(--surface-2); }
     .menu button:disabled { color: var(--text-3); cursor: not-allowed; }
-    .editor { flex: 1; min-height: 200px; }
+    .editor { flex: 1; min-height: 120px; }
     .blank { margin: 30px; }
     .output { flex: none; background: var(--bg-2); border-top: 1.5px solid var(--border); }
     .out-tabs { display: flex; gap: 2px; padding: 3px 8px 0; }
     .out-tabs button { padding: 4px 10px; border: 0; border-bottom: 2.5px solid transparent; background: none; color: var(--text-2); font: 12.5px var(--sans); cursor: pointer; }
     .out-tabs .on { border-color: var(--tangerine); color: var(--text); }
-    .out { display: flex; flex-direction: column; gap: 3px; min-height: 54px; max-height: 170px; padding: 7px 18px; overflow-y: auto; }
+    .out { display: flex; flex-direction: column; gap: 3px; padding: 7px 18px; overflow-y: auto; }
+    /* The border between editor and output: drag it (or use the arrow keys) to resize. */
+    .resizer {
+      position: relative; flex: none; height: 7px; margin: -3px 0 -4px; z-index: 2; cursor: row-resize; touch-action: none;
+    }
+    .resizer::after {
+      content: ''; position: absolute; left: 50%; top: 2px; width: 44px; height: 3px; margin-left: -22px;
+      border-radius: 2px; background: var(--border-strong); opacity: 0; transition: opacity var(--fast) var(--ease), background-color var(--fast) var(--ease);
+    }
+    .resizer:hover::after, .resizer:focus-visible::after, .resizer.dragging::after { opacity: 1; background: var(--tangerine); }
+    .resizer:focus-visible { outline: none; }
     .log { margin: 3px 0 0; font: 11.5px/1.5 var(--mono); white-space: pre-wrap; }
     .steps { margin: 2px 0; padding-left: 18px; }
     .check-error { color: var(--danger-ink); }
@@ -151,7 +201,6 @@ const SAFE_NAME = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
 })
 export class CodeTab {
   protected readonly store = inject(ProjectStore);
-  private readonly i18n = inject(I18n);
   protected readonly assistant = inject(AssistantStore);
 
   protected readonly improvements = IMPROVEMENTS;
@@ -159,6 +208,58 @@ export class CodeTab {
   protected readonly pane = signal<'build' | 'checks' | 'setup' | 'serial'>('build');
   protected readonly copied = signal(false);
   protected readonly fileError = signal<string | null>(null);
+  protected readonly creating = signal(false);
+
+  // ---- Output panel height, resizable like the Arduino IDE's, and remembered.
+  protected readonly minOutput = 40;
+  protected readonly defaultOutput = 130;
+  protected readonly outputHeight = signal(readOutputHeight(130));
+  protected readonly dragging = signal(false);
+
+  protected setOutputHeight(height: number): void {
+    const main = document.querySelector<HTMLElement>('app-code-tab .main');
+    // Leave the editor at least 120 px and the toolbar and tabs their room.
+    const max = main ? Math.max(this.minOutput, main.clientHeight - 120 - 90) : 600;
+    const value = Math.round(Math.min(Math.max(height, this.minOutput), max));
+    this.outputHeight.set(value);
+    try {
+      localStorage.setItem(OUTPUT_HEIGHT_KEY, String(value));
+    } catch {
+      // Not remembered, but still applied.
+    }
+  }
+
+  protected startResize(event: PointerEvent): void {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    const handle = event.target as HTMLElement;
+    const startY = event.clientY;
+    const startHeight = this.outputHeight();
+    handle.setPointerCapture(event.pointerId);
+    this.dragging.set(true);
+    document.body.style.cursor = 'row-resize';
+    const move = (e: PointerEvent) => this.setOutputHeight(startHeight + (startY - e.clientY));
+    const end = () => {
+      this.dragging.set(false);
+      document.body.style.cursor = '';
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', end);
+      handle.removeEventListener('pointercancel', end);
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', end);
+    handle.addEventListener('pointercancel', end);
+  }
+
+  protected resizeWithKeys(event: KeyboardEvent): void {
+    const step = event.shiftKey ? 80 : 20;
+    if (event.key === 'ArrowUp') this.setOutputHeight(this.outputHeight() + step);
+    else if (event.key === 'ArrowDown') this.setOutputHeight(this.outputHeight() - step);
+    else if (event.key === 'Home') this.setOutputHeight(this.defaultOutput);
+    else return;
+    event.preventDefault();
+  }
+  protected readonly deleting = signal<string | null>(null);
   protected readonly files = computed(() => this.store.spec()?.firmware?.files ?? []);
   protected readonly activePath = computed(() => {
     const files = this.files();
@@ -198,18 +299,37 @@ export class CodeTab {
       this.fileError.set('Use letters, numbers, dots, dashes and underscores.');
       return;
     }
+    if (!SOURCE_EXTENSIONS.some((ext) => path.toLowerCase().endsWith(ext))) {
+      this.fileError.set('End the name in .ino, .h, .hpp, .c or .cpp.');
+      return;
+    }
     if (this.files().some((f) => f.path === path)) {
       this.fileError.set('That file already exists.');
       return;
     }
     this.fileError.set(null);
-    this.setFiles([...this.files(), { path, content: '' }]);
+    this.setFiles([...this.files(), { path, content: starterFor(path) }]);
     this.selected.set(path);
     input.value = '';
+    this.creating.set(false);
   }
 
-  protected deleteFile(path: string): void {
-    if (confirm(this.i18n.t('Delete {name}?', { name: path }))) this.setFiles(this.files().filter((f) => f.path !== path));
+  protected startCreating(): void {
+    this.fileError.set(null);
+    this.creating.set(true);
+    // The field only exists once the template has updated.
+    setTimeout(() => (document.getElementById('new-file-name') as HTMLInputElement | null)?.focus());
+  }
+
+  protected stopCreating(): void {
+    this.creating.set(false);
+    this.fileError.set(null);
+  }
+
+  protected deleteFile(): void {
+    const path = this.deleting();
+    if (path) this.setFiles(this.files().filter((f) => f.path !== path));
+    this.deleting.set(null);
   }
 
   protected generate(): void {

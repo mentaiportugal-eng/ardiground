@@ -59,6 +59,7 @@ export type AdminAction = Schemas['AdminActionOut'];
 export type AdminActionPage = Schemas['AdminActionPage'];
 export type AdminUserFilter = 'all' | 'admins' | 'disabled';
 export type Plan = Schemas['PlanOut'];
+export type AIUsage = Schemas['AIUsageOut'];
 export type Account = Schemas['AccountOut'];
 export type Organization = Schemas['OrganizationOut'];
 export type OrganizationCreate = Schemas['OrganizationCreate'];

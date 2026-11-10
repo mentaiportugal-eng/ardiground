@@ -1,11 +1,13 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { AiMeter } from '../shared/ai-meter';
+import { ShortcutSettings } from '../shared/shortcut-settings';
 import { AuthService } from '../core/auth';
 import { LanguagePicker, LocalDatePipe, TranslatePipe } from '../core/i18n';
 
 @Component({
   selector: 'app-settings',
-  imports: [TranslatePipe, LocalDatePipe, LanguagePicker, RouterLink],
+  imports: [TranslatePipe, LocalDatePipe, LanguagePicker, RouterLink, AiMeter, ShortcutSettings],
   template: `
     <div class="page narrow">
       <header class="page-head"><div><h1>{{ 'Settings' | t }}</h1><p>{{ 'Your account comes from GitHub.' | t }}</p></div></header>
@@ -24,6 +26,14 @@ import { LanguagePicker, LocalDatePipe, TranslatePipe } from '../core/i18n';
           </dl>
         </section>
       }
+      <section class="panel" id="shortcuts" data-testid="shortcuts">
+        <div class="panel-title"><h2>{{ 'Keyboard shortcuts' | t }}</h2></div>
+        <div class="panel-body"><app-shortcut-settings /></div>
+      </section>
+      <section class="panel" id="ai-usage">
+        <div class="panel-title"><h2>{{ 'AI usage' | t }}</h2></div>
+        <div class="panel-body"><app-ai-meter /></div>
+      </section>
       @if (auth.account(); as account) {
         <section class="panel" data-testid="account-type">
           <div class="panel-title"><h2>{{ 'Account type' | t }}</h2></div>

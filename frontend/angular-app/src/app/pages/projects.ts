@@ -1,9 +1,12 @@
+import { ConfirmDialog } from '../shared/confirm-dialog';
+import { Icon } from '../shared/icon';
 import { SkeletonFiles, Spinner } from '../shared/loading';
-import { Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnDestroy, OnInit, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import { Router, RouterLink } from '@angular/router';
-import { apiErrorMessage, ProjectPage, ProjectQuery, ProjectsApi } from '../core/api';
+import { apiErrorMessage, ProjectPage, ProjectQuery, ProjectsApi, ProjectSummary } from '../core/api';
 import { ProjectCard } from '../shared/project-card';
-import { TranslatePipe } from '../core/i18n';
+import { I18n, TranslatePipe } from '../core/i18n';
 
 const PAGE_SIZE = 24;
 const SORTS: Record<string, Pick<ProjectQuery, 'sort' | 'order'>> = {
@@ -14,7 +17,7 @@ const SORTS: Record<string, Pick<ProjectQuery, 'sort' | 'order'>> = {
 
 @Component({
   selector: 'app-projects',
-  imports: [RouterLink, ProjectCard, TranslatePipe, SkeletonFiles, Spinner],
+  imports: [RouterLink, ProjectCard, TranslatePipe, SkeletonFiles, Spinner, Icon, ConfirmDialog],
   template: `
     <div class="page">
       <header class="page-head">
@@ -29,9 +32,40 @@ const SORTS: Record<string, Pick<ProjectQuery, 'sort' | 'order'>> = {
             @if (opening()) { <app-spinner /> }
             {{ opening() ? ('Opening…' | t) : ('Open project file' | t) }}
           </label>
+          <button type="button" class="btn" data-testid="select-mode" [class.on]="selecting()" [disabled]="!data()?.items?.length && !selecting()"
+            (click)="selecting() ? stopSelecting() : startSelecting()">{{ selecting() ? ('Done' | t) : ('Select' | t) }}</button>
           <a class="btn btn-primary" routerLink="/create">{{ 'New project' | t }}</a>
         </div>
       </header>
+
+      @if (selecting()) {
+        <div class="select-bar panel" role="toolbar" [attr.aria-label]="'Selected projects' | t" data-testid="select-bar" (keydown.escape)="stopSelecting()">
+          @if (renaming(); as project) {
+            <form class="rename" (submit)="$event.preventDefault(); rename(project.id, newName.value)">
+              <label class="visually-hidden" for="rename-input">{{ 'New name' | t }}</label>
+              <input #newName id="rename-input" data-testid="rename-input" [value]="project.name" maxlength="120" required [disabled]="busy()" (keydown.escape)="renaming.set(null)" />
+              <span class="ext mono">.ardg</span>
+              <button type="button" class="btn" [disabled]="busy()" (click)="renaming.set(null)">{{ 'Cancel' | t }}</button>
+              <button type="submit" class="btn btn-primary" [disabled]="busy()">@if (busy()) { <app-spinner /> } {{ 'Save' | t }}</button>
+            </form>
+          } @else {
+            <span class="count">{{ (chosen().length === 1 ? '1 selected' : '{count} selected') | t: { count: chosen().length } }}</span>
+            <span class="bar-actions">
+              <button type="button" class="btn" (click)="allOnPage() ? clearSelection() : selectPage()">{{ (allOnPage() ? 'Clear selection' : 'Select all') | t }}</button>
+              <button type="button" class="btn" data-testid="rename-selected" [disabled]="chosen().length !== 1" (click)="startRename()">{{ 'Rename' | t }}</button>
+              <button type="button" class="btn btn-danger" data-testid="delete-selected" [disabled]="!chosen().length" (click)="confirmDelete.set(true)">{{ 'Delete' | t }}</button>
+              <button type="button" class="icon-btn close-select" data-testid="close-select" [attr.aria-label]="'Cancel selection' | t" [title]="'Cancel selection' | t" (click)="stopSelecting()">
+                <app-icon name="x" [size]="16" />
+              </button>
+            </span>
+          }
+        </div>
+      }
+      <app-confirm-dialog [open]="confirmDelete()" [danger]="true" [busy]="busy()" confirmLabel="Delete"
+        [title]="chosen().length === 1 ? 'Delete {name}?' : 'Delete {count} projects?'"
+        [message]="deleteMessage()"
+        [params]="{ name: (chosen()[0]?.name ?? '') + '.ardg', count: chosen().length }"
+        (confirmed)="deleteSelected()" (cancelled)="confirmDelete.set(false)" />
       @if (openError(); as message) {
         <p class="banner banner-error" role="alert" data-testid="open-file-error">{{ message | t }}</p>
       }
@@ -62,7 +96,7 @@ const SORTS: Record<string, Pick<ProjectQuery, 'sort' | 'order'>> = {
         @if (result.items.length) {
           <div class="grid">
             @for (project of result.items; track project.id) {
-              <app-project-card [project]="project" />
+              <app-project-card [project]="project" [selectable]="selecting()" [selected]="isChosen(project.id)" (toggled)="toggle(project.id)" />
             }
           </div>
           @if (result.total > result.page_size) {
@@ -86,6 +120,17 @@ const SORTS: Record<string, Pick<ProjectQuery, 'sort' | 'order'>> = {
   `,
   styles: `
     .head-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .head-actions .btn.on { border-color: var(--tangerine); color: var(--tangerine); }
+    .select-bar {
+      position: sticky; top: 8px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 14px; padding: 10px 14px; border-color: var(--tangerine);
+    }
+    .select-bar .count, .select-bar .question { font-weight: 600; }
+    .bar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .close-select { margin-left: 4px; }
+    .rename { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .rename input { flex: 1; min-width: 200px; }
+    .rename .ext { color: var(--text-3); }
     .head-actions label { cursor: pointer; }
     .head-actions label:focus-within { outline: 2px solid var(--sunflower); outline-offset: 2px; }
     .head-actions .busy { opacity: 0.6; pointer-events: none; }
@@ -124,6 +169,102 @@ export class ProjectsPage implements OnInit, OnDestroy {
   protected readonly sort = signal('recent');
   protected readonly page = signal(1);
   protected readonly data = signal<ProjectPage | null>(null);
+  private readonly i18n = inject(I18n);
+
+  // ---- Selection mode: tiles toggle instead of opening; the bar renames and deletes.
+  protected readonly selecting = signal(false);
+  private readonly selectedIds = signal<ReadonlySet<string>>(new Set());
+  protected readonly renaming = signal<ProjectSummary | null>(null);
+  protected readonly confirmDelete = signal(false);
+  protected readonly deleteMessage = computed(() =>
+    this.chosen().length === 1
+      ? "The project, its versions and its builds are deleted. This can't be undone."
+      : "These projects, their versions and their builds are deleted. This can't be undone.",
+  );
+  protected readonly busy = signal(false);
+  protected readonly chosen = computed(() => (this.data()?.items ?? []).filter((p) => this.selectedIds().has(p.id)));
+  protected readonly allOnPage = computed(() => {
+    const items = this.data()?.items ?? [];
+    return items.length > 0 && items.every((p) => this.selectedIds().has(p.id));
+  });
+
+  protected startSelecting(): void {
+    this.selecting.set(true);
+  }
+
+  protected stopSelecting(): void {
+    this.selecting.set(false);
+    this.clearSelection();
+  }
+
+  protected isChosen(id: string): boolean {
+    return this.selectedIds().has(id);
+  }
+
+  protected toggle(id: string): void {
+    const next = new Set(this.selectedIds());
+    if (!next.delete(id)) next.add(id);
+    this.selectedIds.set(next);
+    this.renaming.set(null);
+    this.confirmDelete.set(false);
+  }
+
+  protected selectPage(): void {
+    this.selectedIds.set(new Set((this.data()?.items ?? []).map((p) => p.id)));
+  }
+
+  protected clearSelection(): void {
+    this.selectedIds.set(new Set());
+    this.renaming.set(null);
+    this.confirmDelete.set(false);
+  }
+
+  protected startRename(): void {
+    const [project] = this.chosen();
+    if (project) this.renaming.set(project);
+    setTimeout(() => (document.getElementById('rename-input') as HTMLInputElement | null)?.select());
+  }
+
+  protected async rename(id: string, name: string): Promise<void> {
+    const project = this.chosen().find((p) => p.id === id);
+    const trimmed = name.trim().replace(/\.ardg$/i, '');
+    if (!project || !trimmed || trimmed === project.name) {
+      this.renaming.set(null);
+      return;
+    }
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      await firstValueFrom(this.projects.update(id, { expected_revision: project.revision, name: trimmed }));
+      // A finished rename starts a fresh selection, so a later Delete can't catch it by surprise.
+      this.clearSelection();
+      this.fetch();
+    } catch (error: unknown) {
+      this.error.set(apiErrorMessage(error));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async deleteSelected(): Promise<void> {
+    const targets = this.chosen();
+    this.busy.set(true);
+    this.error.set(null);
+    const failed: string[] = [];
+    for (const project of targets) {
+      try {
+        await firstValueFrom(this.projects.delete(project.id));
+      } catch {
+        failed.push(project.name);
+      }
+    }
+    this.busy.set(false);
+    this.confirmDelete.set(false);
+    this.selectedIds.set(new Set(targets.filter((p) => failed.includes(p.name)).map((p) => p.id)));
+    if (failed.length) this.error.set(this.i18n.t('Some projects could not be deleted: {names}', { names: failed.join(', ') }));
+    else this.stopSelecting();
+    this.fetch();
+  }
   protected readonly error = signal<string | null>(null);
 
   ngOnInit(): void {
