@@ -37,15 +37,16 @@ class GitHubOAuthClient:
         self._settings = settings
         self._http = httpx.Client(timeout=settings.github_timeout_seconds, transport=transport)
 
-    @property
-    def redirect_uri(self) -> str:
-        return f"{self._settings.public_base_url}{OAUTH_CALLBACK_PATH}"
+    def redirect_uri(self, base_url: str | None = None) -> str:
+        """The web app's callback page; GitHub must have it registered as a callback URL."""
+        base = (base_url or self._settings.public_base_url).rstrip("/")
+        return f"{base}{OAUTH_CALLBACK_PATH}"
 
-    def authorize_url(self, state: str, code_challenge: str) -> str:
+    def authorize_url(self, state: str, code_challenge: str, base_url: str | None = None) -> str:
         query = urlencode(
             {
                 "client_id": self._settings.github_client_id,
-                "redirect_uri": self.redirect_uri,
+                "redirect_uri": self.redirect_uri(base_url),
                 "scope": OAUTH_SCOPES,
                 "state": state,
                 "code_challenge": code_challenge,
@@ -55,7 +56,9 @@ class GitHubOAuthClient:
         )
         return f"{self._settings.github_web_base}/login/oauth/authorize?{query}"
 
-    def exchange_code(self, code: str, code_verifier: str) -> GitHubToken:
+    def exchange_code(
+        self, code: str, code_verifier: str, base_url: str | None = None
+    ) -> GitHubToken:
         try:
             response = self._http.post(
                 f"{self._settings.github_web_base}/login/oauth/access_token",
@@ -65,7 +68,7 @@ class GitHubOAuthClient:
                     "client_secret": self._settings.github_client_secret.get_secret_value(),
                     "code": code,
                     "code_verifier": code_verifier,
-                    "redirect_uri": self.redirect_uri,
+                    "redirect_uri": self.redirect_uri(base_url),
                 },
             )
             response.raise_for_status()

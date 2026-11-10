@@ -23,8 +23,10 @@ def test_sign_in_creates_user_and_http_only_session(
     started = client.get("/api/v1/auth/github/login", follow_redirects=False)
     assert "scope=read%3Auser" in started.headers["location"]
     # GitHub returns people to the web app's callback page, which is what gets registered.
-    assert httpx.URL(started.headers["location"]).params["redirect_uri"].endswith(
-        "/auth/github/callback"
+    assert (
+        httpx.URL(started.headers["location"])
+        .params["redirect_uri"]
+        .endswith("/auth/github/callback")
     )
     assert "/api/" not in httpx.URL(started.headers["location"]).params["redirect_uri"]
     state = started.headers["location"].split("state=")[1].split("&")[0]
@@ -161,3 +163,30 @@ def test_production_accepts_real_github_and_https() -> None:
 def test_production_rejects_unsafe_configuration(overrides: dict[str, str]) -> None:
     with pytest.raises(ValidationError):
         _prod(**overrides)
+
+
+def test_web_app_origin_is_trusted_without_being_listed(authed: TestClient) -> None:
+    # PUBLIC_BASE_URL is http://testserver in tests; ALLOWED_ORIGINS needn't repeat it.
+    response = authed.post(
+        "/api/v1/projects", json={"name": "x"}, headers={"Origin": "HTTP://TESTSERVER"}
+    )
+    assert response.status_code == 201
+
+
+@pytest.mark.parametrize(
+    "allowed",
+    [
+        "https://app.example/",
+        "https://app.example;https://other.example",
+        " https://app.example , https://other.example ",
+        "https://APP.example/some/path",
+    ],
+)
+def test_allowed_origins_tolerate_dashboard_typing(allowed: str) -> None:
+    trusted = _prod(allowed_origins=allowed).trusted_origins
+    assert "https://app.example" in trusted
+    assert "https://ardiground.example" in trusted
+
+
+def test_non_http_origins_are_ignored() -> None:
+    assert _prod(allowed_origins="null,file:///x").trusted_origins == {"https://ardiground.example"}

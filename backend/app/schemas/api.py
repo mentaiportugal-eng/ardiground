@@ -26,6 +26,7 @@ class UserOut(ORMModel):
     email: str | None
     avatar_url: str | None
     created_at: datetime
+    is_admin: bool
 
 
 class AuthStatus(BaseModel):

@@ -46,6 +46,15 @@ export type ModelRevision = Schemas['ModelRevision'];
 export type ModelComparison = Schemas['ModelComparison'];
 export type Build = Schemas['BuildOut'];
 export type GenerateKind = 'circuit' | 'code' | 'sync';
+export type AdminOverview = Schemas['AdminOverview'];
+export type AdminUser = Schemas['AdminUser'];
+export type AdminUserPage = Schemas['AdminUserPage'];
+export type AdminUserUpdate = Schemas['AdminUserUpdate'];
+export type AdminProjectPage = Schemas['AdminProjectPage'];
+export type AdminUsage = Schemas['AdminUsage'];
+export type AdminAction = Schemas['AdminActionOut'];
+export type AdminActionPage = Schemas['AdminActionPage'];
+export type AdminUserFilter = 'all' | 'admins' | 'disabled';
 
 export const API = '/api/v1';
 
@@ -315,5 +324,40 @@ export class HardwareApi {
 
   review(id: string, decision: 'approved' | 'rejected', note: string): Observable<SubmissionOut> {
     return this.http.post<SubmissionOut>(`${this.base}/submissions/${id}/review`, { decision, note });
+  }
+}
+
+/** The backoffice. The server answers 403 unless the signed-in person is an admin. */
+@Injectable({ providedIn: 'root' })
+export class AdminApi {
+  private readonly http = inject(HttpClient);
+  private readonly base = `${API}/admin`;
+
+  overview(): Observable<AdminOverview> {
+    return this.http.get<AdminOverview>(`${this.base}/overview`);
+  }
+
+  users(q: string, which: AdminUserFilter, page: number): Observable<AdminUserPage> {
+    return this.http.get<AdminUserPage>(`${this.base}/users`, { params: toParams({ q, which, page }) });
+  }
+
+  updateUser(id: string, change: AdminUserUpdate): Observable<AdminUser> {
+    return this.http.patch<AdminUser>(`${this.base}/users/${id}`, change);
+  }
+
+  signOutUser(id: string): Observable<{ sessions_ended: number }> {
+    return this.http.post<{ sessions_ended: number }>(`${this.base}/users/${id}/sign-out`, {});
+  }
+
+  projects(q: string, page: number): Observable<AdminProjectPage> {
+    return this.http.get<AdminProjectPage>(`${this.base}/projects`, { params: toParams({ q, page }) });
+  }
+
+  usage(days: number): Observable<AdminUsage> {
+    return this.http.get<AdminUsage>(`${this.base}/usage`, { params: toParams({ days }) });
+  }
+
+  activity(page: number): Observable<AdminActionPage> {
+    return this.http.get<AdminActionPage>(`${this.base}/activity`, { params: toParams({ page }) });
   }
 }

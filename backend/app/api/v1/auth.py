@@ -5,7 +5,8 @@ from fastapi import APIRouter, Cookie, Query, Response, status
 from fastapi.responses import RedirectResponse
 
 from app.api.deps import AppSettings, DbSession, GitHubClient, OptionalUser, SessionCookie
-from app.core.config import Settings
+from app.core.config import Settings, WebApp
+from app.core.errors import AppError
 from app.core.security import (
     OAUTH_STATE_COOKIE,
     OAUTH_STATE_MAX_AGE_SECONDS,
@@ -26,26 +27,40 @@ logger = logging.getLogger("ardiground.auth")
 STATE_COOKIE_PATH = "/api/v1/auth/github"
 
 
-def _login_redirect(settings: Settings, error: str) -> RedirectResponse:
+def _base_url(settings: Settings, web_app: WebApp) -> str:
+    return settings.base_url_for(web_app) or settings.public_base_url.rstrip("/")
+
+
+def _login_redirect(settings: Settings, error: str, web_app: WebApp = "web") -> RedirectResponse:
     response = RedirectResponse(
-        f"{settings.public_base_url}/login?error={error}", status.HTTP_303_SEE_OTHER
+        f"{_base_url(settings, web_app)}/login?error={error}", status.HTTP_303_SEE_OTHER
     )
     response.delete_cookie(OAUTH_STATE_COOKIE, path=STATE_COOKIE_PATH)
     return response
 
 
 @router.get("/github/login", include_in_schema=False)
-def github_login(settings: AppSettings, github: GitHubClient) -> RedirectResponse:
+def github_login(
+    settings: AppSettings, github: GitHubClient, app: WebApp = "web"
+) -> RedirectResponse:
+    """Starts GitHub sign-in for the web app (default) or the backoffice (?app=backoffice)."""
+    if app == "backoffice" and settings.base_url_for("backoffice") is None:
+        raise AppError(
+            status.HTTP_404_NOT_FOUND,
+            "backoffice_not_configured",
+            "The backoffice address isn't set on this server (BACKOFFICE_BASE_URL).",
+        )
     if not settings.github_configured:
-        return _login_redirect(settings, "github_not_configured")
+        return _login_redirect(settings, "github_not_configured", app)
     state = new_token()
     verifier = new_pkce_verifier()
     response = RedirectResponse(
-        github.authorize_url(state, pkce_challenge(verifier)), status.HTTP_303_SEE_OTHER
+        github.authorize_url(state, pkce_challenge(verifier), _base_url(settings, app)),
+        status.HTTP_303_SEE_OTHER,
     )
     response.set_cookie(
         OAUTH_STATE_COOKIE,
-        sign_state(settings, state, verifier),
+        sign_state(settings, state, verifier, app),
         max_age=OAUTH_STATE_MAX_AGE_SECONDS,
         httponly=True,
         secure=settings.cookie_secure,
@@ -65,25 +80,32 @@ def github_callback(
     error: Annotated[str | None, Query(max_length=128)] = None,
     state_cookie: Annotated[str | None, Cookie(alias=OAUTH_STATE_COOKIE)] = None,
 ) -> RedirectResponse:
-    verifier = verifier_for_state(settings, state_cookie, state)
-    if verifier is None:
+    checked = verifier_for_state(settings, state_cookie, state)
+    if checked is None:
         return _login_redirect(settings, "invalid_state")
+    verifier, signed_app = checked
+    web_app: WebApp = "backoffice" if signed_app == "backoffice" else "web"
     if error == "access_denied":
-        return _login_redirect(settings, "access_denied")
+        return _login_redirect(settings, "access_denied", web_app)
     if error or not code:
-        return _login_redirect(settings, "github_error")
+        return _login_redirect(settings, "github_error", web_app)
+    base_url = _base_url(settings, web_app)
     try:
-        token = github.exchange_code(code, verifier)
+        token = github.exchange_code(code, verifier, base_url)
         profile = github.get_user(token.access_token)
     except GitHubOAuthError as exc:
         logger.warning("github sign-in failed: %s", exc)
-        return _login_redirect(settings, "github_error")
+        return _login_redirect(settings, "github_error", web_app)
 
     user = upsert_github_user(db, settings, profile, token)
+    if user.disabled_at is not None:
+        db.commit()
+        return _login_redirect(settings, "account_disabled", web_app)
     session_token = create_session(db, settings, user)
     db.commit()
 
-    response = RedirectResponse(f"{settings.public_base_url}/dashboard", status.HTTP_303_SEE_OTHER)
+    landing = f"{base_url}/" if web_app == "backoffice" else f"{base_url}/dashboard"
+    response = RedirectResponse(landing, status.HTTP_303_SEE_OTHER)
     response.delete_cookie(OAUTH_STATE_COOKIE, path=STATE_COOKIE_PATH)
     response.set_cookie(
         SESSION_COOKIE,

@@ -50,14 +50,15 @@ def pkce_challenge(verifier: str) -> str:
     return base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
 
 
-def sign_state(settings: Settings, state: str, verifier: str) -> str:
-    return _state_serializer(settings).dumps({"state": state, "verifier": verifier})
+def sign_state(settings: Settings, state: str, verifier: str, web_app: str = "web") -> str:
+    """The sign-in cookie: the state, the PKCE verifier and which web app started sign-in."""
+    return _state_serializer(settings).dumps({"state": state, "verifier": verifier, "app": web_app})
 
 
 def verifier_for_state(
     settings: Settings, signed_cookie: str | None, returned_state: str
-) -> str | None:
-    """Return the PKCE verifier if the callback's state matches the cookie, otherwise None."""
+) -> tuple[str, str] | None:
+    """The PKCE verifier and web app if the callback's state matches the cookie, else None."""
     if not signed_cookie or not returned_state:
         return None
     try:
@@ -68,4 +69,5 @@ def verifier_for_state(
         return None
     if not secrets.compare_digest(str(payload["state"]), returned_state):
         return None
-    return str(payload["verifier"])
+    web_app = "backoffice" if payload.get("app") == "backoffice" else "web"
+    return str(payload["verifier"]), web_app

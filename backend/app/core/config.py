@@ -1,13 +1,18 @@
 """Environment-based settings. Secrets have no defaults: a missing secret is a startup error."""
 
+import re
 from functools import lru_cache
 from typing import Annotated, Literal
+from urllib.parse import urlsplit
 
 from cryptography.fernet import Fernet
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 GITHUB_WEB_BASE = "https://github.com"
+
+# The browser apps that sign people in through this API.
+WebApp = Literal["web", "backoffice"]
 GITHUB_API_BASE = "https://api.github.com"
 
 
@@ -21,6 +26,9 @@ class Settings(BaseSettings):
 
     public_base_url: str = "http://localhost:4200"
     allowed_origins: Annotated[list[str], NoDecode] = ["http://localhost:4200"]
+    # The backoffice web app's address, when it is deployed. Its writes are trusted and
+    # GitHub sign-in can start and finish there. Unset, nobody can sign in to the backoffice.
+    backoffice_base_url: str | None = None
 
     github_client_id: str = ""
     github_client_secret: SecretStr = SecretStr("")
@@ -57,8 +65,10 @@ class Settings(BaseSettings):
     @field_validator("allowed_origins", "hardware_reviewers", mode="before")
     @classmethod
     def split_origins(cls, value: object) -> object:
+        # Commas are the documented separator; semicolons and spaces are accepted too, since
+        # they are easy to type into a hosting dashboard by mistake.
         if isinstance(value, str):
-            return [origin.strip() for origin in value.split(",") if origin.strip()]
+            return [item for item in re.split(r"[,;\s]+", value) if item]
         return value
 
     @field_validator("token_encryption_key")
@@ -72,11 +82,34 @@ class Settings(BaseSettings):
         if self.environment == "production":
             if not self.public_base_url.startswith("https://"):
                 raise ValueError("PUBLIC_BASE_URL must use https in production")
+            if self.backoffice_base_url and not self.backoffice_base_url.startswith("https://"):
+                raise ValueError("BACKOFFICE_BASE_URL must use https in production")
             if (self.github_web_base, self.github_api_base) != (GITHUB_WEB_BASE, GITHUB_API_BASE):
                 raise ValueError("GitHub endpoints cannot be overridden in production")
             if self.anthropic_base_url is not None:
                 raise ValueError("The Anthropic endpoint cannot be overridden in production")
         return self
+
+    @property
+    def trusted_origins(self) -> frozenset[str]:
+        """Origins allowed to send writes: ALLOWED_ORIGINS plus the web app's own address.
+
+        Compared as scheme://host[:port] in lower case, so a trailing slash or path in the
+        setting doesn't lock the web app out of its own API.
+        """
+        return frozenset(
+            origin
+            for origin in map(
+                origin_of,
+                [self.public_base_url, self.backoffice_base_url or "", *self.allowed_origins],
+            )
+            if origin
+        )
+
+    def base_url_for(self, web_app: WebApp) -> str | None:
+        """Where a web app lives, without a trailing slash; None for an undeployed backoffice."""
+        url = self.backoffice_base_url if web_app == "backoffice" else self.public_base_url
+        return url.strip().rstrip("/") if url else None
 
     @property
     def cookie_secure(self) -> bool:
@@ -93,6 +126,14 @@ class Settings(BaseSettings):
             if self.database_url.startswith(prefix):
                 return "postgresql+psycopg://" + self.database_url[len(prefix) :]
         return self.database_url
+
+
+def origin_of(url: str) -> str | None:
+    """The scheme://host[:port] part of a URL, in lower case; None if it isn't http(s)."""
+    parts = urlsplit(url.strip())
+    if parts.scheme.lower() not in ("http", "https") or not parts.netloc:
+        return None
+    return f"{parts.scheme}://{parts.netloc}".lower()
 
 
 @lru_cache

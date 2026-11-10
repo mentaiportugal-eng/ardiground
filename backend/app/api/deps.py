@@ -34,4 +34,15 @@ def get_current_user(user: OptionalUser) -> User:
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+def get_admin_user(user: CurrentUser) -> User:
+    if not user.is_admin:
+        raise AppError(
+            status.HTTP_403_FORBIDDEN, "admin_only", "Only admins can open the backoffice."
+        )
+    return user
+
+
+AdminUser = Annotated[User, Depends(get_admin_user)]
 GitHubClient = Annotated[GitHubOAuthClient, Depends(get_github_client)]

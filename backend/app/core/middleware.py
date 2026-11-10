@@ -44,7 +44,7 @@ def configure_logging() -> None:
 
 def register_middleware(app: FastAPI, settings: Settings) -> None:
     limiter = FixedWindowLimiter()
-    allowed_origins = set(settings.allowed_origins)
+    trusted_origins = settings.trusted_origins
 
     @app.middleware("http")
     async def guard_requests(request: Request, call_next: Next) -> Response:
@@ -62,7 +62,7 @@ def register_middleware(app: FastAPI, settings: Settings) -> None:
             response = JSONResponse(
                 status_code=429, content=error_body("rate_limited", "Too many requests.")
             )
-        elif request.method in UNSAFE_METHODS and origin and origin not in allowed_origins:
+        elif request.method in UNSAFE_METHODS and origin and origin.lower() not in trusted_origins:
             # Session cookies are SameSite=Lax; this rejects any cross-origin write outright.
             response = JSONResponse(
                 status_code=403, content=error_body("forbidden_origin", "Origin not allowed.")

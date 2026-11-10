@@ -1,0 +1,13 @@
+{
+  "framework": null,
+  "installCommand": "cd ../.. && npm ci",
+  "buildCommand": "cd ../.. && npx ng build backoffice --output-path projects/backoffice/dist",
+  "outputDirectory": "dist/browser",
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "https://ardiground-api.vercel.app/api/:path*" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ],
+  "headers": [
+    { "source": "/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }] }
+  ]
+}

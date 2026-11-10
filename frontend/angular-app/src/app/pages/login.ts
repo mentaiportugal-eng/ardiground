@@ -8,6 +8,7 @@ const ERRORS: Record<string, string> = {
   github_error: 'GitHub could not complete the sign-in. Please try again.',
   github_not_configured: 'GitHub sign-in is not configured on this server yet.',
   session_expired: 'Your session expired. Please sign in again.',
+  account_disabled: 'This account has been disabled. Contact an Ardiground admin if you think this is a mistake.',
 };
 
 /** The four steps of the sketch and the hand-drawn arrows between them. */

@@ -63,6 +63,8 @@ def main() -> None:
 
     server = start_postgres(data_dir / "postgres")
     env = {**os.environ, "DATABASE_URL": server.get_uri(), **dev_secrets(data_dir)}
+    # The backoffice app's dev server (`npx ng serve backoffice` in frontend/angular-app).
+    env.setdefault("BACKOFFICE_BASE_URL", "http://localhost:4400")
     local_cli = BACKEND / ".tools" / "arduino" / "arduino-cli.exe"
     if local_cli.exists():
         env.setdefault("ARDUINO_CLI_PATH", str(local_cli))

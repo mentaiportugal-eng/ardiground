@@ -49,6 +49,7 @@ def upsert_github_user(
 def create_session(db: Session, settings: Settings, user: User) -> str:
     """Create a session and return the cookie value; only its hash is persisted."""
     now = datetime.now(UTC)
+    user.last_sign_in_at = now
     db.execute(
         delete(UserSession).where(UserSession.user_id == user.id, UserSession.expires_at <= now)
     )
@@ -72,8 +73,17 @@ def user_for_session(db: Session, token: str | None) -> User | None:
         .where(
             UserSession.token_hash == hash_token(token),
             UserSession.expires_at > datetime.now(UTC),
+            User.disabled_at.is_(None),
         )
     )
+
+
+def revoke_all_sessions(db: Session, user: User) -> int:
+    """End every session the user has, on every device. Returns how many there were."""
+    ended = db.scalars(
+        delete(UserSession).where(UserSession.user_id == user.id).returning(UserSession.id)
+    ).all()
+    return len(ended)
 
 
 def revoke_session(db: Session, token: str | None) -> None:

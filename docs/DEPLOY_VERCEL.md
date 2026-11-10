@@ -2,19 +2,22 @@
 
 Written for whoever sets up and maintains the Vercel deployment.
 
-Ardiground runs as two Vercel projects built from this repository:
+Ardiground runs as three Vercel projects built from this repository:
 
 | Project | Root Directory | What it is |
 | --- | --- | --- |
-| `ardiground-fe` | `frontend/angular-app` | The Angular workspace, served as static files |
+| `ardiground-fe` | `frontend/angular-app` | The web app, served as static files |
+| `ardiground-backoffice` | `frontend/angular-app/projects/backoffice` | The backoffice for admins, a separate Angular app in the same workspace |
 | `ardiground-be` | `backend` | The FastAPI API, as one Python function (`app/main.py`) |
 
-The browser only ever talks to `ardiground-fe`. Its `vercel.json` forwards `/api/*` to `https://ardiground-api.vercel.app`, so the API is on the same origin as the page. That keeps the session cookie first-party, and the GitHub sign-in callback works through the frontend's address.
+The browser never talks to `ardiground-be` directly. Each web app's `vercel.json` forwards `/api/*` to `https://ardiground-api.vercel.app`, so the API is on the same origin as the page. That keeps the session cookie first-party, and GitHub sign-in finishes on the address of the app it started from. Each app has its own session: signing in to one doesn't sign you in to the other.
+
+The backoffice's `vercel.json` installs and builds from the workspace two folders up (`npm ci`, then `ng build backoffice`). In `ardiground-backoffice` → Settings → Build and Deployment, keep **Include files outside the Root Directory** on, and leave the framework preset on **Other**.
 
 ## One-time setup
 
 1. **Root Directory.** In each project, go to Settings → Build and Deployment → Root Directory, and set the path from the table above.
-2. **Backend address.** Check `ardiground-be`'s production domain under Settings → Domains. If it isn't `ardiground-api.vercel.app`, change the `/api` destination in `frontend/angular-app/vercel.json` to match.
+2. **Backend address.** Check `ardiground-be`'s production domain under Settings → Domains. If it isn't `ardiground-api.vercel.app`, change the `/api` destination in both `frontend/angular-app/vercel.json` and `frontend/angular-app/projects/backoffice/vercel.json` to match.
 3. **Database.** Add Postgres to `ardiground-be` from the Vercel Marketplace (Neon). Vercel then sets `DATABASE_URL`. Any PostgreSQL 16+ reachable over TLS also works.
 4. **Backend environment variables** (`ardiground-be` → Settings → Environment Variables, Production):
 
@@ -25,21 +28,30 @@ The browser only ever talks to `ardiground-fe`. Its `vercel.json` forwards `/api
    | `SECRET_KEY` | `python -c "import secrets; print(secrets.token_hex(32))"` |
    | `TOKEN_ENCRYPTION_KEY` | `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` |
    | `PUBLIC_BASE_URL` | `https://ardiground-jade.vercel.app` (the frontend's address) |
-   | `ALLOWED_ORIGINS` | `https://ardiground-jade.vercel.app` |
+   | `BACKOFFICE_BASE_URL` | The backoffice's address, for example `https://ardiground-backoffice.vercel.app`. Without it, nobody can sign in to the backoffice |
+   | `ALLOWED_ORIGINS` | Optional. Other sites allowed to send writes. The two addresses above are always allowed |
    | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | From a GitHub OAuth App (next step) |
    | `ANTHROPIC_API_KEY` | A server-side API key. Without it, AI features say they are not configured |
 
    Keep `TOKEN_ENCRYPTION_KEY` safe. Changing it makes stored GitHub tokens unreadable.
-5. **GitHub OAuth App.** In GitHub, go to Settings → Developer settings → OAuth Apps. Set the Homepage URL to the frontend's address, and the callback URL to `https://ardiground-jade.vercel.app/auth/github/callback`.
+5. **GitHub App.** In GitHub, go to Settings → Developer settings → GitHub Apps → the app. Set the Homepage URL to the web app's address. Under **Callback URL**, add one for each web app:
+   - `https://ardiground-jade.vercel.app/auth/github/callback`
+   - `https://<backoffice address>/auth/github/callback`
 6. **Create the tables and load the catalogue.** Vercel doesn't run migrations. Run them from a computer, from `backend/`, with the production values of the variables in step 4 set in the shell:
 
    ```
-   python -m alembic upgrade head
-   python -m app.services.hardware.seed
+   bash scripts/migrate.sh
    ```
 
-   Run the same two commands after any change that adds a migration, **before** that deploy goes live.
-7. Redeploy both projects. To check: `https://ardiground-jade.vercel.app/api/v1/auth/me` should return `401` (reached the API, not signed in), not `404`.
+   It asks for the database URL (use the provider's external URL), then runs `alembic upgrade head` and loads the hardware catalogue. Run it again after any change that adds a migration, **before** that deploy goes live: the new code expects the new columns.
+7. **First admin.** Sign in to the web app or the backoffice once, so your account exists, then from `backend/`:
+
+   ```
+   bash scripts/admin.sh grant <your-github-login>
+   ```
+
+   Then sign in to the backoffice. Anyone who isn't an admin sees a "not an admin" page there, and the API refuses every backoffice request from them. After that, admins grant and remove access for each other on the backoffice's Users tab, and every change is listed under Activity.
+8. Redeploy all three projects. To check: `https://ardiground-jade.vercel.app/api/v1/auth/me` should return `401` (reached the API, not signed in), not `404`.
 
 ## What doesn't work on Vercel yet
 

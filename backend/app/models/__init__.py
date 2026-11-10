@@ -1,3 +1,4 @@
+from app.models.admin import AdminAction
 from app.models.ai import AIUsageEvent, AssistantProposal, ProjectDraft
 from app.models.base import Base
 from app.models.hardware import (
@@ -17,6 +18,7 @@ from app.models.project import FirmwareBuild, Project, ProjectVersion
 from app.models.user import ExternalAccount, User, UserSession
 
 __all__ = [
+    "AdminAction",
     "AIUsageEvent",
     "AssistantProposal",
     "ProjectDraft",

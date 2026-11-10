@@ -17,6 +17,8 @@ from i18n_pt_pt import PT_PT  # noqa: E402
 
 APP = os.path.join(os.path.dirname(HERE), 'src', 'app')
 CORE = os.path.join(APP, 'core')
+# The backoffice is a separate app in this workspace that shares these dictionaries.
+BACKOFFICE = os.path.join(os.path.dirname(HERE), 'projects', 'backoffice', 'src', 'app')
 LITERAL = r"'((?:\\\\'|\\'|[^'\n])*)'"
 
 
@@ -24,18 +26,23 @@ def unescape(text):
     return text.replace("\\\\'", "'").replace("\\'", "'")
 
 
+def source_files():
+    for root in (APP, BACKOFFICE):
+        for directory, _, names in os.walk(root):
+            for name in names:
+                if name.endswith('.ts') and not name.endswith('.spec.ts'):
+                    yield root, os.path.join(directory, name)
+
+
 def template_keys():
     keys = {}
-    for directory, _, names in os.walk(APP):
-        for name in names:
-            if not name.endswith('.ts') or name.endswith('.spec.ts'):
-                continue
-            path = os.path.join(directory, name)
-            source = open(path, encoding='utf-8').read()
-            rel = os.path.relpath(path, APP).replace(os.sep, '/')
-            for pattern in (LITERAL + r'\s*\|\s*t\b', r"i18n\.t\(\s*" + LITERAL, r"\bt\(\s*" + LITERAL):
-                for m in re.finditer(pattern, source):
-                    keys.setdefault(unescape(m.group(1)), rel)
+    for root, path in source_files():
+        source = open(path, encoding='utf-8').read()
+        prefix = '' if root == APP else 'backoffice/'
+        rel = prefix + os.path.relpath(path, root).replace(os.sep, '/')
+        for pattern in (LITERAL + r'\s*\|\s*t\b', r"i18n\.t\(\s*" + LITERAL, r"\bt\(\s*" + LITERAL):
+            for m in re.finditer(pattern, source):
+                keys.setdefault(unescape(m.group(1)), rel)
     return keys
 
 
