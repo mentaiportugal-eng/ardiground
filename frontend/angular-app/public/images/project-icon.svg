@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 104 98" fill="none" stroke="#ffd60a" stroke-linecap="round" stroke-linejoin="round">
+  <!-- The project icon: a folder holding a card with a microchip and three traces. No glow. -->
+  <!-- Folder -->
+  <path stroke-width="5" d="M10 94H94a8 8 0 0 0 8-8V29a8 8 0 0 0-8-8H50L41 12H10a8 8 0 0 0-8 8V86a8 8 0 0 0 8 8Z" />
+  <!-- Card inside the folder -->
+  <rect stroke-width="4" x="19" y="32" width="68" height="52" rx="8" />
+  <!-- Microchip and its pins -->
+  <rect stroke-width="3.2" x="35" y="51" width="19" height="18" rx="2.5" />
+  <path stroke-width="3.2" d="M38.5 44v7M44.5 44v7M50.5 44v7M38.5 69v7M44.5 69v7M50.5 69v7M28 55h7M28 60h7M28 65h7M54 56h4M54 64h4" />
+  <!-- Traces to the pads -->
+  <path stroke-width="3.2" d="M58 56l9-9h5.5M58 64h3l7.5-6.5h5M58 64l7 8.5h7.5" />
+  <circle stroke-width="3.2" cx="75.8" cy="47" r="3.3" />
+  <circle stroke-width="3.2" cx="77.8" cy="57.5" r="3.3" />
+  <circle stroke-width="3.2" cx="75.8" cy="72.5" r="3.3" />
+</svg>
