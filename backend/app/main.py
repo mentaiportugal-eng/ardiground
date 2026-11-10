@@ -71,9 +71,15 @@ def misconfigured_app(problems: list[str]) -> FastAPI:
     return app
 
 
-try:
-    app = create_app()
-except ValidationError as exc:
-    _problems = describe_settings_errors(exc)
-    logging.getLogger("ardiground").error("settings are invalid: %s", "; ".join(_problems))
-    app = misconfigured_app(_problems)
+def build_app() -> FastAPI:
+    try:
+        return create_app()
+    except ValidationError as exc:
+        problems = describe_settings_errors(exc)
+        logging.getLogger("ardiground").error("settings are invalid: %s", "; ".join(problems))
+        return misconfigured_app(problems)
+
+
+# One unindented, top-level assignment: Vercel finds the entrypoint by reading this file
+# without running it, and doesn't see an `app` assigned inside a block.
+app: FastAPI = build_app()
