@@ -18,6 +18,7 @@ from app.circuit.schemas.circuit import (
     CircuitStatus,
     PowerSummary,
 )
+from app.circuit.services.electrical_rules import Wire, check_electrical
 from app.circuit.services.schematic_generator import build_nets, pin_assignments
 from app.schemas.project_spec import BOARD_INSTANCE_ID, ProjectSpec
 from app.services.hardware.compatibility import (
@@ -56,6 +57,8 @@ class _End:
     pin: str
     kind: str | None
     part: PartFacts
+    optional: bool = False
+    adc: bool | None = None
 
     @property
     def label(self) -> str:
@@ -318,6 +321,7 @@ def validate_circuit(spec: ProjectSpec, facts: Mapping[str, PartFacts]) -> Circu
     profile = PROFILES.get(board.slug)
     uses: dict[str, list[tuple[int, _End]]] = defaultdict(list)
     connected: set[tuple[str, int, str]] = set()
+    wires: list[Wire] = []
 
     def resolve(index: int, instance_id: str, unit: int, pin_name: str) -> _End | None:
         if instance_id == BOARD_INSTANCE_ID:
@@ -334,7 +338,7 @@ def validate_circuit(spec: ProjectSpec, facts: Mapping[str, PartFacts]) -> Circu
         if unit >= quantity:
             report.add("pins", "error", f"{part.name} has no unit #{unit + 1}.", [part.slug], index)
             return None
-        return _End(instance_id, unit, pin_name, pin.kind, part)
+        return _End(instance_id, unit, pin_name, pin.kind, part, pin.optional, pin.adc)
 
     for index, connection in enumerate(spec.connections):
         ends = [
@@ -362,14 +366,45 @@ def validate_circuit(spec: ProjectSpec, facts: Mapping[str, PartFacts]) -> Circu
         )
         uses[board_end.pin].append((index, part_end))
         _check_pair(index, board_end, part_end, profile, report)
+        wires.append(
+            Wire(
+                index=index,
+                board_pin=board_end.pin,
+                board_kind=board_end.kind,
+                board_adc=board_end.adc,
+                instance_id=part_end.instance_id,
+                unit=part_end.unit,
+                part_pin=part_end.pin,
+                part_kind=part_end.kind,
+                part_optional=part_end.optional,
+                part=part_end.part,
+            )
+        )
 
     _check_conflicts(uses, board, report)
     _check_completeness(spec, facts, connected, report)
+    check_electrical(
+        board,
+        wires,
+        lambda group, severity, message, slugs, connection, code: report.add(
+            group, severity, message, slugs, connection, code
+        ),
+    )
+    # Parts whose wiring was found to exceed a signal level already have the precise finding;
+    # the general "confirm signal levels" note would only repeat it.
+    over_voltage = {
+        slug
+        for check in report.checks
+        if check.code == "signal_level" and check.severity == "error"
+        for slug in check.slugs
+    }
     selection = validate_selection(
         board, [SelectedPart(facts[c.slug], c.quantity) for c in spec.components]
     )
     for check in selection.checks:
         group = _SELECTION_GROUPS.get(check.code)
+        if check.code == "logic_level" and set(check.slugs) <= over_voltage:
+            continue
         if group is not None:
             report.add(group, check.severity, check.message, check.slugs, code=check.code)
 

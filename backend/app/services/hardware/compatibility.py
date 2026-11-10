@@ -62,6 +62,8 @@ class PinFact:
     name: str
     kind: str | None
     optional: bool = False
+    # Board pins: whether the pin can read analog values (has an ADC channel). None: not recorded.
+    adc: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -111,7 +113,7 @@ def facts_from_component(component: Component) -> PartFacts:
         specs={
             s.key: SpecFact(s.value, s.numeric_min, s.numeric_max) for s in component.specifications
         },
-        pins=tuple(PinFact(p.name, p.kind, p.optional) for p in component.pins),
+        pins=tuple(PinFact(p.name, p.kind, p.optional, p.adc) for p in component.pins),
         mechanical=component.mechanical,
         model_url=component.model_url,
     )

@@ -78,3 +78,4 @@
 - `ng test` can time out on its very first run on a cold machine while jsdom loads. The next run passes.
 - Starlette warns that `httpx` in its test client is deprecated in favour of `httpx2`. Harmless for now.
 - [ ] Organization projects: let members see and edit projects shared with their organization (accounts and plans exist; projects are still personal)
+- [ ] Catalogue values the electrical checks need but don't have yet, each with a cited source: per-pin current limits (`ioh`) for the Uno, Mega and Nano (ATmega datasheets), and rail current limits (`rail_5v_current`, `rail_3v3_current`) for every board. Until then those checks report "unknown"

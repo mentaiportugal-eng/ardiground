@@ -1,6 +1,7 @@
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from app.circuit.services.circuit_validator import validate_circuit
 from app.firmware.services.firmware_validator import validate_firmware
 from app.project.examples import EXAMPLES, build_example_spec, slugs_of
 from app.services.hardware.compatibility import load_catalogue_facts
@@ -16,6 +17,10 @@ def test_every_example_is_wired_and_its_code_matches(db: Session) -> None:
         assert spec.connections, example.id
         report = validate_firmware(spec, facts)
         assert report.status == "valid", (example.id, report.checks)
+        # The examples' wiring stays inside every part's electrical limits.
+        circuit = validate_circuit(spec, facts)
+        errors = [c.message for c in circuit.checks if c.severity == "error"]
+        assert errors == [], (example.id, errors)
 
 
 def test_examples_can_be_listed_and_filtered(client: TestClient) -> None:

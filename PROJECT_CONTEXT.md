@@ -18,6 +18,7 @@ Read this first in a new work session. Keep it current.
 - Provider tokens never reach the browser.
 - Runtime AI uses a server-side API key only. Never route app requests through a personal Claude subscription, Claude.ai login or Claude Code.
 - A language model recommends hardware; deterministic code decides whether it is compatible (`backend/app/services/hardware/compatibility.py`).
+- The wiring is checked against each part's datasheet limits (`backend/app/circuit/services/electrical_rules.py`): signal levels per wire, current drawn from a GPIO pin, analog signals on ADC pins, rails shorted together or to ground, and rail current. A check is `unknown`, never a pass, when the catalogue lacks the value.
 - A feature is done when its user journey has run, not when its page exists.
 
 **Development environment:** Docker, Redis, arduino-cli and OpenSCAD were not installed on the original development machine. `backend/scripts/dev_local.py` runs real PostgreSQL through the `pgserver` package instead.
