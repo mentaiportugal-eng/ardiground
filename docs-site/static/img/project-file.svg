@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 88 104" fill="none">
+  <!-- The .ardg file icon: a page with a folded corner, a microchip wired to three pads, and the
+       extension. Dark page and yellow lines, so it reads on light and dark backgrounds alike.
+       The same drawing is desktop/assets/ardg.svg (the Explorer icon for .ardg files). -->
+  <path d="M12 4h48l22 22v70a6 6 0 0 1-6 6H12a6 6 0 0 1-6-6V10a6 6 0 0 1 6-6Z" fill="#00263b" stroke="#ffd60a" stroke-width="3.5" stroke-linejoin="round" />
+  <path d="M60 4v16a6 6 0 0 0 6 6h16" fill="#0f3d55" stroke="#ffd60a" stroke-width="3.5" stroke-linejoin="round" />
+  <g stroke="#ffd60a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="24" y="38" width="20" height="20" rx="3" />
+    <path d="M29 38v-6M34 38v-6M39 38v-6M29 58v6M34 58v6M39 58v6M24 43h-6M24 48h-6M24 53h-6" />
+    <path d="M44 43l8-8h6.5M44 48h16M44 53l8 8h6.5" />
+    <circle cx="62.5" cy="35" r="3.6" />
+    <circle cx="64" cy="48" r="3.6" />
+    <circle cx="62.5" cy="61" r="3.6" />
+  </g>
+  <rect x="15" y="74" width="58" height="17" rx="4" fill="#ffd60a" />
+  <text x="44" y="87" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-weight="800" font-size="12.5" letter-spacing="1" fill="#00263b">ARDG</text>
+</svg>

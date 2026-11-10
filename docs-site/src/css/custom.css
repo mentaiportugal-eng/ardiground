@@ -1,0 +1,297 @@
+/*
+ * Ardiground's design system, for the docs. The tokens are copied from the app
+ * (frontend/angular-app/src/styles.scss): keep the two in step. Docusaurus's own theme (Infima)
+ * is set from them, and a few parts get the app's hand-drawn details.
+ */
+@import '@fontsource-variable/inter/index.css';
+@import '@fontsource-variable/jetbrains-mono/index.css';
+@import '@fontsource/kalam/400.css';
+@import '@fontsource/kalam/700.css';
+
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* App tokens */
+  --deep-space: #003049;
+  --flag-red: #d62828;
+  --tangerine: #f77f00;
+  --sunflower: #fcbf49;
+  --vanilla: #eae2b7;
+  --bg: var(--deep-space);
+  --bg-2: #00263b;
+  --surface: #0f3d55;
+  --surface-2: #1d4a5e;
+  --ink: #00263b;
+  --border: rgb(234 226 183 / 24%);
+  --border-strong: rgb(234 226 183 / 46%);
+  --text: var(--vanilla);
+  --text-2: rgb(234 226 183 / 80%);
+  --text-3: rgb(234 226 183 / 64%);
+  --accent-dim: rgb(247 127 0 / 16%);
+  --danger-ink: #e78f7c;
+  --sans: 'Inter Variable', system-ui, sans-serif;
+  --mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --hand: 'Kalam', 'Segoe Print', cursive;
+  --radius: 10px 4px 9px 5px / 5px 9px 4px 10px;
+  --radius-lg: 18px 7px 22px 8px / 8px 20px 7px 18px;
+  --ease: cubic-bezier(0.22, 0.8, 0.3, 1);
+  --squiggle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='6' viewBox='0 0 40 6'%3E%3Cpath d='M0 3c5-3 10-3 15 0s10 3 15 0 7-3 10-1.5' fill='none' stroke='%23eae2b7' stroke-opacity='.35' stroke-width='1.4'/%3E%3C/svg%3E");
+
+  /* Infima, Docusaurus's theme, from the tokens */
+  --ifm-color-primary: #f77f00;
+  --ifm-color-primary-dark: #de7200;
+  --ifm-color-primary-darker: #d26c00;
+  --ifm-color-primary-darkest: #ad5900;
+  --ifm-color-primary-light: #ff8c12;
+  --ifm-color-primary-lighter: #ff931f;
+  --ifm-color-primary-lightest: #ffa545;
+  --ifm-background-color: var(--bg);
+  --ifm-background-surface-color: var(--bg-2);
+  --ifm-font-color-base: var(--text);
+  --ifm-font-color-secondary: var(--text-2);
+  --ifm-heading-color: var(--vanilla);
+  --ifm-font-family-base: var(--sans);
+  --ifm-font-family-monospace: var(--mono);
+  --ifm-heading-font-family: var(--hand);
+  --ifm-heading-font-weight: 700;
+  --ifm-font-size-base: 15px;
+  --ifm-line-height-base: 1.65;
+  --ifm-link-color: var(--sunflower);
+  --ifm-link-hover-color: var(--tangerine);
+  --ifm-color-emphasis-100: var(--surface);
+  --ifm-color-emphasis-200: var(--surface-2);
+  --ifm-color-emphasis-300: var(--border-strong);
+  --ifm-toc-border-color: var(--border);
+  --ifm-hr-border-color: var(--border);
+  --ifm-table-border-color: var(--border);
+  --ifm-table-stripe-background: rgb(234 226 183 / 3%);
+  --ifm-table-head-background: var(--bg-2);
+  --ifm-code-background: var(--bg-2);
+  --ifm-code-font-size: 88%;
+  --ifm-code-border-radius: 5px;
+  --ifm-pre-background: var(--bg-2);
+  --ifm-navbar-background-color: var(--bg-2);
+  --ifm-navbar-link-color: var(--text-2);
+  --ifm-navbar-link-hover-color: var(--vanilla);
+  --ifm-navbar-height: 3.9rem;
+  --ifm-footer-background-color: var(--bg-2);
+  --ifm-footer-link-color: var(--text-2);
+  --ifm-footer-title-color: var(--vanilla);
+  --ifm-menu-color: var(--text-2);
+  --ifm-menu-color-active: var(--ink);
+  --ifm-menu-color-background-active: var(--tangerine);
+  --ifm-menu-color-background-hover: var(--surface);
+  --ifm-card-background-color: var(--surface);
+  --ifm-global-radius: 10px;
+  --ifm-alert-border-radius: 10px 4px 9px 5px / 5px 9px 4px 10px;
+  --docusaurus-highlighted-code-line-bg: rgb(247 127 0 / 14%);
+  --docusaurus-collapse-button-bg: transparent;
+  --docusaurus-collapse-button-bg-hover: var(--surface);
+}
+
+/* The page: the app's deep blue with its light paper grain. */
+html,
+body {
+  background: var(--bg);
+}
+
+::selection {
+  background: var(--sunflower);
+  color: var(--ink);
+}
+
+:root {
+  caret-color: var(--tangerine);
+}
+
+/* Headings in the hand font, like the app's titles. */
+.markdown h1,
+.markdown h2,
+.markdown h3,
+h1,
+h2 {
+  font-family: var(--hand);
+  letter-spacing: 0;
+}
+
+.markdown h1 {
+  font-size: 2.6rem;
+}
+
+.markdown h2 {
+  padding-bottom: 6px;
+  background: var(--squiggle) left bottom repeat-x;
+}
+
+.markdown h4,
+.markdown h5,
+.markdown h6 {
+  font-family: var(--sans);
+}
+
+/* Navbar and footer sit on the darker blue with a squiggle edge. */
+.navbar {
+  border-bottom: 0;
+  box-shadow: none;
+  background: var(--bg-2) var(--squiggle) left bottom repeat-x;
+}
+
+.navbar__title {
+  font: 700 23px/1 var(--hand);
+  color: var(--vanilla);
+}
+
+.navbar__link--active {
+  color: var(--tangerine);
+}
+
+.footer {
+  border-top: 1.5px solid var(--border);
+}
+
+/* Sidebar items: the app's menu, Tangerine when active. */
+.menu__link {
+  border-radius: var(--radius);
+  font-size: 14px;
+}
+
+.menu__link--active:not(.menu__link--sublist) {
+  font-weight: 650;
+}
+
+.menu__list-item-collapsible:hover {
+  background: var(--surface);
+}
+
+.theme-doc-sidebar-container {
+  border-right: 1.5px solid var(--border) !important;
+}
+
+/* Code: the app's editor colours. */
+code {
+  border: 1px solid var(--border);
+  color: var(--vanilla);
+}
+
+pre code,
+.prism-code {
+  border: 0;
+}
+
+div[class*='codeBlockContainer'] {
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: none;
+}
+
+/* Tables and admonitions as the app's panels. */
+.markdown table {
+  display: table;
+  width: 100%;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+}
+
+.markdown table th {
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+.alert {
+  border: 1.5px solid var(--border);
+  border-left-width: 5px;
+  background: var(--bg-2);
+  color: var(--text);
+}
+
+.alert--info { border-left-color: #38bdf8; }
+.alert--success { border-left-color: #22c55e; }
+.alert--warning { border-left-color: var(--sunflower); }
+.alert--danger { border-left-color: var(--flag-red); }
+
+/* Keyboard keys, as in the app's Settings. */
+kbd {
+  padding: 1px 7px;
+  border: 1.5px solid var(--border-strong);
+  border-bottom-width: 3px;
+  border-radius: 6px;
+  background: var(--bg-2);
+  box-shadow: none;
+  color: var(--vanilla);
+  font: 600 12px var(--mono);
+}
+
+/* Pagination and cards, with the app's uneven corners. */
+.pagination-nav__link,
+.card {
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.pagination-nav__link:hover {
+  border-color: var(--tangerine);
+}
+
+/* Search box and inputs. */
+.navbar__search-input {
+  background: var(--bg);
+  border: 1.5px solid var(--border);
+  color: var(--text);
+}
+
+/* Scrollbars: the app's slim vanilla thumb. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 2.5px solid transparent;
+  border-radius: 10px;
+  background: rgb(234 226 183 / 26%) padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgb(234 226 183 / 48%);
+}
+
+/* Buttons on the home page: the app's sticker buttons. */
+.button {
+  border-radius: var(--radius);
+  font-family: var(--sans);
+  font-weight: 650;
+}
+
+.button--primary {
+  border: 1.5px solid var(--ink);
+  background: var(--tangerine);
+  color: var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.button--primary:hover {
+  background: #ff8c12;
+  color: var(--ink);
+}
+
+.button--secondary {
+  border: 1.5px solid var(--border-strong);
+  background: transparent;
+  color: var(--vanilla);
+}
+
+.button--secondary:hover {
+  border-color: var(--tangerine);
+  background: transparent;
+  color: var(--tangerine);
+}

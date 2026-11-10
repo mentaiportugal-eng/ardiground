@@ -2,7 +2,7 @@
 
 Written for whoever sets up and maintains the Vercel deployment.
 
-Ardiground runs as four Vercel projects built from this repository:
+Ardiground runs as five Vercel projects built from this repository:
 
 | Project | Root Directory | What it is |
 | --- | --- | --- |
@@ -10,10 +10,13 @@ Ardiground runs as four Vercel projects built from this repository:
 | `ardiground-backoffice` | `frontend/angular-app/projects/backoffice` | The backoffice for admins, a separate Angular app in the same workspace |
 | `ardiground-be` | `backend` | The FastAPI API, as one Python function (`app/main.py`) |
 | `ardiground-compiler` | `compiler` | The compile service: arduino-cli in a Docker image, with no secrets. See [compiler/README.md](../compiler/README.md) |
+| `ardiground-docs` | `docs-site` | The documentation site (Docusaurus): the user guide, plus these developer docs. See [docs-site/README.md](../docs-site/README.md) |
 
 The browser never talks to `ardiground-be` directly. Each web app's `vercel.json` forwards `/api/*` to `https://ardiground-api.vercel.app`, so the API is on the same origin as the page. That keeps the session cookie first-party. Each app has its own session: signing in to one doesn't sign you in to the other. The web app signs in with GitHub; the backoffice signs in with a username and password.
 
 The backoffice's `vercel.json` installs and builds from the workspace two folders up (`npm ci`, then `ng build backoffice`). In `ardiground-backoffice` → Settings → Build and Deployment, keep **Include files outside the Root Directory** on, and leave the framework preset on **Other**.
+
+The docs site reads this `docs/` folder, one level above its Root Directory, so `ardiground-docs` also needs **Include files outside the Root Directory** on. Its framework preset is **Docusaurus**.
 
 ## One-time setup
 
