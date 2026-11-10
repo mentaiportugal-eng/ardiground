@@ -1,8 +1,6 @@
 // The Ardiground documentation site.
 //
-// Two sets of docs:
-// - /guide: the user guide, written here in ./guide.
-// - /developers: the repository's ../docs folder, read as it is, so those files have one copy.
+// The user guide, at /guide, written here in ./guide.
 //
 // The look comes from the app's design system (src/css/custom.css): the same colours, fonts and
 // hand-drawn shapes. The site is dark only, like the app.
@@ -22,11 +20,10 @@ const config = {
   projectName: 'ardiground',
   trailingSlash: false,
 
-  // The developer docs link to code and READMEs elsewhere in the repository; those links are
-  // reported, not fatal, so a moved file doesn't stop the site from publishing.
+  // A broken link is reported in the build log, not fatal, so it doesn't stop the site from publishing.
   onBrokenLinks: 'warn',
   markdown: {
-    // .md files are plain Markdown (the existing docs), .mdx files may use components.
+    // .md files are plain Markdown, .mdx files may use components.
     format: 'detect',
     hooks: { onBrokenMarkdownLinks: 'warn' },
   },
@@ -51,20 +48,6 @@ const config = {
     ],
   ],
 
-  plugins: [
-    [
-      '@docusaurus/plugin-content-docs',
-      {
-        id: 'developers',
-        path: '../docs',
-        routeBasePath: 'developers',
-        sidebarPath: './sidebars.developers.js',
-        editUrl: `${repo}/edit/main/docs/`,
-        exclude: ['brand/**'],
-      },
-    ],
-  ],
-
   themeConfig:
     /** @type {import('@docusaurus/preset-classic').ThemeConfig} */
     ({
@@ -75,7 +58,6 @@ const config = {
         logo: { alt: 'Ardiground', src: 'img/logo.svg' },
         items: [
           { type: 'docSidebar', docsPluginId: 'guide', sidebarId: 'guide', position: 'left', label: 'User guide' },
-          { type: 'docSidebar', docsPluginId: 'developers', sidebarId: 'developers', position: 'left', label: 'Developers' },
           { href: 'https://ardiground-jade.vercel.app', label: 'Open Ardiground', position: 'right' },
           { href: repo, label: 'GitHub', position: 'right' },
         ],
@@ -86,7 +68,6 @@ const config = {
             title: 'Docs',
             items: [
               { label: 'User guide', to: '/guide' },
-              { label: 'Developers', to: '/developers/ARCHITECTURE' },
             ],
           },
           {

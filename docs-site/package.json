@@ -2,7 +2,7 @@
   "name": "ardiground-docs",
   "version": "0.1.0",
   "private": true,
-  "description": "The Ardiground documentation site: the user guide, and the developer docs from ../docs.",
+  "description": "The Ardiground documentation site: the user guide.",
   "scripts": {
     "start": "docusaurus start",
     "build": "docusaurus build",

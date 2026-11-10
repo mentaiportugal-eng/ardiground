@@ -11,7 +11,7 @@ const SECTIONS = [
 
 export default function Home() {
   return (
-    <Layout title="Documentation" description="How to use Ardiground, and how it is built.">
+    <Layout title="Documentation" description="How to use Ardiground.">
       <main className={styles.page}>
         <section className={styles.hero}>
           <img src="/img/project-file.svg" alt="" width="88" height="104" className={styles.icon} />
@@ -20,7 +20,7 @@ export default function Home() {
             <p className={styles.lead}>From an electronics idea to working code, circuit, simulation and enclosure, in one workspace.</p>
             <div className={styles.actions}>
               <Link className="button button--primary button--lg" to="/guide">Read the user guide</Link>
-              <Link className="button button--secondary button--lg" to="/developers/ARCHITECTURE">For developers</Link>
+              <Link className="button button--secondary button--lg" href="https://ardiground-jade.vercel.app">Open Ardiground</Link>
             </div>
           </div>
         </section>
