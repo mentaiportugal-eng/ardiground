@@ -47,8 +47,8 @@ def organization_out(db: DbSession, member: OrganizationMember) -> OrganizationO
 
 
 @router.get("/plans", response_model=list[PlanOut])
-def plans(db: DbSession, _: CurrentUser) -> Any:
-    """The plans people can pick themselves."""
+def plans(db: DbSession) -> Any:
+    """The plans people can pick themselves. Public: the landing page lists them."""
     return orgs.offered_plans(db)
 
 

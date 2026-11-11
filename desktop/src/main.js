@@ -34,9 +34,18 @@ const t = (key, values) => text(language, key, values);
 let recent = [];
 /** What the workspace last reported: whether a project is open, and its current shortcuts. */
 let state = menuState(null);
-// Where Help leads. Set ARDIGROUND_DOCS_URL to the docs site once it's deployed.
-const DOCS_URL = process.env.ARDIGROUND_DOCS_URL || 'https://github.com/mentaiportugal-eng/ardiground/tree/main/docs-site/guide';
+// Where Help leads: the user guide (docs-site). ARDIGROUND_DOCS_URL overrides it.
+const DOCS_URL = process.env.ARDIGROUND_DOCS_URL || 'https://ardiground-22u8.vercel.app/guide';
 const ISSUES_URL = 'https://github.com/mentaiportugal-eng/ardiground/issues';
+
+/** The server an installer was built for (scripts/set-default-server.js), if any. */
+function builtInServer() {
+  try {
+    return normaliseServer(require('./default-server.json').server);
+  } catch {
+    return null;
+  }
+}
 
 async function loadSettings() {
   try {
@@ -633,7 +642,7 @@ if (!app.requestSingleInstanceLock()) {
     // The workspace needs only the clipboard (for Copy link); every other permission is refused.
     session.defaultSession.setPermissionRequestHandler((_contents, permission, callback) => callback(permission === 'clipboard-sanitized-write'));
     const settings = await loadSettings();
-    server = normaliseServer(process.env.ARDIGROUND_SERVER) ?? normaliseServer(settings.server);
+    server = normaliseServer(process.env.ARDIGROUND_SERVER) ?? normaliseServer(settings.server) ?? builtInServer();
     language = isLanguage(settings.language) ? settings.language : languageFor(app.getPreferredSystemLanguages()[0] ?? app.getLocale());
     recent = Array.isArray(settings.recent) ? settings.recent.filter((item) => typeof item === 'string').slice(0, RECENT_LIMIT) : [];
     links = linked.readLinks(settings.links);

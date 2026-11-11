@@ -14,7 +14,7 @@ const config = {
   title: 'Ardiground Docs',
   tagline: 'From an electronics idea to working code, circuit, simulation and enclosure.',
   favicon: 'img/favicon.ico',
-  url: 'https://ardiground-docs.vercel.app',
+  url: 'https://ardiground-22u8.vercel.app',
   baseUrl: '/',
   organizationName: 'mentaiportugal-eng',
   projectName: 'ardiground',

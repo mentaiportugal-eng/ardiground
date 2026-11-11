@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, choosingGuard, guestGuard } from './core/auth';
+import { authGuard, choosingGuard, guestGuard, landingMatch } from './core/auth';
 import { Shell } from './shell/shell';
 
 export const routes: Routes = [
@@ -27,6 +27,14 @@ export const routes: Routes = [
     path: 'join/:token',
     title: 'Join an organization · Ardiground',
     loadComponent: () => import('./pages/join').then((m) => m.JoinPage),
+  },
+  {
+    // Signed-out visitors: what Ardiground is, its features and plans.
+    path: '',
+    pathMatch: 'full',
+    canMatch: [landingMatch],
+    title: 'Ardiground · From an idea to a working prototype',
+    loadComponent: () => import('./pages/landing').then((m) => m.LandingPage),
   },
   {
     path: '',

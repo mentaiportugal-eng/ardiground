@@ -2,7 +2,8 @@ import { comboOf, ShortcutId, Shortcuts, typingIn } from '../../../core/shortcut
 import { Spinner } from '../../../shared/loading';
 import { RouterLink } from '@angular/router';
 import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, HostListener, inject, OnDestroy, signal, untracked, viewChild } from '@angular/core';
-import { ComponentDetail, ComponentSummary, Connection, ProjectSpec, Severity } from '../../../core/api';
+import { ComponentDetail, ComponentSummary, Connection, HardwareApi, ProjectSpec, Severity } from '../../../core/api';
+import { firstValueFrom } from 'rxjs';
 import { LayoutState } from '../../../core/layout-state';
 import { Icon, IconName } from '../../../shared/icon';
 import { AssistantStore } from '../assistant-store';
@@ -359,7 +360,34 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
                   </button>
                 }
               </div>
-            } @empty { <p class="small faint">{{ 'No parts match.' | t }}</p> }
+            } @empty { <p class="small faint">{{ 'No parts ready to wire match.' | t }}</p> }
+
+            <!-- The rest of the catalogue: listed so people can find a part, but not addable until
+                 its pins and electrical limits are verified from a source. -->
+            @if (otherTotal() > 0) {
+              <div class="others-head" data-testid="other-parts">
+                <h3>{{ 'Not ready to wire yet' | t }} <span class="faint">{{ otherTotal() }}</span></h3>
+                <p class="small faint">{{ "These parts have no verified pinout and electrical limits yet, so circuits using them can't be checked. Open one to see its data, or help verify it." | t }}</p>
+              </div>
+              @for (item of otherParts(); track item.slug) {
+                <div class="item other" [attr.data-other]="item.slug">
+                  <span class="thumb other-thumb" aria-hidden="true"><app-icon name="chip" [size]="22" /></span>
+                  <a class="item-text" [routerLink]="['/hardware', item.slug]" [title]="item.name">
+                    <span class="item-name">{{ item.name }}</span>
+                    <span class="small faint">{{ categoryOf(item) | t }}@if (item.manufacturer) { · {{ item.manufacturer }} }</span>
+                  </a>
+                  <a class="verify small" [routerLink]="['/hardware/contribute']" [queryParams]="{ product: item.slug }"
+                    [title]="'Send its datasheet values, so it can be wired' | t">{{ 'Help verify' | t }}</a>
+                </div>
+              }
+              @if (otherParts().length < otherTotal()) {
+                <button type="button" class="btn more" data-testid="more-parts" [disabled]="loadingOthers()" (click)="loadMoreOthers()">
+                  @if (loadingOthers()) { <app-spinner [size]="14" /> } {{ 'Show more' | t }}
+                </button>
+              }
+            } @else if (loadingOthers()) {
+              <p class="small faint"><app-spinner [size]="13" /> {{ 'Searching the whole catalogue…' | t }}</p>
+            }
           </div>
         </div>
 
@@ -532,6 +560,14 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
     .thumb-3d { display: block; border-radius: 6px; background: #eceee9; pointer-events: none; }
     .item-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
     .item-name { overflow: hidden; font: 700 15px var(--hand); text-overflow: ellipsis; white-space: nowrap; }
+    .others-head { margin-top: 14px; padding-top: 10px; border-top: 1.5px dashed var(--border); }
+    .others-head h3 { margin: 0 0 4px; font-size: 14px; }
+    .others-head p { margin: 0 0 4px; }
+    .other .item-name { color: var(--text-2); }
+    .other a.item-text { text-decoration: none; }
+    .other-thumb { display: grid; place-items: center; width: 58px; height: 44px; border: 1.5px dashed var(--border); border-radius: var(--radius); color: var(--text-3); }
+    .verify { color: var(--sunflower); white-space: nowrap; }
+    .more { align-self: center; margin-top: 10px; }
     .add { display: grid; width: 30px; height: 30px; place-items: center; border: 1.5px solid var(--border-strong); border-radius: 50%; background: none; color: var(--text); cursor: pointer; transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease); }
     .add:hover:not(:disabled) { border-color: var(--tangerine); background: var(--tangerine); color: var(--ink); }
     .add:disabled { cursor: not-allowed; opacity: 0.45; }
@@ -587,6 +623,47 @@ export class CircuitTab implements OnDestroy {
   protected readonly tool = signal<CircuitTool>('select');
   protected readonly selection = signal<Selection>(null);
   protected readonly query = signal('');
+
+  // ---- The rest of the catalogue, searched on the server: parts not ready to wire.
+  private readonly hardware = inject(HardwareApi);
+  protected readonly otherParts = signal<ComponentSummary[]>([]);
+  protected readonly otherTotal = signal(0);
+  protected readonly loadingOthers = signal(false);
+  private otherPage = 1;
+  private otherSearch = 0;
+
+  /** The category to search on the server: one only, else the list filters it here. */
+  private otherCategory(): string | undefined {
+    const categories = FILTERS.find((f) => f.id === this.filter())?.categories ?? [];
+    return categories.length === 1 ? categories[0] : undefined;
+  }
+
+  private async searchOthers(append: boolean): Promise<void> {
+    const ticket = ++this.otherSearch;
+    this.loadingOthers.set(true);
+    try {
+      const page = await firstValueFrom(
+        this.hardware.search({ q: this.query().trim() || undefined, category: this.otherCategory(), ready: false, page: this.otherPage, page_size: 25 }),
+      );
+      if (ticket !== this.otherSearch) return;
+      const categories = FILTERS.find((f) => f.id === this.filter())?.categories ?? [];
+      const items = page.items.filter((c) => !categories.length || categories.includes(c.category));
+      this.otherParts.set(append ? [...this.otherParts(), ...items] : items);
+      this.otherTotal.set(page.total);
+    } catch {
+      if (ticket === this.otherSearch && !append) {
+        this.otherParts.set([]);
+        this.otherTotal.set(0);
+      }
+    } finally {
+      if (ticket === this.otherSearch) this.loadingOthers.set(false);
+    }
+  }
+
+  protected loadMoreOthers(): void {
+    this.otherPage++;
+    void this.searchOthers(true);
+  }
   protected readonly filter = signal('all');
   protected readonly sideOpen = signal(typeof matchMedia === 'undefined' || !matchMedia('(max-width: 1180px)').matches);
   protected readonly dropping = signal(false);
@@ -883,6 +960,18 @@ export class CircuitTab implements OnDestroy {
   });
 
   constructor() {
+    // Search the rest of the catalogue as the library's search and category change.
+    let searchTimer: ReturnType<typeof setTimeout> | undefined;
+    effect((onCleanup) => {
+      this.query();
+      this.filter();
+      untracked(() => {
+        this.otherPage = 1;
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => void this.searchOthers(false), 300);
+      });
+      onCleanup(() => clearTimeout(searchTimer));
+    });
     effect(() => {
       const spec = this.store.spec();
       if (!spec) return;

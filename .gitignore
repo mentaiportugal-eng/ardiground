@@ -18,3 +18,5 @@ backend/.tools/
 
 # Downloaded by desktop/scripts/fetch-arduino-cli.js
 desktop/vendor/
+# Written by desktop/scripts/set-default-server.js for an installer build
+desktop/src/default-server.json

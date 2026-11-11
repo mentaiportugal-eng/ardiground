@@ -2,6 +2,13 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "angular",
   "outputDirectory": "dist/angular-app/browser",
+  "redirects": [
+    {
+      "source": "/download/windows",
+      "destination": "https://github.com/mentaiportugal-eng/ardiground-desktop/releases/latest/download/Ardiground-Setup.exe",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     { "source": "/api/:path*", "destination": "https://ardiground-api.vercel.app/api/:path*" },
     { "source": "/(.*)", "destination": "/index.html" }

@@ -5,11 +5,20 @@ import { expect, Page, test } from '@playwright/test';
  * replaced by scripts/fake_github.py, so the app's complete OAuth code path still runs.
  */
 async function signIn(page: Page): Promise<void> {
+  // Visitors land on the landing page; its Sign in leads to the sign-in page.
   await page.goto('/');
+  await expect(page.getByTestId('landing-plans')).toBeVisible();
+  await page.getByTestId('landing-sign-in').click();
   await expect(page).toHaveURL(/\/login/);
   await page.getByRole('link', { name: 'Continue with GitHub' }).click();
   await expect(page.getByRole('heading', { name: 'Simulated GitHub sign-in' })).toBeVisible();
   await page.locator('#authorize').click();
+  // A new account picks Individual or Enterprise once, first.
+  // The server sends people to /dashboard, and the app moves new accounts on to /welcome.
+  const choose = page.getByTestId('choose-individual');
+  const home = page.getByRole('heading', { name: /Welcome back/ });
+  await expect(choose.or(home)).toBeVisible();
+  if (await choose.isVisible()) await choose.click();
   await expect(page).toHaveURL(/\/dashboard/);
 }
 
@@ -89,8 +98,8 @@ test('sign in, create, edit, reload, browse hardware, sign out', async ({ page }
   // Listed and searchable.
   await page.getByRole('link', { name: 'My Projects' }).first().click();
   const card = page.locator('app-project-card', { hasText: 'Greenhouse monitor v2' });
-  await expect(card).toContainText('ESP32-DevKitC V4');
-  await expect(card).toContainText('5 components');
+  // The tile shows the file; its board and part count are in the tooltip.
+  await expect(card.locator('a.file')).toHaveAttribute('title', /ESP32-DevKitC V4.* · 5 components/);
   await page.getByRole('searchbox').fill('no such project');
   await expect(page.getByText('No matching projects')).toBeVisible();
   await page.getByRole('searchbox').fill('greenhouse');
@@ -126,6 +135,16 @@ test('signing in again shows the persisted project on the dashboard', async ({ p
   await signIn(page);
   await expect(page.locator('app-project-card', { hasText: 'Greenhouse monitor v2' })).toBeVisible();
   await page.screenshot({ path: 'test-results/5-dashboard.png' });
+  // Signed in, the front page is the dashboard rather than the landing page.
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/dashboard/);
+});
+
+test('the landing page lists the features and the plans people can pick', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Everything a project needs' })).toBeVisible();
+  await expect(page.locator('[data-plan]')).toHaveCount(4);
+  await expect(page.locator('[data-plan="team"]')).toContainText('Up to 10 members');
 });
 
 test('the hardware library searches, compares, adds to a project and takes contributions', async ({ page }) => {

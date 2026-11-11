@@ -315,7 +315,8 @@ function filterParams(filter: HardwareFilter): HttpParams {
   let params = new HttpParams();
   for (const [key, value] of Object.entries(filter)) {
     if (Array.isArray(value)) for (const entry of value) params = params.append(key, entry);
-    else if (value !== undefined && value !== '' && value !== false) params = params.set(key, value);
+    // false means "don't filter", except for ready, where false asks for parts not ready to wire.
+    else if (value !== undefined && value !== '' && (value !== false || key === 'ready')) params = params.set(key, value);
   }
   return params;
 }

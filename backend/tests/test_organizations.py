@@ -58,6 +58,13 @@ def test_plans_offered(authed: TestClient) -> None:
     assert plans["enterprise-custom"]["is_custom"] is True
 
 
+def test_plans_are_public(client: TestClient) -> None:
+    # The landing page lists them for people who haven't signed in.
+    answer = client.get("/api/v1/plans")
+    assert answer.status_code == 200
+    assert [p["code"] for p in answer.json()][0] == "individual"
+
+
 def test_creating_an_organization_makes_you_its_owner(authed: TestClient) -> None:
     org = create_org(authed)
     assert org["name"] == "Acme Robotics"

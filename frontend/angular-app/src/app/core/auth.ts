@@ -1,8 +1,9 @@
 import { HttpClient, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { CanActivateFn, Router } from '@angular/router';
+import { CanActivateFn, CanMatchFn, Router } from '@angular/router';
 import { catchError, firstValueFrom, Observable, of, tap, throwError } from 'rxjs';
 import { API, AuthStatus } from './api';
+import { desktopBridge } from './desktop';
 
 const ME_URL = `${API}/auth/me`;
 // A wrong password is a 401 too, but it isn't an expired session.
@@ -65,6 +66,16 @@ export const guestGuard: CanActivateFn = async () => {
   const router = inject(Router);
   const status = await firstValueFrom(auth.load());
   return status?.authenticated ? router.createUrlTree(['/dashboard']) : true;
+};
+
+/**
+ * The landing page at "/", for people who aren't signed in, in a browser. Signed-in people get
+ * their dashboard there, and the desktop app goes straight to signing in.
+ */
+export const landingMatch: CanMatchFn = async () => {
+  if (desktopBridge()) return false;
+  const status = await firstValueFrom(inject(AuthService).load());
+  return !status?.authenticated;
 };
 
 export const sessionExpiredInterceptor: HttpInterceptorFn = (request, next) => {

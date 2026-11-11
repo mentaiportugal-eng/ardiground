@@ -6,7 +6,7 @@ import { expect, Page, test } from '@playwright/test';
 const POMODORO = 'A Pomodoro timer for kids with a colourful display, two buttons and a buzzer.';
 
 async function signIn(page: Page): Promise<void> {
-  await page.goto('/');
+  await page.goto('/login');
   await page.getByRole('link', { name: 'Continue with GitHub' }).click();
   await page.locator('#authorize').click();
   await expect(page).toHaveURL(/\/dashboard/);
@@ -826,7 +826,7 @@ test('run stays on the circuit screen and shows the log', async ({ page }) => {
 
 test('the interface switches between English and both Portuguese variants, and remembers the choice', async ({ page }) => {
   const errors = trackErrors(page);
-  await page.goto('/');
+  await page.goto('/login');
   // Nothing is stored until someone picks a language.
   expect(await page.evaluate(() => JSON.stringify(localStorage))).toBe('{}');
   await page.getByTestId('language').selectOption('pt-PT');
@@ -836,8 +836,13 @@ test('the interface switches between English and both Portuguese variants, and r
   await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR');
   await page.getByRole('link', { name: 'Continuar com o GitHub' }).click();
   await page.locator('#authorize').click();
+  // A new account picks Individual or Enterprise once, first.
+  const choose = page.getByTestId('choose-individual');
+  const projects = page.getByRole('link', { name: 'Meus projetos' });
+  await expect(choose.or(projects).first()).toBeVisible();
+  if (await choose.isVisible()) await choose.click();
   await expect(page).toHaveURL(/\/dashboard/);
-  await expect(page.getByRole('link', { name: 'Meus projetos' })).toBeVisible();
+  await expect(projects.first()).toBeVisible();
   await expect(page).toHaveTitle(/^Início · Ardiground$/);
 
   // Stays Portuguese after a reload, inside a project, and back to English when switched.

@@ -2,5 +2,6 @@
   "framework": "docusaurus-2",
   "installCommand": "npm install",
   "buildCommand": "npm run build",
-  "outputDirectory": "build"
+  "outputDirectory": "build",
+  "cleanUrls": true
 }
