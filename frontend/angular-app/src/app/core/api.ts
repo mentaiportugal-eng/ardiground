@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse, HttpParams, HttpResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
 import type { components } from './schema';
 
 type Schemas = components['schemas'];
@@ -46,6 +46,7 @@ export type ModelRevision = Schemas['ModelRevision'];
 export type ModelComparison = Schemas['ModelComparison'];
 export type Build = Schemas['BuildOut'];
 export type CompileJob = Schemas['CompileJob'];
+export type SimulatorBuild = Schemas['SimulatorBuild'];
 export type CompileJobOut = Schemas['CompileJobOut'];
 export type DesktopBuild = Schemas['DesktopBuild'];
 export type GenerateKind = 'circuit' | 'code' | 'sync';
@@ -145,11 +146,21 @@ export class ProjectsApi {
     return this.http.get(`${API}/projects/${id}/file`, { observe: 'response', responseType: 'blob' });
   }
 
-  /** Opens a `.ardg` file as a new private project. */
-  openFile(file: File): Observable<ProjectDetail> {
+  /**
+   * Opens a `.ardg` file as a new private project. When the person already has that exact
+   * project, the server returns it instead of making a copy (`existing` is then true).
+   */
+  openFile(file: File): Observable<{ project: ProjectDetail; existing: boolean }> {
     const body = new FormData();
     body.append('file', file, file.name);
-    return this.http.post<ProjectDetail>(`${API}/projects/open-file`, body);
+    return this.http
+      .post<ProjectDetail>(`${API}/projects/open-file`, body, { observe: 'response' })
+      .pipe(map((response) => ({ project: response.body!, existing: response.status === 200 })));
+  }
+
+  /** The project as the files of a Wokwi project (a zip), for boards Ardiground can't simulate. */
+  wokwiFiles(id: string): Observable<HttpResponse<Blob>> {
+    return this.http.get(`${API}/projects/${id}/wokwi`, { observe: 'response', responseType: 'blob' });
   }
 
   duplicate(id: string): Observable<ProjectDetail> {
@@ -199,6 +210,11 @@ export class WorkspaceApi {
   /** Records a build the desktop app made, so build status and the Playground see it. */
   recordBuild(projectId: string, build: DesktopBuild): Observable<Build> {
     return this.http.post<Build>(`${API}/projects/${projectId}/firmware/builds`, build);
+  }
+
+  /** The sketch built for the Playground's Arduino-API simulator (boards like the ESP32). */
+  simulate(projectId: string): Observable<SimulatorBuild> {
+    return this.http.post<SimulatorBuild>(`${API}/projects/${projectId}/firmware/simulate`, {});
   }
 
   latestBuild(projectId: string): Observable<Build | null> {
@@ -484,5 +500,27 @@ export class OrganizationsApi {
 
   acceptInvite(token: string): Observable<Organization> {
     return this.http.post<Organization>(`${API}/invites/${encodeURIComponent(token)}/accept`, {});
+  }
+}
+
+export type LibraryInfo = Schemas['LibraryInfo'];
+export type LibrarySearch = Schemas['LibrarySearch'];
+export type ResolvedLibrary = Schemas['ResolvedLibrary'];
+export type LibraryResolution = Schemas['LibraryResolution'];
+export type LibraryDependency = Schemas['LibraryDependency'];
+
+/** Arduino libraries people can add to a project, from the Arduino Library Manager. */
+@Injectable({ providedIn: 'root' })
+export class LibrariesApi {
+  private readonly http = inject(HttpClient);
+  private readonly base = `${API}/libraries`;
+
+  search(query: string): Observable<LibrarySearch> {
+    return this.http.get<LibrarySearch>(`${this.base}/search`, { params: { q: query } });
+  }
+
+  /** The library at that version and everything it needs, each at an exact version. */
+  resolve(name: string, version: string): Observable<LibraryResolution> {
+    return this.http.get<LibraryResolution>(`${this.base}/resolve`, { params: { name, version } });
   }
 }

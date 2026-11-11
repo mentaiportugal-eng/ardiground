@@ -45,6 +45,12 @@ def repack(data: bytes, change: Any) -> bytes:
 def test_a_project_survives_saving_and_opening(authed: TestClient) -> None:
     original = example(authed)
     data = download(authed, original["id"])
+    # Renamed since, so the file is no longer the same project and opens as a new one.
+    renamed = authed.patch(
+        f"{API}/{original['id']}",
+        json={"expected_revision": original["revision"], "name": "Renamed doorbell"},
+    )
+    assert renamed.status_code == 200, renamed.text
     opened = upload(authed, data)
     assert opened.status_code == 201, opened.text
     copy = opened.json()
@@ -52,6 +58,35 @@ def test_a_project_survives_saving_and_opening(authed: TestClient) -> None:
     assert copy["name"] == original["name"]
     assert copy["visibility"] == "private" and copy["revision"] == 1
     assert copy["spec"] == original["spec"]
+
+
+def test_opening_the_same_file_again_makes_no_copy(authed: TestClient) -> None:
+    original = example(authed)
+    data = download(authed, original["id"])
+    # A file of a project you already have opens that project.
+    again = upload(authed, data)
+    assert again.status_code == 200, again.text
+    assert again.json()["id"] == original["id"]
+    # And opening it twice more still gives the same project, not a new copy each time.
+    assert upload(authed, data).json()["id"] == original["id"]
+    names = [p["name"] for p in authed.get(API).json()["items"]]
+    assert names.count(original["name"]) == 1
+
+
+def test_an_edited_file_still_opens_as_a_new_project(authed: TestClient) -> None:
+    original = example(authed)
+
+    def change(entries: dict[str, bytes]) -> None:
+        spec = json.loads(entries["project/spec.json"])
+        spec["requirements"]["summary"] = "Changed in the file"
+        entries["project/spec.json"] = json.dumps(spec).encode()
+        manifest = json.loads(entries["ardiground.json"])
+        manifest["spec"].pop("sha256", None)
+        entries["ardiground.json"] = json.dumps(manifest).encode()
+
+    opened = upload(authed, repack(download(authed, original["id"]), change))
+    assert opened.status_code == 201, opened.text
+    assert opened.json()["id"] != original["id"]
 
 
 def test_the_file_layout(authed: TestClient) -> None:
@@ -156,8 +191,12 @@ def test_a_compression_bomb_is_refused() -> None:
 
 
 def test_unknown_entries_are_ignored_for_forward_compatibility(authed: TestClient) -> None:
+    project = example(authed)
     data = repack(
-        download(authed, example(authed)["id"]),
+        download(authed, project["id"]),
         lambda e: e.update({"future/extra.bin": b"\x00" * 10}),
     )
-    assert upload(authed, data).status_code == 201
+    opened = upload(authed, data)
+    # It opens: the extra entry is ignored, so it's the same project as before.
+    assert opened.status_code == 200, opened.text
+    assert opened.json()["id"] == project["id"]

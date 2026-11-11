@@ -17,6 +17,21 @@ contextBridge.exposeInMainWorld('ardigroundDesktop', {
   info: () => ipcRenderer.invoke('ardiground:info'),
   /** Tells the app the workspace's language ('en', 'pt-BR' or 'pt-PT'), so its menu matches. */
   setLanguage: (language) => ipcRenderer.invoke('ardiground:set-language', language),
+  /** Keeps a project in the file it was opened from (by the id that came with the file). */
+  linkFile: (fileId, projectId) => ipcRenderer.invoke('ardiground:link-file', fileId, projectId),
+  /** The names of the files a project is kept in. */
+  linkedFiles: (projectId) => ipcRenderer.invoke('ardiground:linked-files', projectId),
+  /** Writes the project's .ardg bytes into its linked files. Resolves to [{ name, status }]. */
+  writeLinked: (projectId, bytes) => ipcRenderer.invoke('ardiground:write-linked', projectId, bytes),
+  /** Calls back when the window is about to close, so work can be saved first; then call closeReady(). */
+  onBeforeClose: (callback) => {
+    const listener = () => callback();
+    ipcRenderer.on('ardiground:before-close', listener);
+    // Only a page that listens is waited for when the window closes.
+    void ipcRenderer.invoke('ardiground:wants-close-notice');
+    return () => ipcRenderer.removeListener('ardiground:before-close', listener);
+  },
+  closeReady: () => ipcRenderer.invoke('ardiground:close-ready'),
   /** Calls back with each command chosen in the app menu, such as 'export'. Returns a function that stops listening. */
   onMenuCommand: (callback) => {
     const listener = (_event, command) => callback(command);

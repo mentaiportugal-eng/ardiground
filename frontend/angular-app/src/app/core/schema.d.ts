@@ -756,6 +756,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/libraries/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resolve */
+        get: operations["resolve_api_v1_libraries_resolve_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/libraries/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search */
+        get: operations["search_api_v1_libraries_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organization": {
         parameters: {
             query?: never;
@@ -995,9 +1029,11 @@ export interface paths {
         put?: never;
         /**
          * Open Project File
-         * @description Opens a `.ardg` file as a new private project.
+         * @description Opens a `.ardg` file as a new private project (201).
          *
-         *     Every board and part the file uses must be in this catalogue.
+         *     Opening a file again doesn't make another copy: when the person already has a project with
+         *     the same name, description and content, that project is returned instead (200). Every
+         *     board and part the file uses must be in this catalogue.
          */
         post: operations["open_project_file_api_v1_projects_open_file_post"];
         delete?: never;
@@ -1208,6 +1244,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/firmware/simulate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Build Simulation
+         * @description The sketch built for the Playground's Arduino-API simulator (boards like the ESP32).
+         */
+        post: operations["build_simulation_api_v1_projects__project_id__firmware_simulate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/generate/circuit": {
         parameters: {
             query?: never;
@@ -1378,6 +1434,26 @@ export interface paths {
         put?: never;
         /** Restore Version */
         post: operations["restore_version_api_v1_projects__project_id__versions__revision__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/wokwi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Wokwi Files
+         * @description The project as the files of a Wokwi project, to simulate boards Ardiground can't.
+         */
+        get: operations["download_wokwi_files_api_v1_projects__project_id__wokwi_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2037,6 +2113,11 @@ export interface components {
             compile: components["schemas"]["Capability"];
             enclosure_cad: components["schemas"]["Capability"];
             simulation: components["schemas"]["SimulationCapability"];
+            /**
+             * Wokwi Boards
+             * @default []
+             */
+            wokwi_boards: string[];
         };
         /** Capability */
         Capability: {
@@ -2263,6 +2344,11 @@ export interface components {
             files: components["schemas"]["CompileJobFile"][];
             /** Fqbn */
             fqbn: string;
+            /**
+             * Libraries
+             * @default []
+             */
+            libraries: components["schemas"]["CompileJobLibrary"][];
             /** Main */
             main: string;
             /** Source Hash */
@@ -2274,6 +2360,13 @@ export interface components {
             content: string;
             /** Path */
             path: string;
+        };
+        /** CompileJobLibrary */
+        CompileJobLibrary: {
+            /** Name */
+            name: string;
+            /** Version */
+            version: string;
         };
         /**
          * CompileJobOut
@@ -3023,12 +3116,70 @@ export interface components {
              */
             role: "admin" | "member";
         };
-        /** LibraryDependency */
+        /**
+         * LibraryDependency
+         * @description A library the code needs.
+         *
+         *     Libraries Ardiground provides are listed by name only. Ones the person added from the
+         *     Arduino Library Manager have `added` set, an exact version, and the headers they provide.
+         */
         LibraryDependency: {
+            /**
+             * Added
+             * @default false
+             */
+            added: boolean;
+            /** Includes */
+            includes?: string[];
             /** Name */
             name: string;
             /** Version */
             version?: string | null;
+        };
+        /** LibraryInfo */
+        LibraryInfo: {
+            /** Architectures */
+            architectures: string[];
+            /** Author */
+            author: string;
+            /** Category */
+            category: string | null;
+            /** Dependencies */
+            dependencies: string[];
+            /** Includes */
+            includes: string[];
+            /** Name */
+            name: string;
+            /** Provided */
+            provided: boolean;
+            /** Sentence */
+            sentence: string;
+            /** Version */
+            version: string;
+            /** Versions */
+            versions: string[];
+            /** Website */
+            website: string | null;
+        };
+        /**
+         * LibraryResolution
+         * @description The library and everything it needs, each at an exact version, ready to add.
+         */
+        LibraryResolution: {
+            /** Libraries */
+            libraries: components["schemas"]["ResolvedLibrary"][];
+        };
+        /** LibrarySearch */
+        LibrarySearch: {
+            /** Available */
+            available: boolean;
+            /**
+             * Libraries
+             * @default []
+             */
+            libraries: components["schemas"]["LibraryInfo"][];
+            /** Reason */
+            reason?: string | null;
         };
         /** Limits */
         Limits: {
@@ -3778,6 +3929,17 @@ export interface components {
              */
             summary: string;
         };
+        /** ResolvedLibrary */
+        ResolvedLibrary: {
+            /** Includes */
+            includes: string[];
+            /** Name */
+            name: string;
+            /** Provided */
+            provided: boolean;
+            /** Version */
+            version: string;
+        };
         /** Review */
         Review: {
             /**
@@ -3850,6 +4012,13 @@ export interface components {
         };
         /** SimulationCapability */
         SimulationCapability: {
+            /**
+             * Api Boards
+             * @default []
+             */
+            api_boards: string[];
+            /** Api Limits */
+            api_limits?: string | null;
             /** Available */
             available: boolean;
             /**
@@ -3861,6 +4030,20 @@ export interface components {
             limits?: string | null;
             /** Reason */
             reason?: string | null;
+        };
+        /** SimulatorBuild */
+        SimulatorBuild: {
+            /** Message */
+            message: string;
+            /**
+             * Output
+             * @default
+             */
+            output: string;
+            /** Status */
+            status: string;
+            /** Wasm */
+            wasm?: string | null;
         };
         /** SoftwareOut */
         SoftwareOut: {
@@ -5614,6 +5797,73 @@ export interface operations {
             };
         };
     };
+    resolve_api_v1_libraries_resolve_get: {
+        parameters: {
+            query: {
+                name: string;
+                version: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                ardiground_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryResolution"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_api_v1_libraries_search_get: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                ardiground_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibrarySearch"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     my_organization_api_v1_organization_get: {
         parameters: {
             query?: never;
@@ -6684,6 +6934,39 @@ export interface operations {
             };
         };
     };
+    build_simulation_api_v1_projects__project_id__firmware_simulate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: {
+                ardiground_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimulatorBuild"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     regenerate_circuit_api_v1_projects__project_id__generate_circuit_post: {
         parameters: {
             query?: never;
@@ -7021,6 +7304,46 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ProjectDetail"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_wokwi_files_api_v1_projects__project_id__wokwi_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: {
+                ardiground_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The project as Wokwi files. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": unknown;
+                };
+            };
+            /** @description The project's board can't be exported to Wokwi. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -807,7 +807,22 @@
     },
     "LibraryDependency": {
       "additionalProperties": false,
+      "description": "A library the code needs.\n\nLibraries Ardiground provides are listed by name only. Ones the person added from the\nArduino Library Manager have `added` set, an exact version, and the headers they provide.",
       "properties": {
+        "added": {
+          "default": false,
+          "title": "Added",
+          "type": "boolean"
+        },
+        "includes": {
+          "items": {
+            "pattern": "^[A-Za-z0-9_][A-Za-z0-9_./-]{0,99}$",
+            "type": "string"
+          },
+          "maxItems": 50,
+          "title": "Includes",
+          "type": "array"
+        },
         "name": {
           "maxLength": 500,
           "minLength": 1,

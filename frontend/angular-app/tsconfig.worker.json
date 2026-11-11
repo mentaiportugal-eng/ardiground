@@ -1,0 +1,9 @@
+/* Web workers (such as the Playground's Arduino-API simulator) get the worker's types, not the page's. */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["es2022", "webworker"],
+    "types": []
+  },
+  "include": ["src/**/*.worker.ts", "src/**/*-protocol.ts"]
+}

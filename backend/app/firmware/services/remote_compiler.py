@@ -28,6 +28,8 @@ def compile_remotely(
     files: Sequence[SourceFile],
     digest: str,
     transport: httpx.BaseTransport | None = None,
+    *,
+    libraries: Sequence[tuple[str, str]] = (),
 ) -> CompileResult:
     def unavailable(message: str) -> CompileResult:
         return CompileResult(status="unavailable", message=message, fqbn=fqbn, source_hash=digest)
@@ -37,6 +39,7 @@ def compile_remotely(
         "fqbn": fqbn,
         "main": main.path,
         "files": [{"path": f.path, "content": f.content} for f in files],
+        "libraries": [{"name": name, "version": version} for name, version in libraries],
     }
     try:
         with httpx.Client(

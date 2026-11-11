@@ -24,8 +24,8 @@ describe('I18n', () => {
 
   it('translates sentences with values in them, including the values', () => {
     expect(i18n.t('Lid could not be built.')).toBe('Não foi possível construir Tampa.');
-    expect(i18n.t("This board can't be simulated yet. The built-in simulator runs ATmega328 boards only.")).toBe(
-      'Esta placa ainda não pode ser simulada. O simulador embutido só roda placas ATmega328.',
+    expect(i18n.t("This board can't be simulated yet. The built-in simulator runs ATmega328 boards only, but you can compile its code in the Code tab.")).toBe(
+      'Esta placa ainda não pode ser simulada. O simulador embutido só roda placas ATmega328, mas você pode compilar o código dela na aba Código.',
     );
   });
 

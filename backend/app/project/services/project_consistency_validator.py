@@ -43,7 +43,7 @@ def summarize_build(
     if not spec.firmware.files or spec.board is None:
         return BuildSummary(state="none", message="There's no code to compile yet.")
     if latest is not None and latest.source_hash == source_hash(
-        spec.board.slug, spec.firmware.files
+        spec.board.slug, spec.firmware.files, spec.firmware.libraries
     ):
         state: BuildState = "passed" if latest.status == "passed" else "failed"
         return BuildSummary(

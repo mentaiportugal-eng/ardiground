@@ -38,6 +38,8 @@ export interface LivePart {
   pressable: boolean;
   segments?: readonly number[] | null;
   brightness?: number;
+  /** What a simulated display shows, as an image URL. */
+  screen?: string | null;
 }
 export type Selection = { kind: 'wire'; index: number } | { kind: 'unit'; key: string } | null;
 
@@ -117,6 +119,11 @@ let nextId = 0;
                 <circle cx="28" cy="28" r="46" [attr.fill]="'url(#' + uid + 'lit)'" />
                 <path d="M8 42v-14a20 20 0 0 1 40 0v14Z" />
               </g>
+            }
+            @if (state.screen; as picture) {
+              <!-- The breakout's screen area (part-art.ts 'tft'). -->
+              <image class="screen-on" pointer-events="none" [attr.href]="picture" x="34" y="42" [attr.width]="unit.width - 68" [attr.height]="unit.height - 64"
+                preserveAspectRatio="none" image-rendering="pixelated" [attr.data-screen]="unit.key" />
             }
             @if (state.segments; as segments) {
               <g class="seven-on" pointer-events="none" [attr.data-display]="text(segments)" [style.opacity]="0.6 + (state.brightness ?? 0) * 0.057">

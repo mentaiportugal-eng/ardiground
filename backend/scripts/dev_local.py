@@ -68,6 +68,10 @@ def main() -> None:
     local_cli = BACKEND / ".tools" / "arduino" / "arduino-cli.exe"
     if local_cli.exists():
         env.setdefault("ARDUINO_CLI_PATH", str(local_cli))
+    # The Playground's simulator for boards like the ESP32 builds with zig (compiler/wasm_build.py).
+    local_zig = BACKEND / ".tools" / "zig" / "zig.exe"
+    if local_zig.exists():
+        env.setdefault("ZIG_PATH", str(local_zig))
 
     fake_github = None
     if not (env.get("GITHUB_CLIENT_ID") and env.get("GITHUB_CLIENT_SECRET")):

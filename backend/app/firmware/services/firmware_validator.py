@@ -175,7 +175,10 @@ def validate_firmware(spec: ProjectSpec, facts: Mapping[str, PartFacts]) -> Firm
     slugs = {c.slug for c in spec.components}
     locals_set = {f.path for f in files}
     board_slug = spec.board.slug if spec.board else ""
-    for found_code, severity, message in check_includes(headers, locals_set, slugs, board_slug):
+    added = spec.firmware.added_libraries()
+    for found_code, severity, message in check_includes(
+        headers, locals_set, slugs, board_slug, added
+    ):
         add(found_code, severity, message)
 
     worst = max((_RANK[c.severity] for c in checks), default=0)

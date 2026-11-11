@@ -1,6 +1,6 @@
 """Coordinates hardware, circuit and firmware so they all come from one specification."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from app.ai.providers.base import AIError
@@ -11,7 +11,7 @@ from app.firmware.schemas.firmware import CompileResult
 from app.firmware.services.arduino_compiler import compile_firmware
 from app.firmware.services.firmware_generator import Compiler, generate_firmware
 from app.model_3d.services.model_generator import with_default_enclosure
-from app.schemas.project_spec import ProjectSpec, ShortText
+from app.schemas.project_spec import LibraryDependency, ProjectSpec, ShortText, SourceFile
 from app.services.hardware.compatibility import PartFacts
 
 
@@ -23,7 +23,14 @@ class GeneratedProject:
 
 
 def compiler_for(settings: Settings) -> Compiler:
-    return lambda board, files: compile_firmware(settings, board, files)
+    def compile_with(
+        board_slug: str,
+        files: Sequence[SourceFile],
+        libraries: Sequence[LibraryDependency] = (),
+    ) -> CompileResult:
+        return compile_firmware(settings, board_slug, files, libraries)
+
+    return compile_with
 
 
 def build_project(

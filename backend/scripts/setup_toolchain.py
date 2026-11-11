@@ -17,15 +17,23 @@ from pathlib import Path
 BASE = "https://downloads.arduino.cc/arduino-cli"
 ROOT = Path(__file__).resolve().parents[1] / ".tools" / "arduino"
 ESP32_INDEX = "https://espressif.github.io/arduino-esp32/package_esp32_index.json"
-CORES = {"avr": "arduino:avr", "esp32": "esp32:esp32", "rp2040": "arduino:mbed_rp2040"}
+# Exact versions, the same as the compile service and the desktop app (tests/test_library_pins.py).
+CORES = {
+    "avr": "arduino:avr@1.8.8",
+    "esp32": "esp32:esp32@3.3.12",
+    "rp2040": "arduino:mbed_rp2040",
+}
+# Exact versions, the same as every other compiler (app/firmware/services/dependency_resolver.py).
 LIBRARIES = [
-    "Adafruit GFX Library",
-    "Adafruit BusIO",
-    "Adafruit SSD1306",
-    "Adafruit ST7735 and ST7789 Library",
-    "DHT sensor library",
-    "Adafruit Unified Sensor",
-    "TM1637",
+    "Adafruit BusIO@1.17.4",
+    "Adafruit GFX Library@1.13.0",
+    "Adafruit SSD1306@2.5.17",
+    "Adafruit ST7735 and ST7789 Library@1.12.0",
+    "Adafruit seesaw Library@1.7.9",
+    "SD@1.3.0",
+    "DHT sensor library@1.4.7",
+    "Adafruit Unified Sensor@1.1.15",
+    "TM1637@1.2.0",
 ]
 
 
@@ -67,7 +75,7 @@ def main() -> None:
     for core in options.cores.split(","):
         run(binary, env, "core", "install", CORES[core])
     run(binary, env, "lib", "update-index")
-    run(binary, env, "lib", "install", *LIBRARIES)
+    run(binary, env, "lib", "install", "--no-deps", *LIBRARIES)
     print(f"\nDone. Set ARDUINO_CLI_PATH={binary}")  # noqa: T201
 
 

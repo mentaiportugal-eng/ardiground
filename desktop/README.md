@@ -33,6 +33,8 @@ Icons are rendered from SVG by `node scripts/make-icons.js`. It uses the fronten
 
 A new page (a reload, or a return from sign-in) has no listener yet, so `main.js` holds files from the start of each main-frame navigation until that page asks again.
 
+Opened project files stay in step with their project (`src/linked-files.js`). Opening a `.ardg` file links that path to the project it becomes, saved in `settings.json` under `links` with the file's SHA-256. After each save the workspace fetches the project's `.ardg` and asks the app to write it back (`writeLinked`); the app writes only files it opened itself, through a temporary file, and leaves a file alone if its hash no longer matches (it was changed elsewhere). Reopening an unchanged linked file goes back to its project instead of importing a copy. Before the window closes, a workspace that asked for it (`onBeforeClose`) finishes saving and writing, then calls `closeReady`; the app waits at most 8 seconds.
+
 The menu and the app's own dialogs follow the workspace's language: the workspace's `I18n` service calls the bridge's `setLanguage`. The words are in `src/menu-text.js`, and the last language is saved in `settings.json`. Before the workspace has reported one, the Windows language decides. The setup and offline pages are still English only.
 
 Saving goes the other way: `saveBlob` in `core/files.ts` calls the bridge's `saveFile` when it exists, and does an ordinary download otherwise. That covers Export and the other downloads (code, documentation, models).
@@ -45,7 +47,7 @@ The desktop app compiles with its own arduino-cli, never the server's compile se
 2. `src/compiler.js` checks the job again (file names, forbidden includes, sizes) and runs `arduino-cli compile` in a temporary folder, with only `PATH` and its own folders in the environment.
 3. The workspace sends the result to `POST /projects/{id}/firmware/builds`. The server keeps it only if the code hasn't changed since the job, so the Playground and build status see the same build as in the browser.
 
-The installer ships arduino-cli 1.5.1 (`npm run fetch-arduino-cli` downloads it into `vendor/` and checks its SHA-256; `npm start` and `npm run dist` run it). The AVR core (Uno, Nano, Mega) is installed the first time something is compiled, into `%APPDATA%\ardiground-desktop\arduino`: a one-time download of about 100 MB, so the first build takes a few minutes and needs internet. Other boards say compiling isn't available in the desktop app yet.
+The installer ships arduino-cli 1.5.1 (`npm run fetch-arduino-cli` downloads it into `vendor/` and checks its SHA-256; `npm start` and `npm run dist` run it). The AVR core (Uno, Nano, Mega) is installed the first time something is compiled, into `%APPDATA%\ardiground-desktop\arduino`: a one-time download of about 100 MB, so the first build takes a few minutes and needs internet. The ESP32 core (arduino-esp32 3.3.12) is installed the first time an ESP32 project is compiled: about 2 GB to download and several GB on disk, so that first build can take a long while. The Code tab says so while it runs. Other boards say compiling isn't available in the desktop app yet.
 
 For development, `ARDIGROUND_ARDUINO_CLI` and `ARDIGROUND_ARDUINO_DATA` point the app at a toolchain already on disk, such as `backend/.tools/arduino`, instead of the bundled one.
 

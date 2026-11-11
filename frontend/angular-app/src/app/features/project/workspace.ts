@@ -19,6 +19,7 @@ import { apiErrorMessage, ProjectsApi, WorkspaceTab } from '../../core/api';
 import { saveBlob } from '../../core/files';
 import { LayoutState } from '../../core/layout-state';
 import { DesktopMenu, ProjectMenuCommand } from '../../core/desktop-menu';
+import { desktopBridge, DesktopFiles, LinkedWrite } from '../../core/desktop';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Icon, IconName } from '../../shared/icon';
 import { AssistantPanel } from './assistant-panel';
@@ -84,12 +85,23 @@ const TABS: { path: string; label: string; icon: IconName; key: WorkspaceTab; sh
                 <span class="save" role="status">
                   <span [class]="'mono state state-' + store.saver.state()" data-testid="save-state">{{ store.saveLabel() | t }}</span>
                   <span class="faint when">{{ p.updated_at | localDate: 'MMM d, HH:mm' }} {{ '· rev' | t }} <span class="mono">{{ p.revision | t }}</span></span>
+                  @if (linkedFiles().length) {
+                    <span class="faint when file" data-testid="linked-file" [title]="'Every save is also written into this file on your computer.' | t">
+                      <app-icon name="doc" [size]="12" /> {{ 'Kept in {name}' | t: { name: linkedFiles().join(', ') } }}
+                    </span>
+                  }
                 </span>
               }
               <button class="btn" type="button" data-testid="export" [disabled]="exporting()" [title]="'Download as a .ardg project file' | t" (click)="exportProject()">
                 <app-icon name="download" [size]="15" /> {{ exporting() ? ('Exporting…' | t) : ('Export' | t) }}
               </button>
               @if (exportNote(); as note) { <span class="small export-note" role="alert">{{ note | t }}</span> }
+              @if (openNotice(); as notice) {
+                <span class="small open-note" role="status" data-testid="open-notice">{{ notice | t }}
+                  <button type="button" class="icon-btn mini" [attr.aria-label]="'Close' | t" (click)="openNotice.set(null)"><app-icon name="x" [size]="12" /></button>
+                </span>
+              }
+              @if (fileWarning(); as warning) { <span class="small export-note" role="alert" data-testid="linked-file-warning">{{ warning.text | t: { name: warning.name } }}</span> }
               <button class="btn" type="button" data-testid="share" (click)="shareOpen.set(!shareOpen())">
                 <app-icon name="share" [size]="15" /> {{ 'Share' | t }}
               </button>
@@ -169,6 +181,9 @@ const TABS: { path: string; label: string; icon: IconName; key: WorkspaceTab; sh
     .sk-panel { padding: 18px; min-height: 220px; }
     @media (max-width: 860px) { .sk-panels { grid-template-columns: 1fr; } .sk-actions { display: none; } }
     .export-note { max-width: 260px; color: var(--danger-ink); }
+    .open-note { display: inline-flex; align-items: center; gap: 4px; max-width: 300px; color: var(--sunflower); }
+    .open-note .mini { width: 20px; height: 20px; }
+    .file { display: inline-flex; align-items: center; gap: 4px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     :host { display: block; height: 100vh; }
     .frame { display: grid; grid-template-columns: minmax(0, 1fr); height: 100%; transition: grid-template-columns var(--medium) var(--ease); }
     .frame.with-assistant { grid-template-columns: minmax(0, 1fr) 370px; }
@@ -218,6 +233,22 @@ const TABS: { path: string; label: string; icon: IconName; key: WorkspaceTab; sh
 export class ProjectWorkspacePage implements OnDestroy {
   protected readonly store = inject(ProjectStore);
   private readonly projects = inject(ProjectsApi);
+  private readonly desktopFiles = inject(DesktopFiles);
+  private readonly bridge = desktopBridge();
+
+  // ---- In the desktop app, a project opened from a .ardg file is kept in that file.
+  /** The files on this computer this project is kept in. */
+  protected readonly linkedFiles = signal<string[]>([]);
+  /** Set when this page was opened from a file that matched an existing project. */
+  protected readonly openNotice = signal<string | null>(
+    (inject(Router).getCurrentNavigation()?.extras.state?.['notice'] as string | undefined) ?? null,
+  );
+  protected readonly fileWarning = signal<{ text: string; name: string } | null>(null);
+  /** The revision last written to the files; null until the first write. */
+  private writtenRevision: number | null = null;
+  private fileTimer?: ReturnType<typeof setTimeout>;
+  private writing: Promise<void> = Promise.resolve();
+  private readonly stopBeforeClose = this.desktopFiles.onBeforeClose(() => this.writeFilesNow());
   protected readonly exporting = signal(false);
   protected readonly exportNote = signal<string | null>(null);
   protected readonly assistant = inject(AssistantStore);
@@ -266,6 +297,31 @@ export class ProjectWorkspacePage implements OnDestroy {
       const id = loadedId();
       if (id) untracked(() => this.assistant.init(id));
     });
+    // Which files this project is kept in; the first write brings them up to date.
+    effect(() => {
+      const id = this.store.project()?.id;
+      untracked(() => {
+        this.linkedFiles.set([]);
+        this.fileWarning.set(null);
+        this.writtenRevision = null;
+        if (id && this.bridge?.linkedFiles) {
+          void this.bridge.linkedFiles(id).then((names) => {
+            if (this.store.project()?.id !== id) return;
+            this.linkedFiles.set(names);
+            if (names.length) this.scheduleFileWrite();
+          });
+        }
+      });
+    });
+    // After each save (a new revision), the files get the project again.
+    effect(() => {
+      const revision = this.store.project()?.revision;
+      const state = this.store.saver.state();
+      if (revision === undefined || state === 'dirty' || state === 'saving') return;
+      untracked(() => {
+        if (this.linkedFiles().length && revision !== this.writtenRevision) this.scheduleFileWrite();
+      });
+    });
     // The desktop app's Project menu works on this project while it is open.
     this.desktopMenu.projectOpen.set(true);
     this.desktopMenu.projectCommands.pipe(takeUntilDestroyed()).subscribe((command) => this.menuCommand(command));
@@ -294,7 +350,51 @@ export class ProjectWorkspacePage implements OnDestroy {
     else void this.simulation.run();
   }
 
+  private scheduleFileWrite(): void {
+    clearTimeout(this.fileTimer);
+    this.fileTimer = setTimeout(() => void this.writeFilesNow(), 800);
+  }
+
+  /** Saves pending edits, then writes the project into its files. Writes run one at a time. */
+  private writeFilesNow(): Promise<void> {
+    clearTimeout(this.fileTimer);
+    this.writing = this.writing.then(async () => {
+      const project = this.store.project();
+      if (!project || !this.linkedFiles().length || !this.bridge?.writeLinked) return;
+      if (!(await this.store.settled())) return;
+      const revision = this.store.project()!.revision;
+      if (revision === this.writtenRevision) return;
+      try {
+        const response = await firstValueFrom(this.projects.projectFile(project.id));
+        const bytes = await response.body!.arrayBuffer();
+        this.showFileResults(await this.bridge.writeLinked(project.id, bytes));
+        this.writtenRevision = revision;
+      } catch {
+        this.fileWarning.set({ text: "Couldn't write the changes into {name}. They're saved in Ardiground.", name: this.linkedFiles().join(', ') });
+      }
+    });
+    return this.writing;
+  }
+
+  private showFileResults(results: LinkedWrite[]): void {
+    const changed = results.find((r) => r.status === 'changed');
+    const missing = results.find((r) => r.status === 'missing');
+    const failed = results.find((r) => r.status === 'failed');
+    if (changed) {
+      this.fileWarning.set({ text: "{name} was changed outside Ardiground, so it wasn't overwritten. Use Export to save a copy.", name: changed.name });
+    } else if (missing) {
+      this.fileWarning.set({ text: '{name} was moved or deleted. Your changes are saved in Ardiground; use Export to save a copy.', name: missing.name });
+    } else if (failed) {
+      this.fileWarning.set({ text: "Couldn't write the changes into {name}. They're saved in Ardiground.", name: failed.name });
+    } else {
+      this.fileWarning.set(null);
+    }
+  }
+
   ngOnDestroy(): void {
+    clearTimeout(this.fileTimer);
+    void this.writeFilesNow();
+    this.stopBeforeClose();
     this.desktopMenu.projectOpen.set(false);
     this.simulation.reset();
     this.store.saver.dispose();

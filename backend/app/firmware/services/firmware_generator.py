@@ -5,8 +5,9 @@ the model a bounded number of times.
 """
 
 import json
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from typing import Protocol
 
 from app.ai.services.catalogue_context import describe_parts
 from app.ai.services.metering import MeteredLLM
@@ -30,7 +31,8 @@ Rules:
 - Bus pins on their defaults need no pin arguments: use Wire.begin() and SPI.begin() plainly.
 - Use only the components listed. Never add libraries for parts the project doesn't have.
 - Available libraries: Adafruit GFX Library, Adafruit SSD1306, Adafruit ST7735 and ST7789 Library, \
-DHT sensor library, plus Wire and SPI.
+DHT sensor library, TM1637 (TM1637Display.h), plus Wire and SPI. Also any library listed in \
+`added_libraries`, through the headers given there; never invent others.
 - Name the main file main.ino. Add other .h or .cpp files only when they make the code clearer.
 - Debounce buttons. Use non-blocking timing with millis() rather than delay() in loop().
 - Wire each button as INPUT_PULLUP, where pressed reads LOW.
@@ -51,7 +53,13 @@ class FirmwareOutcome:
     notes: str = ""
 
 
-Compiler = Callable[[str, Sequence[SourceFile]], CompileResult]
+class Compiler(Protocol):
+    def __call__(
+        self,
+        board_slug: str,
+        files: Sequence[SourceFile],
+        libraries: Sequence[LibraryDependency] = (),
+    ) -> CompileResult: ...
 
 
 def _prompt(
@@ -77,6 +85,10 @@ def _prompt(
         "components": [c.model_dump(mode="json") for c in spec.components],
         "wiring": wiring,
         "existing_files": existing,
+        "added_libraries": [
+            {"name": lib.name, "version": lib.version, "headers": lib.includes}
+            for lib in spec.firmware.added_libraries()
+        ],
     }
     parts = describe_parts(facts[slug] for slug in sorted(slugs) if slug in facts)
     text = (
@@ -98,7 +110,9 @@ def _with_files(
     libraries = resolve_libraries(includes_of(f.content for f in files))
     firmware = Firmware(
         files=files,
-        libraries=[LibraryDependency(name=name) for name in libraries],
+        # The libraries the person added stay; the provided ones follow the new includes.
+        libraries=[LibraryDependency(name=name) for name in libraries]
+        + spec.firmware.added_libraries(),
         setup_instructions=[s.strip()[:500] for s in generated.setup_instructions if s.strip()][
             :40
         ],
@@ -136,7 +150,9 @@ def generate_firmware(
         problems = [c.message for c in report.checks if c.severity == "error"]
         result: CompileResult | None = None
         if not problems and candidate.board is not None:
-            result = compiler(candidate.board.slug, candidate.firmware.files)
+            result = compiler(
+                candidate.board.slug, candidate.firmware.files, candidate.firmware.libraries
+            )
             if result.status == "failed":
                 problems = [f"{result.message}\n{result.output[-3000:]}"]
         accepted = not problems

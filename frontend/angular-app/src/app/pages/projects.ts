@@ -1,3 +1,4 @@
+import { ALREADY_OPEN } from '../core/desktop';
 import { ConfirmDialog } from '../shared/confirm-dialog';
 import { Icon } from '../shared/icon';
 import { SkeletonFiles, Spinner } from '../shared/loading';
@@ -155,7 +156,8 @@ export class ProjectsPage implements OnInit, OnDestroy {
     this.openError.set(null);
     this.opening.set(true);
     this.projects.openFile(file).subscribe({
-      next: (project) => void this.router.navigate(['/projects', project.id]),
+      next: ({ project, existing }) =>
+        void this.router.navigate(['/projects', project.id], existing ? { state: { notice: ALREADY_OPEN } } : {}),
       error: (error: unknown) => {
         this.opening.set(false);
         this.openError.set(apiErrorMessage(error));

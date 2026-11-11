@@ -8,6 +8,7 @@ from app.core.errors import AppError, not_found
 from app.models import Project
 from app.project import examples
 from app.project import project_file as files
+from app.project import wokwi_export as wokwi
 from app.schemas.api import (
     ExampleOut,
     ProjectCreate,
@@ -195,17 +196,55 @@ def download_project_file(
     )
 
 
-@router.post("/open-file", response_model=ProjectDetail, status_code=status.HTTP_201_CREATED)
-def open_project_file(db: DbSession, user: CurrentUser, file: UploadFile) -> ProjectDetail:
-    """Opens a `.ardg` file as a new private project.
+@router.get(
+    "/{project_id}/wokwi",
+    response_class=Response,
+    responses={
+        200: {"content": {"application/zip": {}}, "description": "The project as Wokwi files."},
+        409: {"description": "The project's board can't be exported to Wokwi."},
+    },
+)
+def download_wokwi_files(db: DbSession, user: CurrentUser, project_id: uuid.UUID) -> Response:
+    """The project as the files of a Wokwi project, to simulate boards Ardiground can't."""
+    project = service.get_readable_project(db, user, project_id)
+    spec = service.read_spec(project)
+    names = {c.slug: catalogue.get_component_detail(db, c.slug).name for c in spec.components}
+    try:
+        exported = wokwi.export(spec, project.name, names)
+    except wokwi.WokwiUnsupported as error:
+        raise AppError(status.HTTP_409_CONFLICT, "wokwi_unsupported", str(error)) from error
+    name = files.file_name(project.name).removesuffix(".ardg") + "-wokwi.zip"
+    return Response(
+        wokwi.zip_files(exported.files),
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="{name}"',
+            "X-Wokwi-New-Project": exported.new_project,
+        },
+    )
 
-    Every board and part the file uses must be in this catalogue.
+
+@router.post("/open-file", response_model=ProjectDetail, status_code=status.HTTP_201_CREATED)
+def open_project_file(
+    db: DbSession, user: CurrentUser, file: UploadFile, response: Response
+) -> ProjectDetail:
+    """Opens a `.ardg` file as a new private project (201).
+
+    Opening a file again doesn't make another copy: when the person already has a project with
+    the same name, description and content, that project is returned instead (200). Every
+    board and part the file uses must be in this catalogue.
     """
     data = file.file.read(files.MAX_FILE_BYTES + 1)
     try:
         opened = files.read_project_file(data)
     except files.ProjectFileError as error:
         raise AppError(422, error.code, error.message) from error
+    existing = service.find_same_project(
+        db, user, name=opened.name, description=opened.description, spec=opened.spec
+    )
+    if existing is not None:
+        response.status_code = status.HTTP_200_OK
+        return _detail(existing, user.id)
     project = service.create_project_from_spec(
         db, user, name=opened.name, description=opened.description, spec=opened.spec
     )

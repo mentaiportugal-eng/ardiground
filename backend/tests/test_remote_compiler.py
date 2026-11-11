@@ -47,7 +47,7 @@ def test_the_service_is_used_and_told_the_board(monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setattr(
         arduino_compiler,
         "compile_remotely",
-        lambda *args: real(*args, transport=transport),
+        lambda *args, **kwargs: real(*args, **kwargs, transport=transport),
     )
     result = compile_firmware(remote_settings(), "arduino-uno-r3", BLINK)
     assert result.status == "passed" and result.hex == "OjA=" and result.fqbn == "arduino:avr:uno"
@@ -58,6 +58,7 @@ def test_the_service_is_used_and_told_the_board(monkeypatch: pytest.MonkeyPatch)
         "fqbn": "arduino:avr:uno",
         "main": "blink.ino",
         "files": [{"path": "blink.ino", "content": "void setup(){}\nvoid loop(){}\n"}],
+        "libraries": [],
     }
 
 

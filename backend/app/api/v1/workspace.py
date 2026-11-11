@@ -16,13 +16,21 @@ from app.circuit.services.circuit_validator import validate_circuit
 from app.core.errors import AppError
 from app.firmware.schemas.firmware import CompileResult
 from app.firmware.services.arduino_compiler import (
+    build_libraries,
     compile_firmware,
     prepare_build,
     source_hash,
     toolchain_reason,
 )
+from app.firmware.services.simulator_build import (
+    SimulatorBuild,
+    build_for_simulator,
+    family_of,
+    simulator_reason,
+)
 from app.model_3d.schemas.model import ModelComparison, ModelRevision
 from app.model_3d.services import model_revision_service as revisions
+from app.project import wokwi_export
 from app.project.services import builds
 from app.project.services.project_consistency_validator import ProjectValidation, validate_project
 from app.schemas.api import ProjectDetail, ProjectSummary
@@ -41,12 +49,18 @@ class Capability(BaseModel):
 class SimulationCapability(Capability):
     boards: list[str] = []
     limits: str | None = None
+    # Boards the Playground runs with the Arduino-API simulator (the sketch's Arduino calls, not
+    # the chip): every board with a profile the chip emulator doesn't cover, when it can build.
+    api_boards: list[str] = []
+    api_limits: str | None = None
 
 
 class Capabilities(BaseModel):
     compile: Capability
     simulation: SimulationCapability
     enclosure_cad: Capability
+    # Boards whose projects can be exported as Wokwi files (GET /projects/{id}/wokwi).
+    wokwi_boards: list[str] = []
 
 
 @router.get("/capabilities", response_model=Capabilities)
@@ -55,18 +69,28 @@ def capabilities(settings: AppSettings, _: CurrentUser) -> Capabilities:
     reason = toolchain_reason(settings)
     boards = sorted(slug for slug, profile in PROFILES.items() if profile.simulator)
     return Capabilities(
+        wokwi_boards=sorted(wokwi_export.BOARDS),
         compile=Capability(available=reason is None, reason=reason),
         simulation=SimulationCapability(
             available=reason is None,
             reason=reason
             and f"The simulator runs compiled code, and {reason[0].lower()}{reason[1:]}",
             boards=boards,
+            api_boards=[]
+            if simulator_reason(settings)
+            else sorted(
+                slug for slug in PROFILES if slug not in boards and family_of(slug) is not None
+            ),
+            api_limits=(
+                "Runs your sketch's Arduino calls in the browser, not the board's chip: pins, "
+                'buttons, LEDs, PWM, timing, serial output, and the 1.8" colour TFT (ST7735) '
+                "with Adafruit's libraries. I2C parts, interrupts, Wi-Fi and chip registers "
+                "aren't simulated yet."
+            ),
             limits=(
                 "The built-in simulator runs compiled firmware for ATmega328 boards in your "
                 "browser: pins, buttons, LEDs, buzzers, TM1637 digit displays and serial output. "
-                "It "
-                "doesn't model I2C or SPI displays, or sensors. Other boards can't be simulated "
-                "yet."
+                "It doesn't model I2C or SPI displays, or sensors."
             ),
         ),
         enclosure_cad=Capability(
@@ -119,7 +143,9 @@ def compile_project(
     spec = _owned_spec(db, user, project_id)
     assert spec.board is not None  # noqa: S101  # _owned_spec checked it
     db.commit()  # A build can take minutes; don't hold a transaction open across it.
-    result = compile_firmware(settings, spec.board.slug, spec.firmware.files)
+    result = compile_firmware(
+        settings, spec.board.slug, spec.firmware.files, spec.firmware.libraries
+    )
     builds.record(db, project_id, result)
     return _build_out(result)
 
@@ -129,6 +155,11 @@ class CompileJobFile(BaseModel):
     content: str
 
 
+class CompileJobLibrary(BaseModel):
+    name: str
+    version: str
+
+
 class CompileJob(BaseModel):
     """What the desktop app compiles with its own toolchain."""
 
@@ -136,6 +167,8 @@ class CompileJob(BaseModel):
     main: str
     files: list[CompileJobFile]
     source_hash: str
+    # Libraries the person added, which the desktop app installs before compiling.
+    libraries: list[CompileJobLibrary] = []
 
 
 class CompileJobOut(BaseModel):
@@ -167,13 +200,26 @@ def _owned_spec(db: DbSession, user: CurrentUser, project_id: uuid.UUID) -> Proj
     return spec
 
 
+@router.post("/projects/{project_id}/firmware/simulate", response_model=SimulatorBuild)
+def build_simulation(
+    db: DbSession, user: CurrentUser, settings: AppSettings, project_id: uuid.UUID
+) -> SimulatorBuild:
+    """The sketch built for the Playground's Arduino-API simulator (boards like the ESP32)."""
+    project = project_service.get_readable_project(db, user, project_id)
+    spec = project_service.read_spec(project)
+    if spec.board is None or not spec.firmware.files:
+        raise AppError(status.HTTP_409_CONFLICT, "no_code", "There is no code to run yet.")
+    db.commit()  # A build can take a while; don't hold a transaction open across it.
+    return build_for_simulator(settings, spec.board.slug, spec.firmware.files)
+
+
 @router.post("/projects/{project_id}/firmware/compile-job", response_model=CompileJobOut)
 def compile_job(db: DbSession, user: CurrentUser, project_id: uuid.UUID) -> CompileJobOut:
     """For the desktop app: the checked code and board, so it can compile on the computer."""
     spec = _owned_spec(db, user, project_id)
     assert spec.board is not None  # noqa: S101  # _owned_spec checked it
-    digest = source_hash(spec.board.slug, spec.firmware.files)
-    prepared = prepare_build(spec.board.slug, spec.firmware.files, digest)
+    digest = source_hash(spec.board.slug, spec.firmware.files, spec.firmware.libraries)
+    prepared = prepare_build(spec.board.slug, spec.firmware.files, digest, spec.firmware.libraries)
     if isinstance(prepared, CompileResult):
         builds.record(db, project_id, prepared)
         db.commit()
@@ -185,6 +231,10 @@ def compile_job(db: DbSession, user: CurrentUser, project_id: uuid.UUID) -> Comp
             main=main.path,
             files=[CompileJobFile(path=f.path, content=f.content) for f in spec.firmware.files],
             source_hash=digest,
+            libraries=[
+                CompileJobLibrary(name=name, version=version)
+                for name, version in build_libraries(spec.firmware.libraries)
+            ],
         ),
         build=None,
     )
@@ -197,7 +247,9 @@ def record_desktop_build(
     """Stores a build the desktop app made, so build status and the Playground see it."""
     spec = _owned_spec(db, user, project_id)
     assert spec.board is not None  # noqa: S101  # _owned_spec checked it
-    if body.source_hash != source_hash(spec.board.slug, spec.firmware.files):
+    if body.source_hash != source_hash(
+        spec.board.slug, spec.firmware.files, spec.firmware.libraries
+    ):
         raise AppError(
             status.HTTP_409_CONFLICT,
             "stale_build",
@@ -218,7 +270,9 @@ def latest_build(db: DbSession, user: CurrentUser, project_id: uuid.UUID) -> Bui
     build = builds.latest(db, project_id)
     if build is None or spec.board is None:
         return None
-    if build.source_hash != source_hash(spec.board.slug, spec.firmware.files):
+    if build.source_hash != source_hash(
+        spec.board.slug, spec.firmware.files, spec.firmware.libraries
+    ):
         return None
     return BuildOut(
         status=build.status,

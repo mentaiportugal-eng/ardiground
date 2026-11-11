@@ -2,3 +2,6 @@
 !Dockerfile.vercel
 !requirements.txt
 !service.py
+!catalogue.py
+!wasm_build.py
+!arduino-api/

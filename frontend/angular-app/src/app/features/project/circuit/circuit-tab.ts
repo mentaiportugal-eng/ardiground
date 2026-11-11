@@ -246,7 +246,7 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
             <h2>
               {{ 'Circuit log' | t }}
               @if (sim.busy()) { <span class="badge badge-warn">{{ 'compiling' | t }}</span> }
-              @else if (sim.running()) { <span class="badge badge-ok" data-testid="circuit-running">{{ 'running your compiled code' | t }}</span> }
+              @else if (sim.running()) { <span class="badge badge-ok" data-testid="circuit-running">{{ (sim.engine() === 'api' ? 'running your sketch' : 'running your compiled code') | t }}</span> }
               @else { <span class="badge">{{ 'stopped' | t }}</span> }
               @if (playingHz(); as hz) { <span class="badge badge-accent" data-testid="circuit-tone">♪ {{ hz | t }} {{ 'Hz' | t }}</span> }
               <span class="grow"></span>
@@ -645,17 +645,24 @@ export class CircuitTab implements OnDestroy {
   protected readonly liveParts = computed(() => {
     if (!this.sim.running()) return null;
     const sounding = this.sim.sounding();
-    return Object.fromEntries(
-      this.simLinks().map((link) => [
-        link.key,
-        {
-          lit: link.art === 'led' && link.grounded && this.sim.stateOf(link.pin) === 'high',
-          sounding: link.art === 'buzzer' && link.grounded && sounding.has(link.pin),
-          pressable: link.art === 'button',
-          ...(link.art === 'tm1637' ? this.displayState(link) : {}),
-        },
-      ]),
-    );
+    const screens = this.sim.screens();
+    return {
+      ...Object.fromEntries(
+        this.simLinks().map((link) => [
+          link.key,
+          {
+            lit: link.art === 'led' && link.grounded && this.sim.stateOf(link.pin) === 'high',
+            sounding: link.art === 'buzzer' && link.grounded && sounding.has(link.pin),
+            pressable: link.art === 'button',
+            ...(link.art === 'tm1637' ? this.displayState(link) : {}),
+          },
+        ]),
+      ),
+      // Colour displays show what the sketch draws on them (unit keys are "instance:unit").
+      ...Object.fromEntries(
+        Object.entries(screens).map(([key, picture]) => [key, { lit: false, sounding: false, pressable: false, screen: picture }]),
+      ),
+    };
   });
 
   /** The pitch of a buzzer that is really wired up and sounding. */

@@ -1,9 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { Icon } from '../../shared/icon';
 import { Unavailable } from '../../shared/unavailable';
 import { ProjectStore } from './project-store';
 import { SimulationStore } from './simulation-store';
 import { TranslatePipe } from '../../core/i18n';
+import { apiErrorMessage, ProjectsApi } from '../../core/api';
+import { saveBlob } from '../../core/files';
+import { firstValueFrom } from 'rxjs';
 
 const UNSUPPORTED_CATEGORIES = new Set(['display', 'sensor']);
 
@@ -21,15 +24,43 @@ const UNSUPPORTED_CATEGORIES = new Set(['display', 'sensor']);
         <button class="btn btn-primary" type="button" data-testid="sim-start" [disabled]="!sim.canRun() || sim.running()" (click)="sim.start()"><app-icon name="play" [size]="15" /> {{ 'Start simulation' | t }}</button>
         <button class="btn" type="button" data-testid="sim-stop" [disabled]="!sim.running()" (click)="sim.stop()"><app-icon name="stop" [size]="15" /> {{ 'Stop' | t }}</button>
         <button class="btn" type="button" data-testid="sim-restart" [disabled]="!sim.canRun() || !sim.started()" (click)="sim.restart()"><app-icon name="restart" [size]="15" /> {{ 'Restart' | t }}</button>
-        @if (sim.running()) { <span class="badge badge-ok" data-testid="sim-running">{{ 'running your compiled code' | t }}</span> }
+        @if (sim.running()) { <span class="badge badge-ok" data-testid="sim-running">{{ (sim.engine() === 'api' ? 'running your sketch' : 'running your compiled code') | t }}</span> }
       </div>
 
       @if (sim.blocker(); as why) {
         <app-unavailable icon="terminal" heading="Simulation can't run yet" [reason]="why" />
-      } @else if (unsupported().length) {
+      } @else if (!sim.apiLimits() && unsupported().length) {
         <p class="banner banner-warn small" data-testid="sim-limits">
           {{ 'Not simulated:' | t }} {{ unsupported().join(', ') | t }}{{ '. Their pins still run, but nothing answers them, so code that waits for one may stall.' | t }}
         </p>
+      }
+
+      @if (wokwiReady()) {
+        <section class="panel wokwi" data-testid="wokwi-export">
+          <div class="panel-title"><h2>{{ 'Simulate it in Wokwi' | t }}</h2></div>
+          <div class="panel-body">
+            <p class="small">{{ 'Wokwi is an online simulator of the real chip, Wi-Fi included. Download this project as Wokwi files, then paste them into the new Wokwi project that opens. The download has a README with the steps.' | t }}</p>
+            <p class="small faint">{{ 'Wokwi is a separate service, free for personal use. Parts without a Wokwi match are listed in the README to add by hand.' | t }}</p>
+            <button class="btn btn-primary" type="button" data-testid="wokwi-download" [disabled]="exporting()" (click)="exportToWokwi()">
+              <app-icon name="download" [size]="15" /> {{ exporting() ? ('Exporting…' | t) : ('Export for Wokwi' | t) }}
+            </button>
+            @if (wokwiError(); as e) { <p class="small err" role="alert">{{ e | t }}</p> }
+          </div>
+        </section>
+      }
+
+      @if (screenList().length) {
+        <section class="panel screens" data-testid="sim-screens">
+          <div class="panel-title"><h2>{{ 'Displays' | t }}</h2></div>
+          <div class="panel-body shots">
+            @for (screen of screenList(); track screen.key) {
+              <figure>
+                <img [src]="screen.picture" [alt]="('Simulated display: ' | t) + screen.title" [attr.data-screen]="screen.key" />
+                <figcaption class="small muted">{{ screen.title }}</figcaption>
+              </figure>
+            }
+          </div>
+        </section>
       }
 
       <div class="cols">
@@ -76,7 +107,7 @@ const UNSUPPORTED_CATEGORIES = new Set(['display', 'sensor']);
 
         <section class="panel">
           <div class="panel-title"><h2>{{ 'Simulator limits' | t }}</h2></div>
-          <p class="panel-body small muted">{{ store.capabilities()?.simulation?.limits | t }}</p>
+          <p class="panel-body small muted" [attr.data-testid]="sim.apiLimits() ? 'sim-api' : null">{{ (sim.apiLimits() ?? store.capabilities()?.simulation?.limits) | t }}</p>
         </section>
 
         <section class="panel output">
@@ -89,6 +120,13 @@ const UNSUPPORTED_CATEGORIES = new Set(['display', 'sensor']);
   styles: `
     .wrap { display: flex; flex-direction: column; gap: 14px; max-width: 1100px; padding: 16px 18px 28px; }
     .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .shots { display: flex; flex-wrap: wrap; gap: 16px; }
+    .shots figure { margin: 0; }
+    .shots img { display: block; width: 320px; max-width: 100%; aspect-ratio: 160 / 128; border: 6px solid #10141a; border-radius: 6px; background: #000; image-rendering: pixelated; }
+    .shots figcaption { margin-top: 4px; }
+    .wokwi .panel-body { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+    .wokwi p { margin: 0; }
+    .err { color: var(--danger-ink); }
     .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
     .output { grid-column: 1 / -1; }
     .ready { display: flex; flex-direction: column; gap: 7px; margin: 0; list-style: none; color: var(--text-3); font-size: 13px; }
@@ -112,6 +150,44 @@ const UNSUPPORTED_CATEGORIES = new Set(['display', 'sensor']);
 export class PlaygroundTab implements OnInit {
   protected readonly store = inject(ProjectStore);
   protected readonly sim = inject(SimulationStore);
+  private readonly projects = inject(ProjectsApi);
+
+  // ---- Boards the built-in simulator can't run can be exported to Wokwi instead.
+  protected readonly exporting = signal(false);
+  protected readonly wokwiError = signal<string | null>(null);
+  protected readonly wokwiReady = computed(() => {
+    const caps = this.store.capabilities();
+    const board = this.store.boardSlug();
+    return !!caps && !!board && (caps.wokwi_boards ?? []).includes(board) && !caps.simulation.boards.includes(board);
+  });
+
+  protected async exportToWokwi(): Promise<void> {
+    const project = this.store.project();
+    if (!project || this.exporting()) return;
+    this.exporting.set(true);
+    this.wokwiError.set(null);
+    try {
+      await this.store.settled();
+      const response = await firstValueFrom(this.projects.wokwiFiles(project.id));
+      const name = /filename="([^"]+)"/.exec(response.headers.get('content-disposition') ?? '')?.[1] ?? 'wokwi.zip';
+      saveBlob(name, response.body!);
+      const target = response.headers.get('x-wokwi-new-project');
+      // Only Wokwi's own address is opened; in the desktop app it opens in the browser.
+      if (target?.startsWith('https://wokwi.com/')) window.open(target, '_blank', 'noopener');
+    } catch (error: unknown) {
+      this.wokwiError.set(apiErrorMessage(error));
+    } finally {
+      this.exporting.set(false);
+    }
+  }
+
+  /** The simulated displays, with the part's name. */
+  protected readonly screenList = computed(() =>
+    Object.entries(this.sim.screens()).map(([key, picture]) => {
+      const part = this.store.parts().find((p) => p.instance_id === key.split(':')[0]);
+      return { key, picture, title: part ? this.store.partTitle(part) : key };
+    }),
+  );
 
   protected readonly unsupported = computed(() =>
     this.store
@@ -132,7 +208,8 @@ export class PlaygroundTab implements OnInit {
         done: !!report && report.circuit.status !== 'errors' && report.circuit.status !== 'no_board',
       },
       { label: 'Code exists', done: (spec?.firmware?.files?.length ?? 0) > 0 },
-      { label: 'Current code is compiled', done: !!this.sim.build()?.hex },
+      // The Arduino-API simulator builds the sketch itself when it starts.
+      ...(this.sim.engine() === 'api' ? [] : [{ label: 'Current code is compiled', done: !!this.sim.build()?.hex }]),
       { label: 'This board can be simulated', done: this.sim.supported() },
     ];
   });

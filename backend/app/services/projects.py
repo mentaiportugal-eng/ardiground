@@ -305,3 +305,28 @@ def delete_project(db: Session, user: User, project_id: uuid.UUID) -> None:
 
 def read_spec(project: Project) -> ProjectSpec:
     return upgrade_spec(project.spec)
+
+
+def find_same_project(
+    db: Session, user: User, *, name: str, description: str | None, spec: ProjectSpec
+) -> Project | None:
+    """A project the person owns with exactly this name, description and content, if any.
+
+    Used so opening the same project file twice doesn't make a second copy. Only projects with
+    the same name are compared, so this stays cheap however many projects someone has.
+    """
+    wanted = spec.model_dump(mode="json")
+    candidates = db.scalars(
+        select(Project)
+        .where(Project.owner_id == user.id, Project.name == name)
+        .order_by(Project.updated_at.desc())
+    )
+    for project in candidates:
+        if (project.description or "") != (description or ""):
+            continue
+        try:
+            if read_spec(project).model_dump(mode="json") == wanted:
+                return project
+        except ValueError:
+            continue
+    return None

@@ -60,7 +60,8 @@ The backoffice's `vercel.json` installs and builds from the workspace two folder
 
 ## What doesn't work on Vercel yet
 
-- **Compiling for ESP32 and Raspberry Pi Pico.** The compile service has the AVR toolchain only (Uno, Nano, Mega). Other boards say compiling isn't available yet.
+- **Compiling for the Raspberry Pi Pico.** The compile service has the AVR and ESP32 toolchains (Uno, Nano, Mega, ESP32-DevKitC). The Pico says compiling isn't available yet.
+- **Simulating ESP32 boards.** ESP32 projects compile, but only ATmega328 boards run in the Playground.
 - **Rate limiting** is per instance and keys on the connecting address. Behind Vercel's proxy, that may be Vercel's address rather than the person's. Move it to Redis before relying on it (TODO.md).
 - **Preview deployments** of the frontend still call the production backend, and Deployment Protection blocks forwarding to a protected backend preview. To test backend changes, use a local stack.
 - **Long AI steps** run inside one request. `backend/vercel.json` allows 800 seconds (Pro plan), but background jobs would be better (TODO.md).

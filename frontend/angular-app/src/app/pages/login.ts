@@ -1,6 +1,10 @@
 import { Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { AuthService } from '../core/auth';
 import { LanguagePicker, TranslatePipe } from '../core/i18n';
+
+/** How often to check again while the API can't be reached, such as while it starts. */
+const RETRY_MS = 4000;
 
 const ERRORS: Record<string, string> = {
   access_denied: 'GitHub authorization was declined, so you were not signed in.',
@@ -112,10 +116,22 @@ export class LoginPage {
   /** The one step that is lit, or -1 when nothing is. */
   protected readonly lit = computed(() => (this.still ? -1 : Math.min(this.step(), ARROWS.length)));
 
+  private readonly router = inject(Router);
+
   constructor() {
+    const destroyed = inject(DestroyRef);
+    // If the API couldn't be reached when this page opened, keep checking: the banner goes away
+    // by itself once it answers, and someone already signed in goes straight on.
+    const retry = setInterval(() => {
+      if (!this.auth.apiUnavailable()) return;
+      this.auth.load().subscribe((status) => {
+        if (status?.authenticated) void this.router.navigateByUrl('/dashboard');
+      });
+    }, RETRY_MS);
+    destroyed.onDestroy(() => clearInterval(retry));
     if (this.still) return;
     const timer = setInterval(() => this.step.update((s) => (s + 1) % STEPS), STEP_MS);
-    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    destroyed.onDestroy(() => clearInterval(timer));
   }
 
   protected drawn(index: number): boolean {

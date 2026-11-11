@@ -15,21 +15,30 @@ import shutil
 import subprocess
 import tempfile
 import threading
+import time
 from collections.abc import Sequence
 from pathlib import Path, PurePosixPath
 
 from app.circuit.board_profiles import PROFILES
 from app.core.config import Settings
 from app.firmware.schemas.firmware import CompileResult
+from app.firmware.services.dependency_resolver import PINNED_LIBRARIES
 from app.firmware.services.firmware_validator import main_file
 from app.firmware.services.remote_compiler import compile_remotely
-from app.schemas.project_spec import SourceFile
+from app.schemas.project_spec import (
+    LIBRARY_NAME,
+    LIBRARY_VERSION,
+    MAX_ADDED_LIBRARIES,
+    LibraryDependency,
+    SourceFile,
+)
 
 logger = logging.getLogger(__name__)
 
 MAX_OUTPUT = 20_000
 _SUFFIXES = {".ino", ".h", ".hpp", ".c", ".cpp"}
 _CONCURRENT = threading.BoundedSemaphore(2)
+_INSTALLING = threading.Lock()
 _FORBIDDEN = re.compile(
     r'#\s*include\s*[<"]\s*(?:/|\\|[A-Za-z]:|[^>"]*\.\.)'
     r"|\.incbin|__has_include|#\s*include_next|#\s*pragma\s+GCC\s+(?:system_header|poison)"
@@ -42,9 +51,27 @@ _CORE_DIRS = {
 }
 
 
-def source_hash(board_slug: str, files: Sequence[SourceFile]) -> str:
-    body = json.dumps([board_slug, sorted((f.path, f.content) for f in files)])
-    return hashlib.sha256(body.encode()).hexdigest()
+def build_libraries(libraries: Sequence[LibraryDependency]) -> list[tuple[str, str]]:
+    """The added libraries a build installs, as (name, version): not the ones always there."""
+    return sorted(
+        (lib.name, lib.version or "")
+        for lib in libraries
+        if lib.added and lib.name not in PINNED_LIBRARIES
+    )
+
+
+def source_hash(
+    board_slug: str, files: Sequence[SourceFile], libraries: Sequence[LibraryDependency] = ()
+) -> str:
+    """Identifies what a build is made from, so a stored build counts only while it matches.
+
+    Projects without added libraries hash as they always have, so their builds stay current.
+    """
+    parts: list[object] = [board_slug, sorted((f.path, f.content) for f in files)]
+    added = build_libraries(libraries)
+    if added:
+        parts.append(added)
+    return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
 
 
 def _binary(settings: Settings) -> Path | None:
@@ -68,7 +95,7 @@ def toolchain_reason(settings: Settings) -> str | None:
     return None
 
 
-def _data_env(binary: Path) -> dict[str, str]:
+def data_env(binary: Path) -> dict[str, str]:
     env = {
         key: os.environ[key]
         for key in ("PATH", "SYSTEMROOT", "TEMP", "TMP", "HOME", "USERPROFILE")
@@ -101,8 +128,20 @@ def _reject(files: Sequence[SourceFile]) -> str | None:
     return None
 
 
+def _reject_libraries(libraries: Sequence[tuple[str, str]]) -> str | None:
+    if len(libraries) > MAX_ADDED_LIBRARIES:
+        return f"A project can add at most {MAX_ADDED_LIBRARIES} libraries."
+    for name, version in libraries:
+        if not LIBRARY_NAME.fullmatch(name) or not LIBRARY_VERSION.fullmatch(version):
+            return f"{name} {version} isn't a library this build can install."
+    return None
+
+
 def prepare_build(
-    board_slug: str, files: Sequence[SourceFile], digest: str
+    board_slug: str,
+    files: Sequence[SourceFile],
+    digest: str,
+    libraries: Sequence[LibraryDependency] = (),
 ) -> tuple[str, SourceFile] | CompileResult:
     """The board's FQBN and the sketch file, or the result that stops the build here.
 
@@ -121,16 +160,19 @@ def prepare_build(
         return CompileResult(
             status="failed", message="There is no .ino sketch file.", source_hash=digest
         )
-    rejected = _reject(files)
+    rejected = _reject(files) or _reject_libraries(build_libraries(libraries))
     if rejected:
         return CompileResult(status="failed", message=rejected, source_hash=digest)
     return profile.fqbn, main
 
 
 def compile_firmware(
-    settings: Settings, board_slug: str, files: Sequence[SourceFile]
+    settings: Settings,
+    board_slug: str,
+    files: Sequence[SourceFile],
+    libraries: Sequence[LibraryDependency] = (),
 ) -> CompileResult:
-    digest = source_hash(board_slug, files)
+    digest = source_hash(board_slug, files, libraries)
     profile = PROFILES.get(board_slug)
 
     def unavailable(message: str) -> CompileResult:
@@ -141,12 +183,13 @@ def compile_firmware(
         return unavailable(reason)
     if profile is None:
         return unavailable("This board has no compile configuration.")
-    prepared = prepare_build(board_slug, files, digest)
+    prepared = prepare_build(board_slug, files, digest, libraries)
     if isinstance(prepared, CompileResult):
         return prepared
     fqbn, main = prepared
+    added = build_libraries(libraries)
     if settings.compiler_url:
-        return compile_remotely(settings, fqbn, main, files, digest)
+        return compile_remotely(settings, fqbn, main, files, digest, libraries=added)
     binary = _binary(settings)
     assert binary is not None  # noqa: S101  # toolchain_reason returned None
     if _core_missing(binary, fqbn):
@@ -155,9 +198,78 @@ def compile_firmware(
         return unavailable("The compiler is busy. Please try again shortly.")
     try:
         with tempfile.TemporaryDirectory(prefix="ardiground-build-") as tmp:
-            return _run(settings, binary, fqbn, main, files, Path(tmp), digest)
+            installed = install_libraries(binary, added, binary.parent / "added-libraries")
+            if isinstance(installed, str):
+                return CompileResult(
+                    status="failed", message=installed, fqbn=fqbn, source_hash=digest
+                )
+            return _run(settings, binary, fqbn, main, files, Path(tmp), digest, installed)
     finally:
         _CONCURRENT.release()
+
+
+def _library_folder(name: str, version: str) -> str:
+    return f"{re.sub(r'[^A-Za-z0-9._-]', '_', name)}@{version}"
+
+
+def install_libraries(
+    binary: Path, libraries: Sequence[tuple[str, str]], cache: Path
+) -> list[Path] | str:
+    """Installs each added library once into its own folder in the cache.
+
+    Returns the folders to pass to the compiler, or why one couldn't be installed. Libraries
+    come only from the Arduino Library Manager's index, which checks each download's checksum.
+    """
+    folders: list[Path] = []
+    for name, version in libraries:
+        target = cache / _library_folder(name, version)
+        if not (target / "libraries").is_dir():
+            with _INSTALLING:
+                if not (target / "libraries").is_dir():
+                    problem = _install_one(binary, name, version, cache, target)
+                    if problem:
+                        return problem
+        folders.append(target / "libraries")
+    return folders
+
+
+def _install_one(binary: Path, name: str, version: str, cache: Path, target: Path) -> str | None:
+    cache.mkdir(parents=True, exist_ok=True)
+    staging = Path(tempfile.mkdtemp(prefix="installing-", dir=cache))
+    env = data_env(binary)
+    env["ARDUINO_DIRECTORIES_USER"] = str(staging)
+    env["ARDUINO_DIRECTORIES_DOWNLOADS"] = str(cache / "downloads")
+    try:
+        process = subprocess.run(  # noqa: S603  # fixed argv, no shell; name and version checked
+            [str(binary), "lib", "install", "--no-deps", "--no-color", f"{name}@{version}"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=180,
+            env=env,
+            cwd=cache,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        shutil.rmtree(staging, ignore_errors=True)
+        return f"Installing {name} {version} took too long."
+    if process.returncode != 0 or not (staging / "libraries").is_dir():
+        shutil.rmtree(staging, ignore_errors=True)
+        detail = (process.stderr or process.stdout).strip()[-300:]
+        return f"The library {name} {version} couldn't be installed. {detail}".strip()
+    if target.exists():
+        shutil.rmtree(target, ignore_errors=True)
+    # Windows can refuse for a moment while antivirus scans the new files.
+    for attempt in range(5):
+        try:
+            staging.rename(target)
+            return None
+        except PermissionError:
+            time.sleep(0.2 * (attempt + 1))
+    shutil.copytree(staging, target)
+    shutil.rmtree(staging, ignore_errors=True)
+    return None
 
 
 def _run(
@@ -168,6 +280,7 @@ def _run(
     files: Sequence[SourceFile],
     root: Path,
     digest: str,
+    library_folders: Sequence[Path] = (),
 ) -> CompileResult:
     sketch = root / "sketch"
     output_dir = root / "out"
@@ -186,6 +299,7 @@ def _run(
         "--output-dir",
         str(output_dir),
         "--no-color",
+        *[arg for folder in library_folders for arg in ("--libraries", str(folder))],
         str(sketch),
     ]
     try:
@@ -196,7 +310,7 @@ def _run(
             encoding="utf-8",
             errors="replace",
             timeout=settings.compile_timeout_seconds,
-            env=_data_env(binary),
+            env=data_env(binary),
             cwd=root,
             check=False,
         )

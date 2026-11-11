@@ -196,7 +196,7 @@ PT_PT = {
 
     # ---- Playground
     '. Their pins still run, but nothing answers them, so code that waits for one may stall.': '. Os pinos continuam a funcionar, mas nada lhes responde, por isso um código que espere por um deles pode bloquear.',
-    "{board} can't be simulated yet. The built-in simulator runs ATmega328 boards only.": '{board} ainda não pode ser simulada. O simulador integrado só executa placas ATmega328.',
+    "{board} can't be simulated yet. The built-in simulator runs ATmega328 boards only, but you can compile its code in the Code tab.": '{board} ainda não pode ser simulada. O simulador integrado só executa placas ATmega328, mas pode compilar o código dela no separador Código.',
     'Compile the current code first: the simulator runs the compiled firmware.': 'Compile primeiro o código atual: o simulador executa o firmware compilado.',
     'Runs in the simulator': 'Executa no simulador',
     'Setup': 'Configuração',
@@ -391,4 +391,30 @@ PT_PT = {
     "The file and its code are removed from this project. Undo it with the project's history.": 'O ficheiro e o seu código são removidos deste projeto. Para anular, use o histórico do projeto.',
     'Resize the output panel': 'Redimensionar o painel de saída',
     'Drag to resize. Double-click to reset.': 'Arraste para redimensionar. Faça duplo clique para repor.',
+    # ---- Libraries
+    'Search the Arduino Library Manager. A library is added at an exact version, with the libraries it needs.': 'Pesquise no Gestor de Bibliotecas do Arduino. A biblioteca é adicionada numa versão exata, com as bibliotecas de que precisa.',
+    'Libraries to install in the Arduino IDE:': 'Bibliotecas a instalar no Arduino IDE:',
+    "{header} isn't in a library this project has. Add its library from Libraries in the Code tab.": '{header} não está em nenhuma biblioteca deste projeto. Adicione a biblioteca em Bibliotecas, no separador Código.',
+    "The library catalogue can't be reached right now.": 'Não foi possível aceder ao catálogo de bibliotecas agora.',
+    "{name} {version} isn't in the Arduino Library Manager.": '{name} {version} não está no Gestor de Bibliotecas do Arduino.',
+    'A project can add at most {count} libraries.': 'Um projeto pode adicionar, no máximo, {count} bibliotecas.',
+    'The first ESP32 build on this computer downloads its toolchain (about 2 GB) and can take a while. Later builds are much quicker.': 'A primeira compilação para ESP32 neste computador transfere as ferramentas (cerca de 2 GB) e pode demorar. As seguintes são muito mais rápidas.',
+    # ---- Project files kept in step (desktop)
+    'Every save is also written into this file on your computer.': 'Cada gravação é também escrita neste ficheiro no seu computador.',
+    "{name} was changed outside Ardiground, so it wasn't overwritten. Use Export to save a copy.": '{name} foi alterado fora do Ardiground, por isso não foi substituído. Use Exportar para guardar uma cópia.',
+    '{name} was moved or deleted. Your changes are saved in Ardiground; use Export to save a copy.': '{name} foi movido ou eliminado. As suas alterações estão guardadas no Ardiground; use Exportar para guardar uma cópia.',
+    "Couldn't write the changes into {name}. They're saved in Ardiground.": 'Não foi possível escrever as alterações em {name}. Estão guardadas no Ardiground.',
+    'You already have this project, so it opened instead of making another copy.': 'Já tem este projeto, por isso foi aberto em vez de criar outra cópia.',
+    # ---- Wokwi export
+    'Wokwi is an online simulator of the real chip, Wi-Fi included. Download this project as Wokwi files, then paste them into the new Wokwi project that opens. The download has a README with the steps.': 'O Wokwi é um simulador online do chip real, com Wi-Fi. Transfira este projeto como ficheiros do Wokwi e cole-os no novo projeto do Wokwi que se abre. A transferência inclui um README com os passos.',
+    'Wokwi is a separate service, free for personal use. Parts without a Wokwi match are listed in the README to add by hand.': 'O Wokwi é um serviço à parte, gratuito para uso pessoal. As peças sem equivalente no Wokwi aparecem no README para adicionar à mão.',
+    # ---- Arduino-API simulator
+    'running your sketch': 'a executar o seu sketch',
+    "This browser can't run the simulator yet. Use Chrome or Edge, or the Ardiground desktop app.": 'Este navegador ainda não consegue executar o simulador. Use o Chrome ou o Edge, ou a aplicação desktop do Ardiground.',
+    'The sketch crashed: {reason}': 'O sketch falhou: {reason}',
+    'Runs your sketch\'s Arduino calls in the browser, not the board\'s chip: pins, buttons, LEDs, PWM, timing, serial output, and the 1.8" colour TFT (ST7735) with Adafruit\'s libraries. I2C parts, interrupts, Wi-Fi and chip registers aren\'t simulated yet.': 'Executa as chamadas do Arduino do seu sketch no navegador, não o chip da placa: pinos, botões, LEDs, PWM, tempo, saída série e o TFT a cores de 1,8" (ST7735) com as bibliotecas da Adafruit. Peças I2C, interrupções, Wi-Fi e registos do chip ainda não são simulados.',
+    "The built-in simulator runs compiled firmware for ATmega328 boards in your browser: pins, buttons, LEDs, buzzers, TM1637 digit displays and serial output. It doesn't model I2C or SPI displays, or sensors.": 'O simulador integrado executa o firmware compilado de placas ATmega328 no seu navegador: pinos, botões, LEDs, besouros, ecrãs de dígitos TM1637 e saída série. Não modela ecrãs I2C ou SPI, nem sensores.',
+    "The simulator's builder isn't set up on this server. Set ZIG_PATH.": 'O compilador do simulador não está configurado neste servidor. Defina ZIG_PATH.',
+    "The compile service doesn't have the simulator yet. Redeploy it.": 'O serviço de compilação ainda não tem o simulador. Volte a implementá-lo.',
+    'Simulated display:': 'Ecrã simulado:',
 }

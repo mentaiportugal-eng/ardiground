@@ -35,7 +35,7 @@ test('odd file names and shapes are refused', () => {
 
 test('boards without a toolchain are unavailable, not failed', async () => {
   const compiler = new Compiler({ binary: null, dataRoot: '.' });
-  const result = await compiler.compile(job({ fqbn: 'esp32:esp32:esp32' }));
+  const result = await compiler.compile(job({ fqbn: 'arduino:mbed_rp2040:pico' }));
   assert.equal(result.status, 'unavailable');
 });
 
@@ -44,4 +44,18 @@ test('a missing compiler is reported as unavailable', async () => {
   const result = await compiler.compile(job());
   assert.equal(result.status, 'unavailable');
   assert.match(result.message, /Reinstall/);
+});
+
+test('added libraries are checked before anything installs', () => {
+  assert.equal(jobProblem(job({ libraries: [{ name: 'Servo', version: '1.3.0' }] })), null);
+  for (const library of [
+    { name: 'Servo', version: 'latest' },
+    { name: '../evil', version: '1.0.0' },
+    { name: 'Servo', version: '1.0.0 --git-url x' },
+    { name: 'Servo' },
+  ]) {
+    assert.ok(jobProblem(job({ libraries: [library] })), JSON.stringify(library));
+  }
+  const many = Array.from({ length: 16 }, (_, i) => ({ name: `Lib${i}`, version: '1.0.0' }));
+  assert.ok(jobProblem(job({ libraries: many })));
 });

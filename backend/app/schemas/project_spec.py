@@ -78,15 +78,54 @@ class SourceFile(SpecModel):
         return self
 
 
+# Libraries a project may add from the Arduino Library Manager, on top of the ones provided.
+MAX_ADDED_LIBRARIES = 15
+# A library's name and version as the Arduino Library Manager writes them.
+LIBRARY_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _.+-]{0,79}$")
+LIBRARY_VERSION = re.compile(r"^\d{1,6}(\.\d{1,6}){0,3}(-[0-9A-Za-z.-]{1,20})?$")
+IncludeName = Annotated[
+    str, StringConstraints(strip_whitespace=True, pattern=r"^[A-Za-z0-9_][A-Za-z0-9_./-]{0,99}$")
+]
+
+
 class LibraryDependency(SpecModel):
+    """A library the code needs.
+
+    Libraries Ardiground provides are listed by name only. Ones the person added from the
+    Arduino Library Manager have `added` set, an exact version, and the headers they provide.
+    """
+
     name: ShortText
     version: str | None = Field(default=None, max_length=40)
+    added: bool = False
+    includes: list[IncludeName] = Field(default_factory=list, max_length=50)
+
+    @model_validator(mode="after")
+    def _added_needs_exact_version(self) -> Self:
+        if self.added:
+            if not LIBRARY_NAME.fullmatch(self.name):
+                raise ValueError(f"{self.name!r} isn't a library name.")
+            if not self.version or not LIBRARY_VERSION.fullmatch(self.version):
+                raise ValueError(f"{self.name} needs an exact version, such as 1.2.3.")
+        return self
 
 
 class Firmware(SpecModel):
     files: list[SourceFile] = Field(default_factory=list, max_length=100)
     libraries: list[LibraryDependency] = Field(default_factory=list, max_length=100)
     setup_instructions: list[ShortText] = Field(default_factory=list, max_length=40)
+
+    @model_validator(mode="after")
+    def _added_libraries_limited(self) -> Self:
+        added = [lib for lib in self.libraries if lib.added]
+        if len(added) > MAX_ADDED_LIBRARIES:
+            raise ValueError(f"A project can add at most {MAX_ADDED_LIBRARIES} libraries.")
+        if len({lib.name.casefold() for lib in added}) != len(added):
+            raise ValueError("Each library can be added once.")
+        return self
+
+    def added_libraries(self) -> list[LibraryDependency]:
+        return [lib for lib in self.libraries if lib.added]
 
 
 class CanvasPosition(SpecModel):

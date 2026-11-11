@@ -2,6 +2,7 @@
 // The Ardiground desktop app: the workspace from an Ardiground server, in its own window,
 // with .ardg project files opened and saved natively. All project logic stays on the server.
 
+const crypto = require('node:crypto');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { app, BrowserWindow, dialog, ipcMain, Menu, session, shell } = require('electron');
@@ -9,11 +10,20 @@ const { EXTENSION, MAX_FILE_BYTES, normaliseServer, allowedInWindow, safeExterna
 const { isLanguage, languageFor, text } = require('./menu-text');
 const { RECENT_LIMIT, WEB_COMMANDS, acceleratorFor, addRecent, menuState } = require('./menu-state');
 const { Compiler, bundledArduinoCli } = require('./compiler');
+const linked = require('./linked-files');
 
 const SETTINGS = () => path.join(app.getPath('userData'), 'settings.json');
 let window = null;
 let server = null;
 let pending = [];
+/** Project files kept in step with a project (src/linked-files.js), by file. */
+let links = {};
+/** Files opened in this run, by an id only this app hands out: the page never sees a path. */
+const openedFiles = new Map();
+/** True once the page has finished saving, so the window may close. */
+let closeReady = false;
+/** True while the page shown wants to finish its work before the window closes. */
+let closeNotice = false;
 let rendererReady = false;
 let compiler = null;
 /** The workspace's language: Windows' until the workspace reports one, then remembered. */
@@ -55,7 +65,15 @@ async function queueFile(filePath) {
     const stat = await fs.stat(filePath);
     if (stat.size > MAX_FILE_BYTES) throw new Error(t('tooLarge'));
     const bytes = await fs.readFile(filePath);
-    const file = { name: path.basename(filePath), bytes: new Uint8Array(bytes) };
+    const fileId = crypto.randomUUID();
+    openedFiles.set(fileId, { path: path.resolve(filePath), hash: linked.hashOf(bytes) });
+    const file = {
+      name: path.basename(filePath),
+      bytes: new Uint8Array(bytes),
+      fileId,
+      // Set when this file belongs to a project already, so it reopens that project.
+      projectId: server ? linked.projectFor(links, filePath, server, bytes) : null,
+    };
     rememberRecent(filePath);
     if (window && rendererReady) window.webContents.send('ardiground:open-file', file);
     else pending.push(file);
@@ -299,6 +317,7 @@ function createWindow() {
   contents.on('did-start-navigation', (details, _url, isInPlace, isMainFrame) => {
     if ((details.isMainFrame ?? isMainFrame) && !(details.isSameDocument ?? isInPlace)) {
       rendererReady = false;
+      closeNotice = false;
       // The new page reports again once a project is open.
       if (state.project) {
         state = { ...state, project: false };
@@ -309,11 +328,72 @@ function createWindow() {
   contents.on('did-fail-load', (_event, code, description, url, isMainFrame) => {
     if (isMainFrame && code !== -3) window.loadFile(path.join(__dirname, 'offline.html'), { query: { server: server ?? '', reason: description } });
   });
+  // Before the window closes, the workspace saves and writes any linked project file; it says
+  // when it's done. A page that doesn't answer (an older one, or one that's stuck) gets 8 s.
+  window.on('close', (event) => {
+    if (closeReady || !closeNotice) return;
+    event.preventDefault();
+    contents.send('ardiground:before-close');
+    setTimeout(() => {
+      closeReady = true;
+      window?.close();
+    }, 8000);
+  });
   window.on('closed', () => {
     window = null;
+    closeReady = false;
   });
   loadServer();
 }
+
+ipcMain.handle('ardiground:wants-close-notice', (event) => {
+  if (fromServerPage(event)) closeNotice = true;
+});
+
+ipcMain.handle('ardiground:close-ready', (event) => {
+  if (!window || event.sender !== window.webContents) return;
+  closeReady = true;
+  window.close();
+});
+
+/** Links a file this app opened to the project it became. */
+ipcMain.handle('ardiground:link-file', async (event, fileId, projectId) => {
+  const opened = typeof fileId === 'string' ? openedFiles.get(fileId) : undefined;
+  if (!fromServerPage(event) || !opened || !linked.isProjectId(projectId)) return false;
+  links = linked.withLink(links, opened.path, server, projectId, opened.hash);
+  await updateSettings({ links });
+  return true;
+});
+
+/** The names of the files a project is kept in. */
+ipcMain.handle('ardiground:linked-files', (event, projectId) => {
+  if (!fromServerPage(event) || !linked.isProjectId(projectId)) return [];
+  return linked.filesOf(links, server, projectId).map((link) => path.basename(link.path));
+});
+
+/**
+ * Writes a project into the files linked to it. Only files this app opened can be written, and
+ * a file changed elsewhere since is left alone.
+ */
+ipcMain.handle('ardiground:write-linked', async (event, projectId, bytes) => {
+  if (!fromServerPage(event) || !linked.isProjectId(projectId)) return [];
+  if (!(bytes instanceof Uint8Array || bytes instanceof ArrayBuffer) || bytes.byteLength > MAX_FILE_BYTES) return [];
+  const data = Buffer.from(bytes);
+  const results = [];
+  for (const link of linked.filesOf(links, server, projectId)) {
+    let status;
+    try {
+      const outcome = await linked.writeLinked(link, data);
+      status = outcome.status;
+      if (outcome.status === 'written') links = linked.withLink(links, link.path, server, projectId, outcome.hash);
+    } catch {
+      status = 'failed';
+    }
+    results.push({ name: path.basename(link.path), status });
+  }
+  if (results.some((r) => r.status === 'written')) await updateSettings({ links });
+  return results;
+});
 
 ipcMain.handle('ardiground:take-pending', () => {
   rendererReady = true;
@@ -410,6 +490,7 @@ if (!app.requestSingleInstanceLock()) {
     server = normaliseServer(process.env.ARDIGROUND_SERVER) ?? normaliseServer(settings.server);
     language = isLanguage(settings.language) ? settings.language : languageFor(app.getPreferredSystemLanguages()[0] ?? app.getLocale());
     recent = Array.isArray(settings.recent) ? settings.recent.filter((item) => typeof item === 'string').slice(0, RECENT_LIMIT) : [];
+    links = linked.readLinks(settings.links);
     buildMenu();
     createWindow();
     for (const file of projectFilesIn(process.argv.slice(1))) await queueFile(file);

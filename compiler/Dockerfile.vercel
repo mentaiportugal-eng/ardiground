@@ -1,30 +1,92 @@
-# Ardiground compile service: arduino-cli with the AVR core, behind a small HTTP API.
+# Ardiground compile service: arduino-cli with the AVR and ESP32 cores, behind a small HTTP API.
 # Deployed as its own Vercel project (Container Runtime). It holds no database and none of
 # the API's secrets; see README.md.
 FROM python:3.12-slim
 
 ARG ARDUINO_CLI_VERSION=1.5.1
 ARG AVR_CORE_VERSION=1.8.8
+ARG ESP32_CORE_VERSION=3.3.12
+ARG ESP32_INDEX=https://espressif.github.io/arduino-esp32/package_esp32_index.json
 
 ENV ARDUINO_DIRECTORIES_DATA=/opt/arduino/data \
     ARDUINO_DIRECTORIES_DOWNLOADS=/opt/arduino/downloads \
     ARDUINO_DIRECTORIES_USER=/opt/arduino/user \
+    ARDUINO_BOARD_MANAGER_ADDITIONAL_URLS=${ESP32_INDEX} \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
+# arduino-cli, the AVR core, and the libraries Ardiground's code may include, each at an exact
+# version and without pulling anything else (backend/app/firmware/services/dependency_resolver.py).
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl \
  && curl -fsSL "https://downloads.arduino.cc/arduino-cli/arduino-cli_${ARDUINO_CLI_VERSION}_Linux_64bit.tar.gz" \
     | tar -xz -C /usr/local/bin arduino-cli \
  && arduino-cli core update-index \
  && arduino-cli core install "arduino:avr@${AVR_CORE_VERSION}" \
+ && arduino-cli lib update-index \
+ && arduino-cli lib install --no-deps \
+    "Adafruit BusIO@1.17.4" \
+    "Adafruit GFX Library@1.13.0" \
+    "Adafruit SSD1306@2.5.17" \
+    "Adafruit ST7735 and ST7789 Library@1.12.0" \
+    "Adafruit seesaw Library@1.7.9" \
+    "SD@1.3.0" \
+    "DHT sensor library@1.4.7" \
+    "Adafruit Unified Sensor@1.1.15" \
+    "TM1637@1.2.0" \
  && rm -rf /opt/arduino/downloads \
  && apt-get purge -y curl && apt-get autoremove -y && rm -rf /var/lib/apt/lists/*
+
+# The ESP32 core (Espressif's arduino-esp32). It ships compilers and prebuilt libraries for every
+# ESP32 family, about 1.8 GB to download. Ardiground builds for the classic ESP32 (Xtensa) only,
+# so the same step empties what that never uses: the RISC-V compiler, the debuggers and the other
+# chips' libraries. Their folders stay, empty, because arduino-cli expects every tool the core
+# lists to be installed. One step, so the image never holds the full download (Vercel allows
+# 2 GB per compressed layer).
+RUN arduino-cli core install "esp32:esp32@${ESP32_CORE_VERSION}" \
+ && cd /opt/arduino/data/packages/esp32/tools \
+ && for tool in esp-rv32 xtensa-esp-elf-gdb riscv32-esp-elf-gdb openocd-esp32 \
+                esp32c3-libs esp32c5-libs esp32c6-libs esp32h2-libs esp32p4-libs esp32p4_es-libs \
+                esp32s2-libs esp32s3-libs; do \
+      if [ -d "$tool" ]; then find "$tool" -mindepth 2 -maxdepth 2 -exec rm -rf {} +; fi; \
+    done \
+ && rm -rf /opt/arduino/downloads
+
+# Proves every board compiles with this exact image (including the emptied ESP32 tools), so a
+# broken toolchain fails the deploy here rather than people's builds later.
+RUN mkdir -p /tmp/check/check \
+ && printf 'void setup() {}\nvoid loop() {}\n' > /tmp/check/check/check.ino \
+ && for fqbn in arduino:avr:uno arduino:avr:nano:cpu=atmega328 arduino:avr:mega:cpu=atmega2560 esp32:esp32:esp32; do \
+      ARDUINO_BUILD_CACHE_PATH=/tmp/check/cache arduino-cli compile --fqbn "$fqbn" \
+        --build-path /tmp/check/build /tmp/check/check || exit 1; \
+      rm -rf /tmp/check/build /tmp/check/cache; \
+    done \
+ && rm -rf /tmp/check
+
+# zig, which builds sketches as WebAssembly for the Playground's Arduino-API simulator (boards
+# its chip emulator can't run, such as the ESP32). Pinned and checked against ziglang.org's hash.
+ARG ZIG_VERSION=0.17.0
+ARG ZIG_SHA256=1cbe9df9f27e6b78d14ccbca43b6703a404ef79ef1c463de901d7f088d4e2026
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates curl xz-utils \
+ && curl -fsSL -o /tmp/zig.tar.xz "https://ziglang.org/download/${ZIG_VERSION}/zig-x86_64-linux-${ZIG_VERSION}.tar.xz" \
+ && echo "${ZIG_SHA256}  /tmp/zig.tar.xz" | sha256sum -c - \
+ && mkdir -p /opt/zig && tar -xJf /tmp/zig.tar.xz -C /opt/zig --strip-components=1 \
+ && ln -s /opt/zig/zig /usr/local/bin/zig \
+ && rm /tmp/zig.tar.xz \
+ && apt-get purge -y curl xz-utils && apt-get autoremove -y && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY service.py .
+COPY catalogue.py service.py wasm_build.py ./
+COPY arduino-api ./arduino-api
+# Builds a sketch once, which proves the simulator's build works in this image and leaves zig's
+# C library compiled in /opt/zig-cache (about a minute), so people's builds take seconds.
+RUN python -c "import pathlib, wasm_build; r = wasm_build.build('zig', [{'path': 'check.ino', 'content': 'void setup(){pinMode(2,OUTPUT);Serial.begin(115200);}\nvoid loop(){digitalWrite(2,!digitalRead(2));Serial.println(millis());delay(500);}\n'}], 'check.ino', 'esp32', cache=pathlib.Path('/opt/zig-cache')); assert r['status'] == 'passed', r"
+# A compact copy of the Library Manager's index for library search (see catalogue.py). The full
+# index stays too: arduino-cli reads it to resolve dependencies and to install libraries.
+RUN python catalogue.py /opt/arduino/data/library_index.json /opt/arduino/catalogue.json
 
 # Vercel sends traffic to port 80 unless the project sets PORT.
 CMD ["sh", "-c", "exec uvicorn service:app --host 0.0.0.0 --port ${PORT:-80}"]

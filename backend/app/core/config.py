@@ -54,6 +54,8 @@ class Settings(BaseSettings):
     # GitHub usernames allowed to review community hardware submissions.
     hardware_reviewers: Annotated[list[str], NoDecode] = []
     arduino_cli_path: str | None = None
+    # zig, to build sketches for the Playground's Arduino-API simulator locally.
+    zig_path: str | None = None
     # The compile service (compiler/ in this repository). When set, builds go there and this
     # server never runs the compiler itself.
     compiler_url: str | None = None

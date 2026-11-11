@@ -1772,6 +1772,14 @@
           },
           "simulation": {
             "$ref": "#/components/schemas/SimulationCapability"
+          },
+          "wokwi_boards": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Wokwi Boards",
+            "type": "array"
           }
         },
         "required": [
@@ -2376,6 +2384,14 @@
             "title": "Fqbn",
             "type": "string"
           },
+          "libraries": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CompileJobLibrary"
+            },
+            "title": "Libraries",
+            "type": "array"
+          },
           "main": {
             "title": "Main",
             "type": "string"
@@ -2410,6 +2426,24 @@
           "content"
         ],
         "title": "CompileJobFile",
+        "type": "object"
+      },
+      "CompileJobLibrary": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "version"
+        ],
+        "title": "CompileJobLibrary",
         "type": "object"
       },
       "CompileJobOut": {
@@ -4604,7 +4638,22 @@
       },
       "LibraryDependency": {
         "additionalProperties": false,
+        "description": "A library the code needs.\n\nLibraries Ardiground provides are listed by name only. Ones the person added from the\nArduino Library Manager have `added` set, an exact version, and the headers they provide.",
         "properties": {
+          "added": {
+            "default": false,
+            "title": "Added",
+            "type": "boolean"
+          },
+          "includes": {
+            "items": {
+              "pattern": "^[A-Za-z0-9_][A-Za-z0-9_./-]{0,99}$",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Includes",
+            "type": "array"
+          },
           "name": {
             "maxLength": 500,
             "minLength": 1,
@@ -4628,6 +4677,144 @@
           "name"
         ],
         "title": "LibraryDependency",
+        "type": "object"
+      },
+      "LibraryInfo": {
+        "properties": {
+          "architectures": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Architectures",
+            "type": "array"
+          },
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "dependencies": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Dependencies",
+            "type": "array"
+          },
+          "includes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Includes",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "provided": {
+            "title": "Provided",
+            "type": "boolean"
+          },
+          "sentence": {
+            "title": "Sentence",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          },
+          "versions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Versions",
+            "type": "array"
+          },
+          "website": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website"
+          }
+        },
+        "required": [
+          "name",
+          "version",
+          "versions",
+          "author",
+          "sentence",
+          "website",
+          "category",
+          "architectures",
+          "includes",
+          "dependencies",
+          "provided"
+        ],
+        "title": "LibraryInfo",
+        "type": "object"
+      },
+      "LibraryResolution": {
+        "description": "The library and everything it needs, each at an exact version, ready to add.",
+        "properties": {
+          "libraries": {
+            "items": {
+              "$ref": "#/components/schemas/ResolvedLibrary"
+            },
+            "title": "Libraries",
+            "type": "array"
+          }
+        },
+        "required": [
+          "libraries"
+        ],
+        "title": "LibraryResolution",
+        "type": "object"
+      },
+      "LibrarySearch": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "libraries": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/LibraryInfo"
+            },
+            "title": "Libraries",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "LibrarySearch",
         "type": "object"
       },
       "Limits": {
@@ -6789,6 +6976,37 @@
         "title": "Requirements",
         "type": "object"
       },
+      "ResolvedLibrary": {
+        "properties": {
+          "includes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Includes",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "provided": {
+            "title": "Provided",
+            "type": "boolean"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "version",
+          "includes",
+          "provided"
+        ],
+        "title": "ResolvedLibrary",
+        "type": "object"
+      },
       "Review": {
         "additionalProperties": false,
         "properties": {
@@ -7002,6 +7220,25 @@
       },
       "SimulationCapability": {
         "properties": {
+          "api_boards": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Api Boards",
+            "type": "array"
+          },
+          "api_limits": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Limits"
+          },
           "available": {
             "title": "Available",
             "type": "boolean"
@@ -7041,6 +7278,40 @@
           "available"
         ],
         "title": "SimulationCapability",
+        "type": "object"
+      },
+      "SimulatorBuild": {
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "output": {
+            "default": "",
+            "title": "Output",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "wasm": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wasm"
+          }
+        },
+        "required": [
+          "status",
+          "message"
+        ],
+        "title": "SimulatorBuild",
         "type": "object"
       },
       "SoftwareOut": {
@@ -10475,6 +10746,137 @@
         ]
       }
     },
+    "/api/v1/libraries/resolve": {
+      "get": {
+        "operationId": "resolve_api_v1_libraries_resolve_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 80,
+              "minLength": 1,
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "maxLength": 40,
+              "minLength": 1,
+              "title": "Version",
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryResolution"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resolve",
+        "tags": [
+          "libraries"
+        ]
+      }
+    },
+    "/api/v1/libraries/search": {
+      "get": {
+        "operationId": "search_api_v1_libraries_search_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 80,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrarySearch"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search",
+        "tags": [
+          "libraries"
+        ]
+      }
+    },
     "/api/v1/organization": {
       "get": {
         "operationId": "my_organization_api_v1_organization_get",
@@ -11500,7 +11902,7 @@
     },
     "/api/v1/projects/open-file": {
       "post": {
-        "description": "Opens a `.ardg` file as a new private project.\n\nEvery board and part the file uses must be in this catalogue.",
+        "description": "Opens a `.ardg` file as a new private project (201).\n\nOpening a file again doesn't make another copy: when the person already has a project with\nthe same name, description and content, that project is returned instead (200). Every\nboard and part the file uses must be in this catalogue.",
         "operationId": "open_project_file_api_v1_projects_open_file_post",
         "parameters": [
           {
@@ -12433,6 +12835,66 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/firmware/simulate": {
+      "post": {
+        "description": "The sketch built for the Playground's Arduino-API simulator (boards like the ESP32).",
+        "operationId": "build_simulation_api_v1_projects__project_id__firmware_simulate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulatorBuild"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Build Simulation",
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/generate/circuit": {
       "post": {
         "operationId": "regenerate_circuit_api_v1_projects__project_id__generate_circuit_post",
@@ -13097,6 +13559,65 @@
           }
         },
         "summary": "Restore Version",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/wokwi": {
+      "get": {
+        "description": "The project as the files of a Wokwi project, to simulate boards Ardiground can't.",
+        "operationId": "download_wokwi_files_api_v1_projects__project_id__wokwi_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {}
+            },
+            "description": "The project as Wokwi files."
+          },
+          "409": {
+            "description": "The project's board can't be exported to Wokwi."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Wokwi Files",
         "tags": [
           "projects"
         ]

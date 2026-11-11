@@ -2,11 +2,13 @@ import { ConfirmDialog } from '../../../shared/confirm-dialog';
 import { Spinner } from '../../../shared/loading';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { saveText } from '../../../core/files';
+import { desktopBridge } from '../../../core/desktop';
 import { Icon } from '../../../shared/icon';
 import { AssistantStore } from '../assistant-store';
 import { ProjectStore } from '../project-store';
 import { MonacoEditorComponent } from './monaco-editor';
 import { TranslatePipe } from '../../../core/i18n';
+import { LibraryDialog } from './library-dialog';
 
 const IMPROVEMENTS = [
   { label: 'Performance', request: 'Improve the performance of this code.' },
@@ -43,7 +45,7 @@ function starterFor(path: string): string {
 
 @Component({
   selector: 'app-code-tab',
-  imports: [Icon, MonacoEditorComponent, TranslatePipe, Spinner, ConfirmDialog],
+  imports: [Icon, MonacoEditorComponent, TranslatePipe, Spinner, ConfirmDialog, LibraryDialog],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="layout enter">
@@ -74,6 +76,30 @@ function starterFor(path: string): string {
             </li>
           } @empty {
             <li class="small faint none">{{ 'No source files yet.' | t }}</li>
+          }
+        </ul>
+
+        <div class="files-head libs-head">
+          <h2>{{ 'Libraries' | t }}</h2>
+          @if (store.isOwner()) {
+            <button type="button" class="icon-btn mini add" data-testid="add-library-open" [attr.aria-label]="'Add a library' | t" [title]="'Add a library' | t"
+              (click)="libraryDialog.set(true)"><app-icon name="plus" [size]="15" /></button>
+          }
+        </div>
+        <ul class="libs" data-testid="project-libraries">
+          @for (lib of addedLibraries(); track lib.name) {
+            <li>
+              <span class="lib" [title]="lib.name + ' ' + lib.version">{{ lib.name }} <span class="mono faint">{{ lib.version }}</span></span>
+              @if (store.isOwner()) {
+                <button type="button" class="icon-btn mini" [attr.aria-label]="'Remove {name}' | t: { name: lib.name }" (click)="removeLibrary(lib.name)"><app-icon name="x" [size]="13" /></button>
+              }
+            </li>
+          }
+          @for (name of providedLibraries(); track name) {
+            <li><span class="lib faint" [title]="'Included with Ardiground' | t">{{ name }} <span class="tag">{{ 'included' | t }}</span></span></li>
+          }
+          @if (!addedLibraries().length && !providedLibraries().length) {
+            <li class="small faint none">{{ 'None yet.' | t }}</li>
           }
         </ul>
       </aside>
@@ -123,14 +149,15 @@ function starterFor(path: string): string {
           </div>
           <div class="small muted out" data-testid="code-output" [style.height.px]="outputHeight()">
             @if (pane() === 'build') {
-              @if (store.compileError(); as e) { <p class="err">{{ e | t }}</p> }
+              @if (firstBuildNote()) { <p class="note" data-testid="esp32-first-build">{{ 'The first ESP32 build on this computer downloads its toolchain (about 2 GB) and can take a while. Later builds are much quicker.' | t }}</p> }
+            @if (store.compileError(); as e) { <p class="err">{{ e | t }}</p> }
               @if (buildMessage(); as m) { <p>{{ m | t }}</p> }
               @if (buildSize(); as size) { <p class="mono">{{ size | t }}</p> }
               @if (buildOutput(); as output) { <pre class="log">{{ output }}</pre> }
             } @else if (pane() === 'checks') {
               @for (c of firmwareChecks(); track $index) { <p [class]="'check-' + c.severity">{{ c.message | t }}</p> } @empty { <p>{{ 'No findings.' | t }}</p> }
             } @else if (pane() === 'setup') {
-              @if (libraries().length) { <p>{{ 'Libraries:' | t }} <span class="mono">{{ libraries().join(', ') | t }}</span></p> }
+              @if (libraries().length) { <p>{{ 'Libraries to install in the Arduino IDE:' | t }} <span class="mono">{{ libraries().join(', ') }}</span></p> }
               <ol class="steps">@for (step of setupSteps(); track step) { <li>{{ step | t }}</li> }</ol>
               @if (!setupSteps().length && !libraries().length) { <p>{{ 'Nothing recorded yet.' | t }}</p> }
             } @else {
@@ -143,11 +170,17 @@ function starterFor(path: string): string {
     <app-confirm-dialog [open]="!!deleting()" [danger]="true" confirmLabel="Delete" title="Delete {name}?"
       message="The file and its code are removed from this project. Undo it with the project's history." [params]="{ name: deleting() ?? '' }"
       (confirmed)="deleteFile()" (cancelled)="deleting.set(null)" />
+    <app-library-dialog [open]="libraryDialog()" (closed)="libraryDialog.set(false)" />
   `,
   styles: `
     :host { display: block; height: 100%; }
     .layout { display: grid; grid-template-columns: 200px minmax(0, 1fr); height: 100%; min-height: 480px; }
     .files { display: flex; flex-direction: column; gap: 7px; padding: 10px 12px; background: var(--bg-2); border-right: 1.5px solid var(--border); }
+    .libs-head { margin-top: 8px; padding-top: 8px; border-top: 1.5px dashed var(--border); }
+    .libs { flex: none; max-height: 40%; }
+    .libs li { padding: 3px 0 3px 7px; }
+    .lib { flex: 1; min-width: 0; overflow: hidden; color: var(--text-2); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+    .tag { margin-left: 3px; color: var(--text-3); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; }
     ul { display: flex; flex: 1; flex-direction: column; gap: 2px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
     li { display: flex; align-items: center; border-radius: var(--radius); }
     li.on { background: var(--surface-2); }
@@ -163,6 +196,7 @@ function starterFor(path: string): string {
     form input { min-height: 30px; padding: 3px 7px; font: 12px var(--mono); }
     form .btn { min-height: 30px; padding: 0 9px; }
     .err { color: var(--danger-ink); }
+    .note { color: var(--sunflower); }
     .main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
     .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; padding: 7px 10px; }
     .spacer { flex: 1; }
@@ -266,6 +300,10 @@ export class CodeTab {
     return files.find((f) => f.path === this.selected())?.path ?? files[0]?.path ?? null;
   });
   protected readonly active = computed(() => this.files().find((f) => f.path === this.activePath()) ?? null);
+  /** The desktop app installs the ESP32 toolchain on the first ESP32 build, a long wait worth explaining. */
+  protected readonly firstBuildNote = computed(
+    () => !!desktopBridge()?.compile && this.store.compiling() && this.store.boardSlug().startsWith('esp32'),
+  );
   protected readonly compileReason = computed(() => this.store.capabilities()?.compile.reason ?? '');
   protected readonly canCompile = computed(
     () => this.store.capabilities()?.compile.available === true && !!this.active() && !this.store.compiling() && this.store.isOwner(),
@@ -274,7 +312,18 @@ export class CodeTab {
   protected readonly buildSize = computed(() => this.store.build()?.size ?? this.store.validation()?.build.size ?? null);
   protected readonly buildOutput = computed(() => this.store.build()?.output ?? this.store.validation()?.build.output ?? '');
   protected readonly firmwareChecks = computed(() => this.store.validation()?.firmware.checks ?? []);
-  protected readonly libraries = computed(() => (this.store.spec()?.firmware?.libraries ?? []).map((l) => l.name));
+  protected readonly libraryDialog = signal(false);
+  private readonly allLibraries = computed(() => this.store.spec()?.firmware?.libraries ?? []);
+  protected readonly addedLibraries = computed(() => this.allLibraries().filter((l) => l.added));
+  protected readonly providedLibraries = computed(() => this.allLibraries().filter((l) => !l.added).map((l) => l.name));
+  protected readonly libraries = computed(() => this.allLibraries().map((l) => (l.version ? `${l.name} ${l.version}` : l.name)));
+
+  protected removeLibrary(name: string): void {
+    this.store.patchSpec((spec) => ({
+      ...spec,
+      firmware: { ...spec.firmware, libraries: (spec.firmware?.libraries ?? []).filter((l) => !(l.added && l.name === name)) },
+    }));
+  }
   protected readonly setupSteps = computed(() => this.store.spec()?.firmware?.setup_instructions ?? []);
   protected readonly firmwareStatus = computed(() => {
     const status = this.store.validation()?.firmware.status;

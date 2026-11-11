@@ -360,7 +360,9 @@ def _finish(
     firmware = validate_firmware(proposed, facts)
     code_changed = before.firmware.files != proposed.firmware.files
     if compiled is None and code_changed and proposed.board and proposed.firmware.files:
-        compiled = compiler_for(settings)(proposed.board.slug, proposed.firmware.files)
+        compiled = compiler_for(settings)(
+            proposed.board.slug, proposed.firmware.files, proposed.firmware.libraries
+        )
     model = None
     if proposed.enclosure is not None and proposed.enclosure != before.enclosure:
         slugs = {c.slug for c in proposed.components}
@@ -480,7 +482,9 @@ def regenerate_circuit(
     firmware = validate_firmware(wired, facts)
     compiled = None
     if wired.board and wired.firmware.files:
-        compiled = compiler_for(settings)(wired.board.slug, wired.firmware.files)
+        compiled = compiler_for(settings)(
+            wired.board.slug, wired.firmware.files, wired.firmware.libraries
+        )
     draft = _Draft(plan, wired, report, circuit, firmware, compiled)
     return _store(
         db, user, project, spec, draft, "Regenerate the circuit", "circuit", project.revision
@@ -511,7 +515,9 @@ def sync_circuit_and_code(
     firmware = validate_firmware(synced, facts)
     compiled = None
     if changed and synced.board:
-        compiled = compiler_for(settings)(synced.board.slug, synced.firmware.files)
+        compiled = compiler_for(settings)(
+            synced.board.slug, synced.firmware.files, synced.firmware.libraries
+        )
     draft = _Draft(plan, synced, report, circuit, firmware, compiled)
     return _store(db, user, project, spec, draft, "Sync circuit and code", "code", project.revision)
 
