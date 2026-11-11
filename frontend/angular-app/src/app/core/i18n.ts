@@ -229,9 +229,9 @@ export class TranslatedTitle extends TitleStrategy {
     </label>
   `,
   styles: `
-    .pick { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text-2); }
-    /* The look comes from the design system's select styles; only the width is set here. */
-    select { width: auto; min-width: 210px; }
+    .pick { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-2); }
+    /* The look comes from the design system's select styles; this one is compact, sized to its text. */
+    select { width: auto; min-width: 0; min-height: 30px; padding-top: 4px; padding-bottom: 4px; font-size: 13px; }
   `,
 })
 export class LanguagePicker {

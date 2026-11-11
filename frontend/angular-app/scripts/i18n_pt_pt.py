@@ -417,4 +417,13 @@ PT_PT = {
     "The simulator's builder isn't set up on this server. Set ZIG_PATH.": 'O compilador do simulador não está configurado neste servidor. Defina ZIG_PATH.',
     "The compile service doesn't have the simulator yet. Redeploy it.": 'O serviço de compilação ainda não tem o simulador. Volte a implementá-lo.',
     'Simulated display:': 'Ecrã simulado:',
+    'Ardiground {version}': 'Ardiground {version}',
+    # ---- Working offline (desktop)
+    "You're offline. Projects you've opened before still work here: your changes are saved on this computer and sync when you're back online. AI, sharing and new projects need internet.": 'Está offline. Os projetos que já abriu continuam a funcionar aqui: as suas alterações ficam guardadas neste computador e são sincronizadas quando voltar a estar online. IA, partilha e novos projetos precisam de internet.',
+    '{count} project(s) waiting to sync.': '{count} projeto(s) à espera de sincronização.',
+    '{names} changed online while you were offline, so your offline version was saved as a separate project.': '{names} foi alterado online enquanto estava offline, por isso a sua versão offline foi guardada como um projeto separado.',
+    'Your offline changes are synced.': 'As suas alterações offline foram sincronizadas.',
+    'Sign in again to sync the changes you made offline.': 'Inicie sessão novamente para sincronizar as alterações que fez offline.',
+    "You're offline. This needs an internet connection.": 'Está offline. Isto precisa de ligação à internet.',
+    "This project isn't saved on this computer, so it can't be changed offline.": 'Este projeto não está guardado neste computador, por isso não pode ser alterado offline.',
 }

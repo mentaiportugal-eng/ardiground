@@ -7,6 +7,7 @@ import { AiMeter } from '../shared/ai-meter';
 import { AuthService } from '../core/auth';
 import { DesktopFiles } from '../core/desktop';
 import { DesktopMenu } from '../core/desktop-menu';
+import { DesktopOffline } from '../core/desktop-offline';
 import { LayoutState } from '../core/layout-state';
 import { Icon, IconName } from '../shared/icon';
 import { TranslatePipe } from '../core/i18n';
@@ -80,6 +81,20 @@ const NAV: { path: string; label: string; icon: IconName }[] = [
       </div>
     </aside>
     <main>
+      @if (offline.offline()) {
+        <p class="banner banner-warn desktop-error" role="status" data-testid="offline-banner">
+          <span>
+            {{ "You're offline. Projects you've opened before still work here: your changes are saved on this computer and sync when you're back online. AI, sharing and new projects need internet." | t }}
+            @if (offline.state()?.pending; as pending) { <strong>{{ '{count} project(s) waiting to sync.' | t: { count: pending } }}</strong> }
+          </span>
+        </p>
+      }
+      @if (offline.note(); as note) {
+        <p class="banner banner-info desktop-error" role="status" data-testid="offline-note">
+          {{ note.text | t: note.params ?? {} }}
+          <button type="button" class="icon-btn" [attr.aria-label]="'Close' | t" (click)="offline.note.set(null)">×</button>
+        </p>
+      }
       @if (desktop.error(); as message) {
         <p class="banner banner-error desktop-error" role="alert" data-testid="desktop-open-error">
           {{ message | t }}
@@ -193,11 +208,14 @@ export class Shell implements OnInit, OnDestroy {
   private readonly aiUsage = inject(AiUsageService);
   /** In the desktop app, its menu's commands (New project, Settings, Sign out…) arrive here. */
   private readonly desktopMenu = inject(DesktopMenu);
+  /** In the desktop app, whether it's working offline. */
+  protected readonly offline = inject(DesktopOffline);
   private navigations?: Subscription;
 
   ngOnInit(): void {
     void this.desktop.start();
     this.desktopMenu.start();
+    this.offline.start();
     this.aiUsage.refresh(true);
     this.navigations = this.router.events.subscribe((event) => {
       if (event instanceof NavigationEnd) this.aiUsage.refresh();

@@ -27,6 +27,11 @@ export interface DesktopBridge {
   saveFile(name: string, bytes: ArrayBuffer): Promise<string | null>;
   takePendingFiles(): Promise<DesktopFile[]>;
   onOpenFile(callback: (file: DesktopFile) => void): () => void;
+  /** Working offline: whether the server answers, and changes waiting to sync. */
+  offlineState?(): Promise<{ online: boolean; pending: number } | null>;
+  onOfflineState?(callback: (state: { online: boolean; pending: number; synced?: number; copies?: string[]; signIn?: boolean }) => void): () => void;
+  /** The app's version, its server and the operating system. */
+  info?(): Promise<{ version: string; server: string | null; platform: string }>;
   /** Absent in desktop builds made before menus were translated. */
   setLanguage?(language: string): Promise<void>;
   /** Project files kept in step with their project. Absent in builds made before they were. */

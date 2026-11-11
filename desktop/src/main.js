@@ -5,12 +5,13 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { app, BrowserWindow, dialog, ipcMain, Menu, session, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, net, session, shell } = require('electron');
 const { EXTENSION, MAX_FILE_BYTES, normaliseServer, allowedInWindow, safeExternal, projectFilesIn } = require('./policy');
 const { isLanguage, languageFor, text } = require('./menu-text');
 const { RECENT_LIMIT, WEB_COMMANDS, acceleratorFor, addRecent, menuState } = require('./menu-state');
 const { Compiler, bundledArduinoCli } = require('./compiler');
 const linked = require('./linked-files');
+const offlineMode = require('./offline-mode');
 
 const SETTINGS = () => path.join(app.getPath('userData'), 'settings.json');
 let window = null;
@@ -350,6 +351,151 @@ ipcMain.handle('ardiground:wants-close-notice', (event) => {
   if (fromServerPage(event)) closeNotice = true;
 });
 
+// ---- Working offline (src/offline-mode.js). Every request to the server passes through here.
+
+let offline = null;
+let syncing = false;
+/** What the workspace shows: whether the server answers, and projects waiting to sync. */
+let offlineState = { online: true, pending: 0, synced: 0, copies: [] };
+
+/** Sends a request to the server for real. Throws when it can't be reached. */
+/** Headers the network stack sets itself, or that no longer fit a body already decoded. */
+const HOP_HEADERS = new Set(['host', 'connection', 'content-length', 'cookie', 'transfer-encoding', 'content-encoding']);
+
+function fetchServer(url, init) {
+  const long = /\/firmware\/(compile|simulate)$|\/generate\/|\/assistant\//.test(new URL(url).pathname);
+  return new Promise((resolve, reject) => {
+    // For tests: a test driving the app's main process can make the server unreachable.
+    if (globalThis.ardigroundTestOffline) {
+      reject(new Error('offline (test switch)'));
+      return;
+    }
+    // net.request rather than net.fetch: it reports a redirect instead of refusing it, and
+    // redirects (such as GitHub sign-in) must reach the page as they are.
+    const request = net.request({ url, method: init.method, redirect: 'manual', useSessionCookies: true, bypassCustomProtocolHandlers: true });
+    for (const [name, value] of Object.entries(init.headers ?? {})) {
+      if (HOP_HEADERS.has(name.toLowerCase())) continue;
+      try {
+        request.setHeader(name, value);
+      } catch {
+        // A header Chromium manages itself.
+      }
+    }
+    const timer = setTimeout(() => {
+      request.abort();
+      reject(new Error('timed out'));
+    }, long ? 290_000 : 25_000);
+    request.on('redirect', (status, _method, location) => {
+      clearTimeout(timer);
+      request.abort();
+      resolve({ status, headers: { location }, body: Buffer.alloc(0) });
+    });
+    request.on('response', (response) => {
+      const chunks = [];
+      response.on('data', (chunk) => chunks.push(chunk));
+      response.on('end', () => {
+        clearTimeout(timer);
+        const headers = {};
+        for (const [name, value] of Object.entries(response.headers)) {
+          // Cookies are already in the session; the body is complete and decoded.
+          if (HOP_HEADERS.has(name) || name === 'set-cookie') continue;
+          headers[name] = Array.isArray(value) ? value.join(', ') : String(value);
+        }
+        resolve({ status: response.statusCode, headers, body: Buffer.concat(chunks) });
+      });
+      response.on('error', (error) => {
+        clearTimeout(timer);
+        reject(error);
+      });
+    });
+    request.on('error', (error) => {
+      clearTimeout(timer);
+      reject(error);
+    });
+    if (init.body && init.body.length) request.write(init.body);
+    request.end();
+  });
+}
+
+function publishOffline(change) {
+  offlineState = { ...offlineState, ...change };
+  window?.webContents.send('ardiground:offline-state', offlineState);
+}
+
+async function syncOutbox() {
+  if (!offline || syncing || !server || !offline.outbox.pending) return;
+  syncing = true;
+  try {
+    const result = await offlineMode.sync({ outbox: offline.outbox, cache: offline.cache, online: fetchServer, server });
+    publishOffline({ online: true, pending: offline.outbox.pending, synced: result.synced, copies: result.copies, signIn: result.waiting });
+  } catch {
+    // Still unreachable; the next attempt tries again.
+  } finally {
+    syncing = false;
+  }
+}
+
+/** Saves the app's code chunks too, so pages not yet opened still open offline. */
+async function saveAppFiles() {
+  if (!offline || !server) return;
+  const seen = new Set();
+  const queue = ['/'];
+  while (queue.length && seen.size < 400) {
+    const pathName = queue.shift();
+    if (seen.has(pathName)) continue;
+    seen.add(pathName);
+    try {
+      const response = await offline.handler.handle({ url: `${server}${pathName}`, method: 'GET', headers: { accept: pathName === '/' ? 'text/html' : '*/*' }, body: null });
+      if (response.status !== 200) continue;
+      const text = response.body.toString('utf8');
+      for (const match of text.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"|["'(/]((?:chunk|worker|main|polyfills|styles)-[A-Za-z0-9_-]+\.(?:js|css))/g)) {
+        const name = match[1] ?? match[2];
+        if (!/^https?:/.test(name)) queue.push(`/${name.replace(/^\.?\//, '')}`);
+      }
+    } catch {
+      return;
+    }
+  }
+}
+
+async function startOffline() {
+  const folder = path.join(app.getPath('userData'), 'offline');
+  const cache = new offlineMode.OfflineCache(path.join(folder, 'cache'));
+  const outbox = await new offlineMode.Outbox(path.join(folder, 'outbox.json')).load();
+  const handler = offlineMode.createHandler({
+    cache,
+    outbox,
+    online: fetchServer,
+    onState: ({ online, pending }) => {
+      publishOffline({ online, pending });
+      if (online) void syncOutbox();
+    },
+  });
+  offline = { cache, outbox, handler };
+  offlineState = { ...offlineState, pending: outbox.pending };
+  const intercept = async (request) => {
+    // Only the workspace's server is handled here; everything else goes out as usual.
+    if (!server || new URL(request.url).origin !== new URL(server).origin) {
+      return net.fetch(request, { bypassCustomProtocolHandlers: true });
+    }
+    const headers = {};
+    request.headers.forEach((value, name) => (headers[name] = value));
+    const body = request.method === 'GET' || request.method === 'HEAD' ? null : Buffer.from(await request.arrayBuffer());
+    const answer = await handler.handle({ url: request.url, method: request.method, headers, body });
+    // Nothing saved for a page yet: fail like a network error, so the app shows its offline page.
+    if (answer.status === 503 && headers.accept?.includes('text/html') && !answer.headers['x-ardiground-offline']) return Response.error();
+    const empty = answer.status === 204 || answer.status === 304 || request.method === 'HEAD';
+    return new Response(empty ? null : answer.body, { status: answer.status, headers: answer.headers });
+  };
+  session.defaultSession.protocol.handle('http', intercept);
+  session.defaultSession.protocol.handle('https', intercept);
+  // Try the outbox now and then, and keep the app's files fresh while online.
+  setInterval(() => void syncOutbox(), 20_000);
+  setTimeout(() => void saveAppFiles(), 8_000);
+}
+
+ipcMain.handle('ardiground:offline-state', (event) => (fromServerPage(event) ? offlineState : null));
+
 ipcMain.handle('ardiground:close-ready', (event) => {
   if (!window || event.sender !== window.webContents) return;
   closeReady = true;
@@ -491,6 +637,7 @@ if (!app.requestSingleInstanceLock()) {
     language = isLanguage(settings.language) ? settings.language : languageFor(app.getPreferredSystemLanguages()[0] ?? app.getLocale());
     recent = Array.isArray(settings.recent) ? settings.recent.filter((item) => typeof item === 'string').slice(0, RECENT_LIMIT) : [];
     links = linked.readLinks(settings.links);
+    await startOffline();
     buildMenu();
     createWindow();
     for (const file of projectFilesIn(process.argv.slice(1))) await queueFile(file);

@@ -23,6 +23,13 @@ contextBridge.exposeInMainWorld('ardigroundDesktop', {
   linkedFiles: (projectId) => ipcRenderer.invoke('ardiground:linked-files', projectId),
   /** Writes the project's .ardg bytes into its linked files. Resolves to [{ name, status }]. */
   writeLinked: (projectId, bytes) => ipcRenderer.invoke('ardiground:write-linked', projectId, bytes),
+  /** Whether the server answers, and how many projects have offline changes waiting to sync. */
+  offlineState: () => ipcRenderer.invoke('ardiground:offline-state'),
+  onOfflineState: (callback) => {
+    const listener = (_event, state) => callback(state);
+    ipcRenderer.on('ardiground:offline-state', listener);
+    return () => ipcRenderer.removeListener('ardiground:offline-state', listener);
+  },
   /** Calls back when the window is about to close, so work can be saved first; then call closeReady(). */
   onBeforeClose: (callback) => {
     const listener = () => callback();

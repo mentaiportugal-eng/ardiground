@@ -22,6 +22,17 @@ When you open a `.ardg` file, Ardiground keeps the project in that file:
 
 If the file was changed by something else in the meantime, such as a copy from someone else, Ardiground doesn't overwrite it. Opening that file starts a new project from its contents. If the file was moved or deleted, your work is still saved in Ardiground; use **Export** to save a new copy.
 
+## Working offline
+
+The desktop app keeps working without internet, for projects you've opened before on that computer.
+
+- **What works offline:** opening your projects, and editing the circuit, code and enclosure. Compiling works for the Arduino Uno, Nano and Mega, with the app's own compiler, and running them in the Playground works too. ESP32 projects compile offline once their toolchain is installed.
+- **Your changes** are saved on the computer. A banner says you're offline and how many projects are waiting to sync.
+- **When you're back online,** the changes are sent to the server by themselves. If a project was also changed elsewhere meanwhile (in the browser, say), the online version stays as it is and yours is saved beside it as a separate project, so nothing is lost.
+- **What needs internet:** AI, sharing, community projects, creating new projects, adding libraries, the ESP32 simulator, and parts of the Hardware Library you haven't opened yet.
+
+The app keeps a copy of what you use while you're online, so open a project at least once online before you need it offline.
+
 ## The menu
 
 | Menu | What's in it |

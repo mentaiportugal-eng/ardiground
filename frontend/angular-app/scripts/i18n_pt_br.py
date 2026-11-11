@@ -1243,4 +1243,15 @@ PT_BR = {
     "The compile service can't build for the simulator now.": 'O serviço de compilação não consegue preparar para o simulador agora.',
     'There is no code to run yet.': 'Ainda não há código para executar.',
     'Simulated display:': 'Display simulado:',
+    'Ardiground {version}': 'Ardiground {version}',
+    # ---- Working offline (desktop)
+    "You're offline. Projects you've opened before still work here: your changes are saved on this computer and sync when you're back online. AI, sharing and new projects need internet.": 'Você está offline. Os projetos que você já abriu continuam funcionando aqui: suas alterações ficam salvas neste computador e são sincronizadas quando você voltar a ficar online. IA, compartilhamento e novos projetos precisam de internet.',
+    '{count} project(s) waiting to sync.': '{count} projeto(s) aguardando sincronização.',
+    '{names} changed online while you were offline, so your offline version was saved as a separate project.': '{names} foi alterado online enquanto você estava offline, por isso sua versão offline foi salva como um projeto separado.',
+    'Your offline changes are synced.': 'Suas alterações offline foram sincronizadas.',
+    'Sign in again to sync the changes you made offline.': 'Entre novamente para sincronizar as alterações que você fez offline.',
+    "You're offline. This needs an internet connection.": 'Você está offline. Isto precisa de conexão com a internet.',
+    "This project isn't saved on this computer, so it can't be changed offline.": 'Este projeto não está salvo neste computador, por isso não pode ser alterado offline.',
+    "This project's board can't be compiled offline.": 'A placa deste projeto não pode ser compilada offline.',
+    'This project changed. Reload it to see the latest version.': 'Este projeto mudou. Recarregue para ver a versão mais recente.',
 }

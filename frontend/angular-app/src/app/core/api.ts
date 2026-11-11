@@ -86,6 +86,8 @@ export function apiErrorCode(error: unknown): string | null {
 
 export function apiErrorMessage(error: unknown): string {
   if (error instanceof HttpErrorResponse) {
+    // The desktop app answering for the server while offline: its message says what needs internet.
+    if (error.error?.error?.code === 'offline') return error.error.error.message;
     if (error.status === 0 || error.status >= 502) return 'The Ardiground API is not reachable.';
     return error.error?.error?.message ?? 'The request failed.';
   }

@@ -1,6 +1,7 @@
 import { Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthService } from '../core/auth';
+import { desktopBridge } from '../core/desktop';
 import { LanguagePicker, TranslatePipe } from '../core/i18n';
 
 /** How often to check again while the API can't be reached, such as while it starts. */
@@ -64,6 +65,7 @@ const STEPS = 5;
       </section>
       <section class="card">
         <div class="lang"><app-language-picker /></div>
+        @if (version(); as v) { <p class="version faint" data-testid="app-version">{{ 'Ardiground {version}' | t: { version: v } }}</p> }
         <h1><span class="scribble">{{ 'Sign in to Ardiground' | t }}</span></h1>
         <p class="muted">
           {{ 'From idea to code, circuit, simulation and physical prototype in one workspace.' | t }}
@@ -82,7 +84,10 @@ const STEPS = 5;
     </div>
   `,
   styles: `
-    .lang { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+    /* In the desktop app, its version, across from the language picker. */
+    .version { position: absolute; left: 48px; bottom: 26px; margin: 0; font-size: 12.5px; }
+    /* Out of the way of signing in: the bottom-right corner of the panel. */
+    .lang { position: absolute; right: 24px; bottom: 20px; display: flex; justify-content: flex-end; }
     .wrap { display: grid; grid-template-columns: 1fr minmax(360px, 460px); min-height: 100vh; }
     .pitch ::selection { background: var(--highlight-on-paper); color: var(--deep-space); }
     .pitch { display: grid; place-items: center; padding: 32px; background: var(--paper); color: var(--deep-space); }
@@ -97,18 +102,22 @@ const STEPS = 5;
     .arrow.past { opacity: .35; }
     .still .arrow path { stroke-dashoffset: 0; transition: none; }
     .still .node { transition: none; }
-    .card { display: flex; flex-direction: column; justify-content: center; gap: 16px; padding: 48px; }
+    .card { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 16px; padding: 48px; }
     .go { align-self: stretch; min-height: 40px; }
     .small { font-size: 12px; }
     @media (max-width: 860px) {
       .wrap { display: block; }
       .pitch { display: none; }
       .card { min-height: 100vh; padding: 32px 16px; }
+      .lang { right: 16px; bottom: 16px; }
+      .version { left: 16px; bottom: 22px; }
     }
   `,
 })
 export class LoginPage {
   protected readonly auth = inject(AuthService);
+  /** The desktop app's version; empty in a browser. */
+  protected readonly version = signal<string | null>(null);
   protected readonly arrows = ARROWS;
   /** People who ask for less motion see the whole flow at once. */
   protected readonly still = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -119,6 +128,7 @@ export class LoginPage {
   private readonly router = inject(Router);
 
   constructor() {
+    void desktopBridge()?.info?.().then((info) => this.version.set(info.version));
     const destroyed = inject(DestroyRef);
     // If the API couldn't be reached when this page opened, keep checking: the banner goes away
     // by itself once it answers, and someone already signed in goes straight on.

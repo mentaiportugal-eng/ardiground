@@ -452,6 +452,9 @@ select option {
   select:not([multiple]):not([size]) {
     display: flex;
     align-items: center;
+    gap: 8px;
+    /* The arrow is part of the content here, so it needs no room of its own on the right. */
+    padding-right: 10px;
     background-image: none;
   }
 
