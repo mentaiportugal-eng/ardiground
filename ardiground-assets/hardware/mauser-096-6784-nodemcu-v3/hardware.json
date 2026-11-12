@@ -1,0 +1,30 @@
+{
+  "schema": "ardiground.hardware-model/1",
+  "catalogue_slug": "mauser-096-6784-nodemcu-v3",
+  "product_name": "NodeMCU V3 ESP8266 board (ESP-12E, CH340), Mauser 096-6784",
+  "manufacturer": null,
+  "model": "096-6784 (seller reference); printed LoLin",
+  "units": "metres in model.glb; millimetres in this file",
+  "model_origin": "Middle of the PCB's underside. X along the board (USB at -X, antenna at +X), Y across it (the VIN...A0 row at +Y).",
+  "pcb_mm": {"width": 57.0, "height": 31.0, "thickness": 1.6, "status": "estimated: no drawing of this board is published"},
+  "overall_mm": [57.0, 31.0, 14.5],
+  "parts": 115,
+  "triangles": 21224,
+  "geometry": "Simplified shapes built from a script, laid out from the seller's photo.",
+  "from_photo": [
+    "two rows of 15 header pins and their printed labels",
+    "positions of the ESP-12E module, antenna, micro-USB, buttons, USB-serial chip and regulator",
+    "four mounting holes and the LoLin print"
+  ],
+  "estimated": [
+    "board 57 x 31 x 1.6 mm, rows 27.94 mm apart, header pitch 2.54 mm",
+    "every part's size and height",
+    "mounting holes 3 mm, 2.5 mm from the edges"
+  ],
+  "provenance": {
+    "visual_reference": "https://mauser.pt/096-6784/placa-de-desenvolvimento-wifi-esp8266-esp12e-ch340-nodemcu-v3-lua",
+    "visual_reference_note": "Viewed to read the labels and see the layout. Not stored or redistributed here."
+  },
+  "web_path": "models/hardware/mauser-096-6784-nodemcu-v3.glb",
+  "verification": {"status": "generated", "compared_with_store_photo": "visually, top-down and in perspective"}
+}

@@ -137,6 +137,11 @@ def _reject_libraries(libraries: Sequence[tuple[str, str]]) -> str | None:
     return None
 
 
+# Arduino cores the toolchains install (scripts/setup_toolchain.py, the compile service image
+# and the desktop app). A board on any other core can't be compiled.
+INSTALLED_PLATFORMS = frozenset({"arduino:avr", "esp32:esp32"})
+
+
 def prepare_build(
     board_slug: str,
     files: Sequence[SourceFile],
@@ -153,6 +158,14 @@ def prepare_build(
         return CompileResult(
             status="unavailable",
             message="This board has no compile configuration.",
+            source_hash=digest,
+        )
+    platform = ":".join(profile.fqbn.split(":")[:2])
+    if platform not in INSTALLED_PLATFORMS:
+        return CompileResult(
+            status="unavailable",
+            message=f"Ardiground can't compile for this board yet: its Arduino core "
+            f"({platform}) isn't set up.",
             source_hash=digest,
         )
     main = main_file(list(files))

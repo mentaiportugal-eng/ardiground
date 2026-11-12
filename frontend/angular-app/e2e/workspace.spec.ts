@@ -9,6 +9,11 @@ async function signIn(page: Page): Promise<void> {
   await page.goto('/login');
   await page.getByRole('link', { name: 'Continue with GitHub' }).click();
   await page.locator('#authorize').click();
+  // A new account picks Individual or Enterprise once, first.
+  const choose = page.getByTestId('choose-individual');
+  const home = page.getByRole('heading', { name: /Welcome back/ });
+  await expect(choose.or(home)).toBeVisible();
+  if (await choose.isVisible()) await choose.click();
   await expect(page).toHaveURL(/\/dashboard/);
 }
 
@@ -733,7 +738,7 @@ test('the playground does not pretend to simulate', async ({ page }) => {
   await page.goto(`${url}/playground`);
   await expect(page.getByTestId('sim-start')).toBeDisabled();
   await expect(page.getByTestId('unavailable')).toContainText('ARDUINO_CLI_PATH');
-  await expect(page.getByTestId('readiness')).toContainText('Current code is compiled');
+  await expect(page.getByTestId('readiness')).toContainText('This board can be simulated');
   await expect(page.getByText('never run')).toBeVisible();
 });
 
@@ -880,7 +885,8 @@ test('every 3D model is in the circuit library, and any part shows its propertie
   // A board with a 3D model but no verified pinout is listed, and can't be added.
   const nano = page.locator('[data-palette="arduino-nano-esp32"]');
   await expect(nano).toContainText('3D only');
-  await expect(nano.getByRole('button', { name: /^Use / })).toBeDisabled();
+  // The project already has a board, so another one would be added beside it, if it could be wired.
+  await expect(nano.getByRole('button', { name: /^Add another board: / })).toBeDisabled();
   await nano.getByTestId('palette-info').click();
   const props = page.getByTestId('part-properties');
   await expect(props).toContainText('ABX00083');
@@ -968,11 +974,11 @@ test('export and share do what they say', async ({ page, context }) => {
   expect(bytes.subarray(0, 2).toString()).toBe('PK');
   expect(bytes.subarray(30, 76).toString()).toBe('mimetypeapplication/vnd.ardiground.project+zip');
 
-  // Opening it makes a new project with the same name and hardware.
+  // Opening the same file again goes back to that project instead of making a copy.
   await page.goto('/projects');
   await page.getByTestId('open-file').locator('input[type=file]').setInputFiles(await file.path());
   await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
-  expect(page.url()).not.toBe(url);
+  expect(page.url()).toBe(url);
   await expect(page.getByTestId('project-name')).toHaveValue(name);
   await page.goto(`${page.url()}/documentation`);
   await expect(page.getByTestId('bom')).toContainText('ESP32-DevKitC');
@@ -1007,7 +1013,7 @@ test('workspace tabs fit a tablet without sideways scrolling', async ({ page }) 
     expect(overflow, tab).toBeLessThanOrEqual(0);
   }
   await page.goto(`${url}/circuit`);
-  await page.getByRole('button', { name: 'Show components' }).click();
+  await page.getByTestId('toggle-library').click();
   await expect(page.getByTestId('part-search')).toBeVisible();
   await page.screenshot({ path: 'test-results/w-tablet.png' });
 });

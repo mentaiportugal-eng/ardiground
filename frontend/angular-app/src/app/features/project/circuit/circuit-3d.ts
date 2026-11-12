@@ -197,7 +197,12 @@ export class Circuit3D implements AfterViewInit, OnDestroy {
   private readonly pinMarks = new Group();
   private readonly raycaster = new Raycaster();
   private preview?: Mesh;
-  private readonly builder = new PartBuilder();
+  private readonly builder = (() => {
+    const builder = new PartBuilder();
+    // A display's picture arrives after it loads: draw the view again then.
+    builder.onChange = () => this.render();
+    return builder;
+  })();
   private readonly handles = this.builder.handles;
   private boardLights: BoardLight[] = [];
   private boardMaterials: Material[] = [];
@@ -466,6 +471,7 @@ export class Circuit3D implements AfterViewInit, OnDestroy {
         handles.led.halo.visible = Boolean(state?.lit);
       }
       handles.draw?.(state?.segments ?? null, state?.brightness ?? 0);
+      handles.screen?.(state?.screen ?? null);
       if (handles.rings) {
         const on = Boolean(state?.sounding);
         handles.rings.forEach((ring) => (ring.visible = on));

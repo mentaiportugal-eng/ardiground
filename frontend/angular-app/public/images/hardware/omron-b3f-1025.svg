@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -62 210 110" width="630" height="330">
+  <!--
+    Omron B3F-1025 tactile switch. An original illustration by Ardiground, not a photo. Units are
+    tenths of a millimetre. Sizes follow the dimensions page of Omron's B3F datasheet: 6 x 6 mm
+    body, 3.5 mm plunger, 5 mm tall, legs 6.5 mm apart (7.7 mm at the bend) and 3.5 mm below the
+    board. Colours follow the seller's photo. Left: front view on the board. Right: top view.
+  -->
+  <title>Omron B3F-1025 tactile switch, illustration</title>
+
+  <!-- Front view. y = 0 is the board surface; up is negative. -->
+  <g>
+    <line x1="-48" y1="0" x2="48" y2="0" stroke="#6b7480" stroke-width="1.2" stroke-dasharray="3 3"/>
+    <g fill="none" stroke="#d8d4c4" stroke-width="3" stroke-linejoin="round">
+      <path d="M-26 -10H-38.5V-3L-32.5 6V35"/>
+      <path d="M26 -10H38.5V-3L32.5 6V35"/>
+    </g>
+    <rect x="-30" y="-31" width="60" height="28" fill="#262628"/>
+    <rect x="-30" y="-3" width="9" height="3" fill="#262628"/>
+    <rect x="21" y="-3" width="9" height="3" fill="#262628"/>
+    <rect x="-29.5" y="-34" width="59" height="3" fill="#9799a4"/>
+    <ellipse cx="-21" cy="-34" rx="5" ry="2.2" fill="#1b191e"/>
+    <ellipse cx="21" cy="-34" rx="5" ry="2.2" fill="#1b191e"/>
+    <rect x="-17.5" y="-50" width="35" height="16" rx="1.5" fill="#ce8996"/>
+    <rect x="-17.5" y="-50" width="35" height="3" rx="1.5" fill="#dca2ad"/>
+  </g>
+
+  <!-- Top view, centred at x = 110. -->
+  <g transform="translate(110 -14)">
+    <rect x="-38.5" y="-26" width="8.5" height="7" fill="#d8d4c4"/>
+    <rect x="-38.5" y="19" width="8.5" height="7" fill="#d8d4c4"/>
+    <rect x="30" y="-26" width="8.5" height="7" fill="#d8d4c4"/>
+    <rect x="30" y="19" width="8.5" height="7" fill="#d8d4c4"/>
+    <rect x="-30" y="-30" width="60" height="60" fill="#262628"/>
+    <rect x="-29" y="-29" width="58" height="58" fill="#9799a4"/>
+    <g fill="#1b191e">
+      <circle cx="-21.5" cy="-21.5" r="5"/>
+      <circle cx="21.5" cy="-21.5" r="5"/>
+      <circle cx="-21.5" cy="21.5" r="5"/>
+      <circle cx="21.5" cy="21.5" r="5"/>
+    </g>
+    <circle r="20.5" fill="#7d6f78"/>
+    <circle r="17.5" fill="#ce8996"/>
+    <circle cx="-4" cy="-4" r="9" fill="#d89aa6"/>
+  </g>
+</svg>

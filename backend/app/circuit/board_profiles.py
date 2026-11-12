@@ -10,6 +10,9 @@ from dataclasses import dataclass, field
 
 _UART_NOTE = "Shared with USB serial, which is used for uploading and the serial monitor."
 _STRAP = "A strapping pin: what it reads at reset affects how the chip boots."
+_BOOT_8266 = (
+    "Selects the boot mode at reset (GPIO0, GPIO2 and GPIO15), so wiring can stop it booting."
+)
 
 
 @dataclass(frozen=True)
@@ -77,6 +80,21 @@ PROFILES: dict[str, BoardProfile] = {
         analog=frozenset({"VP", "VN", "IO34", "IO35", "IO32", "IO33"}),
         preferred=("IO17", "IO16", "IO4"),
     ),
+    # ESP8266 Arduino core 3.1.2, variants/nodemcu and generic/common.h; boot pins from the
+    # ESP8266EX datasheet, section 2.
+    "mauser-096-6784-nodemcu-v3": BoardProfile(
+        fqbn="esp8266:esp8266:nodemcuv2",
+        i2c={"i2c_sda": "D2", "i2c_scl": "D1"},
+        spi={"spi_sck": "D5", "spi_mosi": "D7", "spi_miso": "D6", "spi_ss": "D8"},
+        avoid={
+            "TX": _UART_NOTE + " It must not be pulled low at power-up.",
+            "RX": _UART_NOTE,
+            "D3": _BOOT_8266,
+            "D4": _BOOT_8266,
+            "D8": _BOOT_8266,
+        },
+        analog=frozenset({"A0"}),
+    ),
     "raspberry-pi-pico": BoardProfile(
         fqbn="arduino:mbed_rp2040:pico",
         i2c={"i2c_sda": "GP4", "i2c_scl": "GP5"},
@@ -85,11 +103,28 @@ PROFILES: dict[str, BoardProfile] = {
 }
 
 _ESP32_NAMED = {"VP": "36", "VN": "39", "TX": "1", "RX": "3"}
+# The NodeMCU's printed pins as GPIO numbers (A0 is PIN_A0, 17, in the core).
+_NODEMCU = {
+    "D0": "16",
+    "D1": "5",
+    "D2": "4",
+    "D3": "0",
+    "D4": "2",
+    "D5": "14",
+    "D6": "12",
+    "D7": "13",
+    "D8": "15",
+    "TX": "1",
+    "RX": "3",
+    "A0": "17",
+}
 
 
 def arduino_pin(board_slug: str, pin_name: str) -> str | None:
     """The value Arduino code uses for a header pin, or None if it is not addressable."""
     head = pin_name.split("/")[0]
+    if board_slug == "mauser-096-6784-nodemcu-v3":
+        return _NODEMCU.get(head)
     if board_slug == "esp32-devkitc-v4-wroom-32e":
         if head in _ESP32_NAMED:
             return _ESP32_NAMED[head]

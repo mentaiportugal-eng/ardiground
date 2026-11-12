@@ -4,7 +4,13 @@ from urllib.parse import urlparse
 from fastapi.testclient import TestClient
 
 from app.services.hardware.seed import CATALOGUE, seed_catalogue
-from app.services.hardware.seed_electrical import ADDITIONAL_ITEMS, EXTRA_SPECS, IMAGES, PIN_KINDS
+from app.services.hardware.seed_electrical import (
+    ADDITIONAL_ITEMS,
+    EXTRA_SPECS,
+    ILLUSTRATIONS,
+    IMAGES,
+    PIN_KINDS,
+)
 
 API = "/api/v1/hardware"
 
@@ -35,6 +41,14 @@ def test_every_image_exists_and_is_attributed() -> None:
         assert credit and licence and source.startswith("https://commons.wikimedia.org/")
 
 
+def test_every_illustration_exists_and_says_what_it_was_drawn_from() -> None:
+    for slug, (path, credit, source) in ILLUSTRATIONS.items():
+        assert (WEB_ROOT / path).read_text(encoding="utf-8").startswith("<svg"), slug
+        assert "illustration" in credit and source.startswith("https://"), slug
+        # A verified photo takes precedence, so a part never has both.
+        assert slug not in IMAGES, slug
+
+
 def test_numeric_bounds_are_ordered() -> None:
     for item in ALL_ITEMS:
         for spec in [*item.specs, *EXTRA_SPECS.get(item.slug, [])]:
@@ -49,13 +63,13 @@ def test_no_seed_claims_simulator_support(client: TestClient) -> None:
 
 def test_search_and_category_filter(client: TestClient) -> None:
     assert client.get(API, params={"q": "esp32"}).json()["total"] == 1
-    assert client.get(API, params={"category": "board"}).json()["total"] == 5
+    assert client.get(API, params={"category": "board"}).json()["total"] == 6
     assert client.get(API, params={"q": "%"}).json()["total"] == 0
 
 
 def test_categories(client: TestClient) -> None:
     counts = {c["category"]: c["count"] for c in client.get(f"{API}/categories").json()}
-    assert counts == {"actuator": 2, "board": 5, "display": 4, "input": 1, "sensor": 2}
+    assert counts == {"actuator": 3, "board": 6, "display": 5, "input": 2, "power": 1, "sensor": 2}
 
 
 def test_detail_links_each_spec_to_a_returned_source(client: TestClient) -> None:

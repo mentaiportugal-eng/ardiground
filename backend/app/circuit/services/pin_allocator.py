@@ -18,14 +18,17 @@ _LABELS = {
     "omron-b3f-1000": "BUTTON",
     "tdk-ps1240-buzzer": "BUZZER",
     "kingbright-wp7113srd-d": "LED",
+    "mauser-017-0210-led-5mm-red": "LED",
     "adafruit-tft-18-358": "TFT",
     "adafruit-oled-128x64-326": "OLED",
     "aosong-am2302-dht22": "DHT",
     "hc-sr04": "SONAR",
     "seeed-grove-4-digit-display": "DISPLAY",
 }
-_PWM_PREFERRED = {"tdk-ps1240-buzzer", "kingbright-wp7113srd-d"}
+_PWM_PREFERRED = {"tdk-ps1240-buzzer", "kingbright-wp7113srd-d", "mauser-017-0210-led-5mm-red"}
 _READS_FROM_PART = {("hc-sr04", "Echo")}
+# Words skipped when naming a board after its catalogue name ("Arduino Uno R3" is UNO).
+_BOARD_WORDS = {"arduino", "espressif", "raspberry", "adafruit", "seeed", "sparkfun", "the"}
 _NEVER_DIGITAL = {"flash_reserved", "input_only", "reset", "reference"}
 
 COLOR_5V = "#d62828"
@@ -64,6 +67,36 @@ def unit_labels(spec: ProjectSpec, facts: Mapping[str, PartFacts]) -> dict[tuple
             labels[(component.instance_id, unit)] = (
                 f"{name}_{seen[name]}" if totals.get(name, 0) > 1 else name
             )
+    return labels
+
+
+def board_labels(spec: ProjectSpec, facts: Mapping[str, PartFacts]) -> dict[str, str]:
+    """Names for the boards, used for signals that go to another board: UNO, ESP32, ESP32_2.
+
+    The person's label for a board wins over its catalogue name.
+    """
+
+    def base(board_id: str) -> str:
+        extra = spec.extra_board(board_id)
+        if extra is not None and extra.label:
+            return _clean(extra.label) or "BOARD"
+        slug = spec.board_slug(board_id) or ""
+        fact = facts.get(slug)
+        name = fact.name if fact is not None else slug
+        words = [w for w in re.split(r"[\s-]+", name) if w and w.lower() not in _BOARD_WORDS]
+        return _clean(words[0] if words else slug.split("-")[0]) or "BOARD"
+
+    ids = spec.board_ids()
+    bases = {board_id: base(board_id) for board_id in ids}
+    totals: dict[str, int] = {}
+    for name in bases.values():
+        totals[name] = totals.get(name, 0) + 1
+    seen: dict[str, int] = {}
+    labels: dict[str, str] = {}
+    for board_id in ids:
+        name = bases[board_id]
+        seen[name] = seen.get(name, 0) + 1
+        labels[board_id] = f"{name}_{seen[name]}" if totals[name] > 1 else name
     return labels
 
 

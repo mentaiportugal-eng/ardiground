@@ -13,6 +13,17 @@ export type ProjectStats = Schemas['ProjectStats'];
 export type ProjectCreate = Schemas['ProjectCreate'];
 export type ProjectUpdate = Schemas['ProjectUpdate'];
 export type ProjectSpec = Schemas['ProjectSpec'];
+export type ExtraBoard = Schemas['ExtraBoard'];
+export type Firmware = Schemas['Firmware'];
+export type BoardValidation = Schemas['BoardValidation'];
+
+/** The main board's instance id. Other boards have their own (ProjectSpec.boards). */
+export const MAIN_BOARD = 'board';
+
+/** No parameter for the main board, so its requests stay exactly as before. */
+function boardParams(board: string): Record<string, string> {
+  return board === MAIN_BOARD ? {} : { board };
+}
 export type ComponentInstance = Schemas['ComponentInstance'];
 export type ComponentSummary = Schemas['ComponentSummary'];
 export type ComponentDetail = Schemas['ComponentDetail'];
@@ -200,27 +211,28 @@ export class WorkspaceApi {
     return this.http.post<ProjectValidation>(`${API}/projects/${projectId}/validate`, spec);
   }
 
-  compile(projectId: string): Observable<Build> {
-    return this.http.post<Build>(`${API}/projects/${projectId}/firmware/compile`, {});
+  /** Each firmware call is for one board: the main one unless another board's id is given. */
+  compile(projectId: string, board = MAIN_BOARD): Observable<Build> {
+    return this.http.post<Build>(`${API}/projects/${projectId}/firmware/compile`, {}, { params: boardParams(board) });
   }
 
   /** For the desktop app: the checked code and board, to compile on the computer. */
-  compileJob(projectId: string): Observable<CompileJobOut> {
-    return this.http.post<CompileJobOut>(`${API}/projects/${projectId}/firmware/compile-job`, {});
+  compileJob(projectId: string, board = MAIN_BOARD): Observable<CompileJobOut> {
+    return this.http.post<CompileJobOut>(`${API}/projects/${projectId}/firmware/compile-job`, {}, { params: boardParams(board) });
   }
 
   /** Records a build the desktop app made, so build status and the Playground see it. */
-  recordBuild(projectId: string, build: DesktopBuild): Observable<Build> {
-    return this.http.post<Build>(`${API}/projects/${projectId}/firmware/builds`, build);
+  recordBuild(projectId: string, build: DesktopBuild, board = MAIN_BOARD): Observable<Build> {
+    return this.http.post<Build>(`${API}/projects/${projectId}/firmware/builds`, build, { params: boardParams(board) });
   }
 
   /** The sketch built for the Playground's Arduino-API simulator (boards like the ESP32). */
-  simulate(projectId: string): Observable<SimulatorBuild> {
-    return this.http.post<SimulatorBuild>(`${API}/projects/${projectId}/firmware/simulate`, {});
+  simulate(projectId: string, board = MAIN_BOARD): Observable<SimulatorBuild> {
+    return this.http.post<SimulatorBuild>(`${API}/projects/${projectId}/firmware/simulate`, {}, { params: boardParams(board) });
   }
 
-  latestBuild(projectId: string): Observable<Build | null> {
-    return this.http.get<Build | null>(`${API}/projects/${projectId}/firmware/build`);
+  latestBuild(projectId: string, board = MAIN_BOARD): Observable<Build | null> {
+    return this.http.get<Build | null>(`${API}/projects/${projectId}/firmware/build`, { params: boardParams(board) });
   }
 
   generate(projectId: string, kind: GenerateKind): Observable<Proposal> {

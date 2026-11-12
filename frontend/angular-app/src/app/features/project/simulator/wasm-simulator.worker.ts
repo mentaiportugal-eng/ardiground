@@ -5,6 +5,7 @@
 // end it. delay() pauses the WebAssembly with JavaScript Promise Integration (JSPI): the worker
 // is then free to receive button presses and Serial input, and resumes the sketch afterwards.
 
+import { Ssd1306 } from './ssd1306';
 import { St7735 } from './st7735';
 import type { ScreenConfig, WorkerCommand, WorkerEvent } from './wasm-simulator-protocol';
 
@@ -37,13 +38,26 @@ const decoder = new TextDecoder();
 /** A simulated display: its controller model, and the bits arriving on software SPI. */
 interface Screen {
   config: ScreenConfig;
-  chip: St7735;
+  chip: St7735 | Ssd1306;
   sent: number;
   bits: number;
   byte: number;
 }
 let screens: Screen[] = [];
 const FRAME_MS = 50;
+
+/** Displays on the SPI bus, the ones the SPI and pin traffic reach. */
+function spiScreens(): (Screen & { chip: St7735 })[] {
+  return screens.filter((s): s is Screen & { chip: St7735 } => s.chip instanceof St7735);
+}
+
+/** One I2C transmission: the display at that address takes it and acknowledges. */
+function i2cWrite(address: number, data: Uint8Array): boolean {
+  const screen = screens.find((s) => s.chip instanceof Ssd1306 && (s.config.addresses ?? []).includes(address));
+  if (!screen) return false;
+  (screen.chip as Ssd1306).receive(data);
+  return true;
+}
 
 function selected(screen: Screen): boolean {
   // A display whose chip-select isn't wired listens all the time.
@@ -55,7 +69,7 @@ function dataMode(screen: Screen): boolean {
 }
 
 function spiBytes(data: Uint8Array): void {
-  for (const screen of screens) {
+  for (const screen of spiScreens()) {
     if (!selected(screen)) continue;
     const isData = dataMode(screen);
     for (const byte of data) screen.chip.write(byte, isData);
@@ -64,7 +78,7 @@ function spiBytes(data: Uint8Array): void {
 
 /** Pin changes the displays care about: reset, and software SPI's clock and data. */
 function screenPins(pin: number, high: boolean, was: boolean | undefined): void {
-  for (const screen of screens) {
+  for (const screen of spiScreens()) {
     const { rst, sclk, mosi } = screen.config;
     if (pin === rst && !high && was !== false) screen.chip.reset();
     if (pin === sclk && sclk >= 0 && mosi >= 0 && high && was === false && selected(screen)) {
@@ -188,6 +202,8 @@ function hostImports(): WebAssembly.Imports {
       return 0;
     },
     spi_write: (pointer: number, length: number) => spiBytes(bytes(pointer, length)),
+    i2c_write: (_bus: number, address: number, pointer: number, length: number) =>
+      i2cWrite(address, bytes(pointer, length).slice()) ? 1 : 0,
   };
   return { arduino };
 }
@@ -222,7 +238,13 @@ async function start(wasm: ArrayBuffer, initial: Record<number, boolean>, displa
     return;
   }
   for (const [pin, high] of Object.entries(initial)) inputs.set(Number(pin), high);
-  screens = displays.map((config) => ({ config, chip: new St7735(), sent: -1, bits: 0, byte: 0 }));
+  screens = displays.map((config) => ({
+    config,
+    chip: config.chip === 'ssd1306' ? new Ssd1306() : new St7735(),
+    sent: -1,
+    bits: 0,
+    byte: 0,
+  }));
   if (screens.length) setInterval(sendFrames, FRAME_MS);
   try {
     const module = await WebAssembly.compile(wasm);

@@ -955,7 +955,7 @@ export interface paths {
         };
         /**
          * Plans
-         * @description The plans people can pick themselves.
+         * @description The plans people can pick themselves. Public: the landing page lists them.
          */
         get: operations["plans_api_v1_plans_get"];
         put?: never;
@@ -1176,7 +1176,7 @@ export interface paths {
         };
         /**
          * Latest Build
-         * @description The latest build, but only if it still matches the project's current code.
+         * @description A board's latest build, but only if it is of that board's current code.
          */
         get: operations["latest_build_api_v1_projects__project_id__firmware_build_get"];
         put?: never;
@@ -2058,6 +2058,36 @@ export interface components {
             /** Slug */
             slug: string;
         };
+        /**
+         * BoardValidation
+         * @description An extra board's code and build. The main board's are on the validation itself.
+         */
+        BoardValidation: {
+            build: components["schemas"]["BuildSummary"];
+            firmware: components["schemas"]["FirmwareReport"];
+            /** Instance Id */
+            instance_id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * BoardWiring
+         * @description What one extra board's code needs from the wiring. The main board's is on the report.
+         */
+        BoardWiring: {
+            /** Instance Id */
+            instance_id: string;
+            /**
+             * Nets
+             * @default []
+             */
+            nets: components["schemas"]["Net"][];
+            /**
+             * Pin Assignments
+             * @default []
+             */
+            pin_assignments: components["schemas"]["PinAssignment"][];
+        };
         /** Body_open_project_file_api_v1_projects_open_file_post */
         Body_open_project_file_api_v1_projects_open_file_post: {
             /** File */
@@ -2220,6 +2250,11 @@ export interface components {
         };
         /** CircuitReport */
         CircuitReport: {
+            /**
+             * Boards
+             * @default []
+             */
+            boards: components["schemas"]["BoardWiring"][];
             /** Checks */
             checks: components["schemas"]["CircuitCheck"][];
             /** Component Count */
@@ -2894,6 +2929,21 @@ export interface components {
             title: string;
             /** Try This */
             try_this: string;
+        };
+        /**
+         * ExtraBoard
+         * @description A board besides the main one. It has its own code, and wires reach it by `instance_id`.
+         */
+        ExtraBoard: {
+            firmware?: components["schemas"]["Firmware"];
+            /** Instance Id */
+            instance_id: string;
+            /** Label */
+            label?: string | null;
+            /** Rationale */
+            rationale?: string | null;
+            /** Slug */
+            slug: string;
         };
         /** FacePick */
         FacePick: {
@@ -3779,6 +3829,8 @@ export interface components {
         /** ProjectSpec */
         ProjectSpec: {
             board?: components["schemas"]["BoardSelection"] | null;
+            /** Boards */
+            boards?: components["schemas"]["ExtraBoard"][];
             circuit_layout?: components["schemas"]["CircuitLayout"];
             /** Components */
             components?: components["schemas"]["ComponentInstance"][];
@@ -3863,6 +3915,11 @@ export interface components {
         ProjectValidation: {
             /** Blocking */
             blocking: string[];
+            /**
+             * Boards
+             * @default []
+             */
+            boards: components["schemas"]["BoardValidation"][];
             build: components["schemas"]["BuildSummary"];
             circuit: components["schemas"]["CircuitReport"];
             firmware: components["schemas"]["FirmwareReport"];
@@ -6259,9 +6316,7 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: {
-                ardiground_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody?: never;
         responses: {
@@ -6272,15 +6327,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlanOut"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -6800,7 +6846,9 @@ export interface operations {
     };
     latest_build_api_v1_projects__project_id__firmware_build_get: {
         parameters: {
-            query?: never;
+            query?: {
+                board?: string;
+            };
             header?: never;
             path: {
                 project_id: string;
@@ -6833,7 +6881,9 @@ export interface operations {
     };
     record_desktop_build_api_v1_projects__project_id__firmware_builds_post: {
         parameters: {
-            query?: never;
+            query?: {
+                board?: string;
+            };
             header?: never;
             path: {
                 project_id: string;
@@ -6870,7 +6920,9 @@ export interface operations {
     };
     compile_project_api_v1_projects__project_id__firmware_compile_post: {
         parameters: {
-            query?: never;
+            query?: {
+                board?: string;
+            };
             header?: never;
             path: {
                 project_id: string;
@@ -6903,7 +6955,9 @@ export interface operations {
     };
     compile_job_api_v1_projects__project_id__firmware_compile_job_post: {
         parameters: {
-            query?: never;
+            query?: {
+                board?: string;
+            };
             header?: never;
             path: {
                 project_id: string;
@@ -6936,7 +6990,9 @@ export interface operations {
     };
     build_simulation_api_v1_projects__project_id__firmware_simulate_post: {
         parameters: {
-            query?: never;
+            query?: {
+                board?: string;
+            };
             header?: never;
             path: {
                 project_id: string;

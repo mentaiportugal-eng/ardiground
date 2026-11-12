@@ -1,0 +1,36 @@
+{
+  "schema": "ardiground.hardware-model/1",
+  "catalogue_slug": "hi-link-b0524s-1wr3",
+  "product_name": "Hi-Link B0524S-1WR3 isolated DC-DC converter (5 V to 24 V, 1 W)",
+  "manufacturer": "Hi-Link",
+  "model": "B0524S-1WR3",
+  "units": "metres in model.glb; millimetres in this file",
+  "model_origin": "Middle of the body's pin side, on the PCB. Pins along X (pin 1 at -X); the printed face looks towards -Y in Blender (+glTF Z).",
+  "overall_mm": [11.5, 6.0, 14.1],
+  "parts": 11,
+  "triangles": 4632,
+  "geometry": "Simplified shapes built from a script, sized from Hi-Link's package drawing.",
+  "from_datasheet": [
+    "body 11.50 x 6.0 x 10.0 mm",
+    "four pins at 2.54 mm pitch, pin 1 centred 1.94 mm from the end",
+    "pins 4.10 mm below the body, 0.90 mm from the printed face"
+  ],
+  "estimated": [
+    "pin cross-section 0.50 x 0.25 mm",
+    "potting recess on the pin side, 0.4 mm deep",
+    "position and size of the printed text"
+  ],
+  "printed_labels": "Part number and RoHS mark only. The maker's logo isn't modelled.",
+  "colours": "Sampled by eye from the seller's product photo.",
+  "provenance": {
+    "datasheet": "https://drive.google.com/file/d/1TDz3Yb5dafMcSw0VfRpwqv0OWeLLOl9f/view",
+    "datasheet_note": "Hi-Link HLK-B_S-1WR3 series datasheet, version 2021-4, from the 1 W folder linked on https://www.hlktech.net/index.php?id=140",
+    "visual_reference": "https://mauser.pt/035-4801/hi-link-b0524s-1wr3-conversor-dc-dc-galvanicamente-isolado-5vdc-24vdc-42ma-1w-saida-nao-regulada",
+    "visual_reference_note": "Viewed to see the case, pins and printing. Not stored or redistributed here."
+  },
+  "web_path": "models/hardware/hi-link-b0524s-1wr3.glb",
+  "verification": {
+    "status": "generated",
+    "compared_with_store_photo": "visually, in perspective and from the front"
+  }
+}

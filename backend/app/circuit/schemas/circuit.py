@@ -32,6 +32,14 @@ class PowerSummary(BaseModel):
     unknown_parts: list[str]
 
 
+class BoardWiring(BaseModel):
+    """What one extra board's code needs from the wiring. The main board's is on the report."""
+
+    instance_id: str
+    pin_assignments: list[PinAssignment] = []
+    nets: list[Net] = []
+
+
 class CircuitReport(BaseModel):
     status: CircuitStatus
     checks: list[CircuitCheck]
@@ -39,5 +47,7 @@ class CircuitReport(BaseModel):
     component_count: int
     nets: list[Net] = []
     pin_assignments: list[PinAssignment] = []
+    # The same for each extra board, in the project's order.
+    boards: list[BoardWiring] = []
     protocols: list[str] = []
     power: PowerSummary | None = None

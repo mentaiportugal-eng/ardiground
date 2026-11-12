@@ -10,7 +10,10 @@ import {
   ComponentInstance,
   ComponentSummary,
   Connection,
+  ExtraBoard,
+  Firmware,
   HardwareApi,
+  MAIN_BOARD,
   ProjectDetail,
   ProjectsApi,
   ProjectSpec,
@@ -21,6 +24,17 @@ import { Autosave } from '../../core/autosave';
 import { desktopBridge } from '../../core/desktop';
 
 const AUTOSAVE_DELAY_MS = 700;
+/** Boards a project can have besides its main one (the API allows the same). */
+export const MAX_EXTRA_BOARDS = 3;
+const EMPTY_FIRMWARE: Firmware = { files: [], libraries: [], setup_instructions: [] };
+
+/** A board of the project, as the tabs list them: the main board first. */
+export interface ProjectBoard {
+  id: string;
+  slug: string;
+  title: string;
+  isMain: boolean;
+}
 
 export const SAVE_LABELS = {
   idle: 'All changes saved',
@@ -58,6 +72,29 @@ export class ProjectStore implements OnDestroy {
   readonly boardSlug = computed(() => this.spec()?.board?.slug ?? '');
   readonly boardDetail = computed(() => this.details()[this.boardSlug()] ?? null);
   readonly parts = computed<ComponentInstance[]>(() => this.spec()?.components ?? []);
+  readonly extraBoards = computed<ExtraBoard[]>(() => this.spec()?.boards ?? []);
+  /** Every board, the main one first. Empty until a main board is chosen. */
+  readonly projectBoards = computed<ProjectBoard[]>(() => {
+    const spec = this.spec();
+    if (!spec?.board) return [];
+    const main = { id: MAIN_BOARD, slug: spec.board.slug, title: this.nameOf(spec.board.slug), isMain: true };
+    return [main, ...(spec.boards ?? []).map((b) => ({ id: b.instance_id, slug: b.slug, title: this.partTitle(b), isMain: false }))];
+  });
+  readonly multiBoard = computed(() => this.extraBoards().length > 0);
+  /** The board the Code tab edits and compiles. Shared by the tabs, so Compile means the same board. */
+  readonly activeBoard = signal<string>(MAIN_BOARD);
+  readonly activeBoardSlug = computed(() => this.boardSlugOf(this.activeBoard()));
+  readonly activeBoardDetail = computed(() => this.details()[this.activeBoardSlug()] ?? null);
+  readonly activeBoardTitle = computed(() => this.projectBoards().find((b) => b.id === this.activeBoard())?.title ?? '');
+  /** The active board's code. */
+  readonly firmware = computed<Firmware>(() => this.firmwareOf(this.activeBoard()));
+  /** The active board's code checks and build status, from the latest validation. */
+  readonly activeChecks = computed(() => {
+    const validation = this.validation();
+    if (!validation) return null;
+    if (this.activeBoard() === MAIN_BOARD) return { firmware: validation.firmware, build: validation.build };
+    return validation.boards?.find((b) => b.instance_id === this.activeBoard()) ?? null;
+  });
   readonly connections = computed<Connection[]>(() => this.spec()?.connections ?? []);
   readonly partCount = computed(() => this.parts().reduce((sum, p) => sum + (p.quantity ?? 1), 0));
 
@@ -72,7 +109,10 @@ export class ProjectStore implements OnDestroy {
 
   /** Wiring, firmware and build checks for the working copy, shared by every tab. */
   readonly validation = signal<ProjectValidation | null>(null);
-  readonly build = signal<Build | null>(null);
+  /** The latest compile result of each board, by board id. */
+  readonly builds = signal<Readonly<Record<string, Build | null>>>({});
+  /** The active board's latest compile result. */
+  readonly build = computed(() => this.builds()[this.activeBoard()] ?? null);
   readonly compiling = signal(false);
   readonly compileError = signal<string | null>(null);
   private readonly validate$ = new Subject<void>();
@@ -93,6 +133,11 @@ export class ProjectStore implements OnDestroy {
     effect(() => {
       if (this.spec()) this.validate$.next();
     });
+    // A removed board can't stay active.
+    effect(() => {
+      const ids = this.projectBoards().map((b) => b.id);
+      if (ids.length && !ids.includes(this.activeBoard())) this.activeBoard.set(MAIN_BOARD);
+    });
   }
 
   ngOnDestroy(): void {
@@ -103,21 +148,24 @@ export class ProjectStore implements OnDestroy {
     this.validate$.next();
   }
 
-  /** Saves first, because the server compiles the stored project. */
-  async compile(): Promise<void> {
+  /** Saves first, because the server compiles the stored project. Compiles the active board's code. */
+  async compile(board = this.activeBoard()): Promise<Build | null> {
     const project = this.project();
-    if (!project || this.compiling()) return;
+    if (!project || this.compiling()) return null;
     this.compiling.set(true);
     this.compileError.set(null);
     try {
       if (!(await this.settled())) {
         this.compileError.set('Your latest edits are not saved yet.');
-        return;
+        return null;
       }
-      this.build.set(await this.runCompile(project.id));
+      const build = await this.runCompile(project.id, board);
+      this.builds.update((all) => ({ ...all, [board]: build }));
       this.revalidate();
+      return build;
     } catch (error) {
       this.compileError.set(apiErrorMessage(error));
+      return null;
     } finally {
       this.compiling.set(false);
     }
@@ -127,10 +175,10 @@ export class ProjectStore implements OnDestroy {
    * In the desktop app, compiles with its own toolchain: the server hands out the checked job
    * and records the result. Elsewhere the server compiles.
    */
-  private async runCompile(projectId: string): Promise<Build> {
+  private async runCompile(projectId: string, board: string): Promise<Build> {
     const desktop = desktopBridge();
-    if (!desktop?.compile) return firstValueFrom(this.workspace.compile(projectId));
-    const { job, build } = await firstValueFrom(this.workspace.compileJob(projectId));
+    if (!desktop?.compile) return firstValueFrom(this.workspace.compile(projectId, board));
+    const { job, build } = await firstValueFrom(this.workspace.compileJob(projectId, board));
     if (!job) return build!;
     const result = await desktop.compile(job);
     if (result.status === 'unavailable') {
@@ -144,7 +192,7 @@ export class ProjectStore implements OnDestroy {
         output: result.output,
         size: result.size ?? null,
         hex: result.hex ?? null,
-      }),
+      }, board),
     );
   }
 
@@ -176,6 +224,10 @@ export class ProjectStore implements OnDestroy {
 
   /** Take the server's copy, for example after a proposal was applied or a revision restored. */
   adopt(project: ProjectDetail): void {
+    if (this.project()?.id !== project.id) {
+      this.activeBoard.set(MAIN_BOARD);
+      this.builds.set({});
+    }
     this.project.set(project);
     this.name.set(project.name);
     this.description.set(project.description);
@@ -218,8 +270,88 @@ export class ProjectStore implements OnDestroy {
     }));
   }
 
+  // ---- Boards
+
+  boardSlugOf(id: string): string {
+    if (id === MAIN_BOARD) return this.boardSlug();
+    return this.extraBoards().find((b) => b.instance_id === id)?.slug ?? '';
+  }
+
+  firmwareOf(id: string): Firmware {
+    const spec = this.spec();
+    if (!spec) return EMPTY_FIRMWARE;
+    if (id === MAIN_BOARD) return { ...EMPTY_FIRMWARE, ...spec.firmware };
+    const extra = spec.boards?.find((b) => b.instance_id === id);
+    return { ...EMPTY_FIRMWARE, ...extra?.firmware };
+  }
+
+  /** Changes one board's code: the active board's unless another is named. */
+  patchFirmware(change: (firmware: Firmware) => Firmware, board = this.activeBoard()): void {
+    this.patchSpec((spec) => {
+      if (board === MAIN_BOARD) return { ...spec, firmware: change({ ...EMPTY_FIRMWARE, ...spec.firmware }) };
+      return {
+        ...spec,
+        boards: (spec.boards ?? []).map((b) =>
+          b.instance_id === board ? { ...b, firmware: change({ ...EMPTY_FIRMWARE, ...b.firmware }) } : b,
+        ),
+      };
+    });
+  }
+
+  /** Adds another board, with no code yet. Returns its id, or null when the project can't take one. */
+  addBoard(slug: string): string | null {
+    const spec = this.spec();
+    if (!spec?.board || (spec.boards?.length ?? 0) >= MAX_EXTRA_BOARDS) return null;
+    const taken = new Set([...this.parts().map((p) => p.instance_id), ...this.extraBoards().map((b) => b.instance_id)]);
+    let n = 2;
+    while (taken.has(`board${n}`)) n++;
+    const instance_id = `board${n}`;
+    this.patchSpec((current) => ({
+      ...current,
+      boards: [...(current.boards ?? []), { instance_id, slug, label: null, rationale: null, firmware: EMPTY_FIRMWARE }],
+    }));
+    return instance_id;
+  }
+
+  /** Removing a board removes its wires and its code. */
+  removeBoard(id: string): void {
+    if (id === MAIN_BOARD) return;
+    this.patchSpec((spec) => {
+      const positions = { ...(spec.circuit_layout?.positions ?? {}) };
+      delete positions[`${id}:0`];
+      return {
+        ...spec,
+        boards: (spec.boards ?? []).filter((b) => b.instance_id !== id),
+        connections: (spec.connections ?? []).filter((c) => c.source.instance_id !== id && c.target.instance_id !== id),
+        circuit_layout: { show_breadboard: false, ...spec.circuit_layout, positions },
+      };
+    });
+    this.builds.update(({ [id]: _, ...rest }) => rest);
+  }
+
+  /** Swaps another board for a different one, keeping its code and the wires whose pins still exist. */
+  setExtraBoard(id: string, slug: string): void {
+    const pins = new Set(this.details()[slug]?.pins.map((p) => p.name));
+    this.patchSpec((spec) => ({
+      ...spec,
+      boards: (spec.boards ?? []).map((b) => (b.instance_id === id ? { ...b, slug } : b)),
+      connections: (spec.connections ?? []).filter((c) =>
+        [c.source, c.target].every((end) => end.instance_id !== id || pins.has(end.pin)),
+      ),
+    }));
+  }
+
+  /** The person's own name for another board; empty clears it. */
+  setBoardLabel(id: string, value: string): void {
+    const label = value.trim().slice(0, PART_LABEL_MAX) || null;
+    this.patchSpec((spec) => ({
+      ...spec,
+      boards: (spec.boards ?? []).map((b) => (b.instance_id === id && (b.label ?? null) !== label ? { ...b, label } : b)),
+    }));
+  }
+
   addPart(slug: string, purpose: string | null = null): string {
-    const taken = new Set(this.parts().map((p) => p.instance_id));
+    const taken = new Set([...this.parts().map((p) => p.instance_id), ...this.extraBoards().map((b) => b.instance_id)]);
     let n = 1;
     while (taken.has(`part${n}`)) n++;
     const instance_id = `part${n}`;

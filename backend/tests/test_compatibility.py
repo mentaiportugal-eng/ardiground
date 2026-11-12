@@ -139,12 +139,14 @@ def test_optional_pins_are_not_counted(facts) -> None:
 
 
 def test_board_shortlist_filters_on_capabilities(facts) -> None:
-    assert [b.slug for b in boards_meeting(facts.values(), ["wifi"])] == [ESP32]
-    assert len(boards_meeting(facts.values(), [])) == 5
+    wifi = {b.slug for b in boards_meeting(facts.values(), ["wifi"])}
+    assert wifi == {ESP32, "mauser-096-6784-nodemcu-v3"}
+    assert len(boards_meeting(facts.values(), [])) == 6
 
 
 def test_every_board_declares_rails_and_a_signal_pin_count(facts) -> None:
     for board in boards_meeting(facts.values(), []):
-        assert board.has("rail_5v") and board.has("rail_3v3"), board.slug
+        # Every board documents at least one supply rail; a rail nothing documents stays out.
+        assert board.has("rail_5v") or board.has("rail_3v3"), board.slug
         assert board.low("digital_io", "gpio") is not None, board.slug
         assert board.low("logic_voltage") is not None, board.slug

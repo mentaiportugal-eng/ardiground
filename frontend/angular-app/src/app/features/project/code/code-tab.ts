@@ -6,6 +6,7 @@ import { desktopBridge } from '../../../core/desktop';
 import { Icon } from '../../../shared/icon';
 import { AssistantStore } from '../assistant-store';
 import { ProjectStore } from '../project-store';
+import { MAIN_BOARD } from '../../../core/api';
 import { MonacoEditorComponent } from './monaco-editor';
 import { TranslatePipe } from '../../../core/i18n';
 import { LibraryDialog } from './library-dialog';
@@ -22,6 +23,8 @@ const GENERATE =
   'Generate complete Arduino code for this project, using its board, components and wiring. ' +
   'Say what is still unknown.';
 const SAFE_NAME = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
+/** Where another board's code starts: the pin header is written from the wiring (Sync Circuit and Code). */
+const STARTER_SKETCH = '#include "ardiground_pins.h"\n\nvoid setup() {\n}\n\nvoid loop() {\n}\n';
 const OUTPUT_HEIGHT_KEY = 'ardiground.code-output-height';
 
 function readOutputHeight(fallback: number): number {
@@ -105,9 +108,18 @@ function starterFor(path: string): string {
       </aside>
 
       <section class="main">
+        @if (store.multiBoard()) {
+          <!-- Each board has its own code; everything below is for the chosen one. -->
+          <div class="boards" role="tablist" [attr.aria-label]="'Board' | t" data-testid="code-boards">
+            @for (b of store.projectBoards(); track b.id) {
+              <button type="button" role="tab" [attr.data-board]="b.id" [class.on]="b.id === store.activeBoard()" [attr.aria-selected]="b.id === store.activeBoard()"
+                (click)="store.activeBoard.set(b.id)"><app-icon name="chip" [size]="14" /> {{ b.title }}@if (b.isMain) { <span class="faint small">{{ 'main' | t }}</span> }</button>
+            }
+          </div>
+        }
         <div class="toolbar">
-          <button type="button" class="btn btn-primary" data-testid="generate-code" [disabled]="!assistant.canAsk()"
-            [title]="assistant.canAsk() ? '' : ('Needs a configured AI key and project ownership' | t)" (click)="generate()">
+          <button type="button" class="btn btn-primary" data-testid="generate-code" [disabled]="!assistant.canAsk() || !onMainBoard()"
+            [title]="!onMainBoard() ? ('AI writes code for the main board for now. Write the code of this board here.' | t) : assistant.canAsk() ? '' : ('Needs a configured AI key and project ownership' | t)" (click)="generate()">
             <app-icon name="pencil" [size]="15" /> {{ files().length ? ('Regenerate code' | t) : ('Generate code' | t) }}
           </button>
           <button type="button" class="btn" [disabled]="!canCompile()" data-testid="compile" [title]="(compileReason()) | t" (click)="store.compile()">@if (store.compiling()) { <app-spinner [size]="15" /> } @else { <app-icon name="play" [size]="15" /> } {{ store.compiling() ? ('Compiling…' | t) : ('Compile' | t) }}</button>
@@ -131,7 +143,12 @@ function starterFor(path: string): string {
           } @else {
             <div class="blank empty">
               <h2>{{ 'No code yet' | t }}</h2>
-              <p>{{ 'Generate a sketch from this project, or create a file on the left.' | t }}</p>
+              @if (onMainBoard()) {
+                <p>{{ 'Generate a sketch from this project, or create a file on the left.' | t }}</p>
+              } @else {
+                <p>{{ '{board} runs its own code. Start a sketch, then use Sync Circuit and Code to get its pin names.' | t: { board: store.activeBoardTitle() } }}</p>
+                @if (store.isOwner()) { <button type="button" class="btn btn-primary" data-testid="start-sketch" (click)="startSketch()">{{ 'Start a sketch' | t }}</button> }
+              }
             </div>
           }
         </div>
@@ -198,6 +215,13 @@ function starterFor(path: string): string {
     .err { color: var(--danger-ink); }
     .note { color: var(--sunflower); }
     .main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+    .boards { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 10px 0; }
+    .boards button {
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border: 1.5px solid var(--border);
+      border-radius: var(--radius); background: transparent; color: var(--text-2); font: 500 13px var(--sans); cursor: pointer;
+    }
+    .boards button:hover { border-color: var(--border-strong); color: var(--text); }
+    .boards button.on { border-color: var(--tangerine); background: var(--accent-dim); color: var(--text); }
     .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; padding: 7px 10px; }
     .spacer { flex: 1; }
     .improve { position: relative; }
@@ -294,7 +318,8 @@ export class CodeTab {
     event.preventDefault();
   }
   protected readonly deleting = signal<string | null>(null);
-  protected readonly files = computed(() => this.store.spec()?.firmware?.files ?? []);
+  protected readonly files = computed(() => this.store.firmware().files ?? []);
+  protected readonly onMainBoard = computed(() => this.store.activeBoard() === MAIN_BOARD);
   protected readonly activePath = computed(() => {
     const files = this.files();
     return files.find((f) => f.path === this.selected())?.path ?? files[0]?.path ?? null;
@@ -302,38 +327,43 @@ export class CodeTab {
   protected readonly active = computed(() => this.files().find((f) => f.path === this.activePath()) ?? null);
   /** The desktop app installs the ESP32 toolchain on the first ESP32 build, a long wait worth explaining. */
   protected readonly firstBuildNote = computed(
-    () => !!desktopBridge()?.compile && this.store.compiling() && this.store.boardSlug().startsWith('esp32'),
+    () => !!desktopBridge()?.compile && this.store.compiling() && this.store.activeBoardSlug().startsWith('esp32'),
   );
   protected readonly compileReason = computed(() => this.store.capabilities()?.compile.reason ?? '');
   protected readonly canCompile = computed(
     () => this.store.capabilities()?.compile.available === true && !!this.active() && !this.store.compiling() && this.store.isOwner(),
   );
-  protected readonly buildMessage = computed(() => this.store.build()?.message ?? this.store.validation()?.build.message ?? '');
-  protected readonly buildSize = computed(() => this.store.build()?.size ?? this.store.validation()?.build.size ?? null);
-  protected readonly buildOutput = computed(() => this.store.build()?.output ?? this.store.validation()?.build.output ?? '');
-  protected readonly firmwareChecks = computed(() => this.store.validation()?.firmware.checks ?? []);
+  protected readonly buildMessage = computed(() => this.store.build()?.message ?? this.store.activeChecks()?.build.message ?? '');
+  protected readonly buildSize = computed(() => this.store.build()?.size ?? this.store.activeChecks()?.build.size ?? null);
+  protected readonly buildOutput = computed(() => this.store.build()?.output ?? this.store.activeChecks()?.build.output ?? '');
+  protected readonly firmwareChecks = computed(() => this.store.activeChecks()?.firmware.checks ?? []);
   protected readonly libraryDialog = signal(false);
-  private readonly allLibraries = computed(() => this.store.spec()?.firmware?.libraries ?? []);
+  private readonly allLibraries = computed(() => this.store.firmware().libraries ?? []);
   protected readonly addedLibraries = computed(() => this.allLibraries().filter((l) => l.added));
   protected readonly providedLibraries = computed(() => this.allLibraries().filter((l) => !l.added).map((l) => l.name));
   protected readonly libraries = computed(() => this.allLibraries().map((l) => (l.version ? `${l.name} ${l.version}` : l.name)));
 
   protected removeLibrary(name: string): void {
-    this.store.patchSpec((spec) => ({
-      ...spec,
-      firmware: { ...spec.firmware, libraries: (spec.firmware?.libraries ?? []).filter((l) => !(l.added && l.name === name)) },
+    this.store.patchFirmware((firmware) => ({
+      ...firmware,
+      libraries: (firmware.libraries ?? []).filter((l) => !(l.added && l.name === name)),
     }));
   }
-  protected readonly setupSteps = computed(() => this.store.spec()?.firmware?.setup_instructions ?? []);
+  protected readonly setupSteps = computed(() => this.store.firmware().setup_instructions ?? []);
   protected readonly firmwareStatus = computed(() => {
-    const status = this.store.validation()?.firmware.status;
+    const status = this.store.activeChecks()?.firmware.status;
     if (!status || status === 'none') return null;
     const css = status === 'valid' ? 'badge badge-ok' : status === 'error' ? 'badge badge-error' : 'badge badge-warn';
     return { css, text: status === 'valid' ? 'matches circuit' : status === 'error' ? 'out of step with circuit' : 'check warnings' };
   });
 
   private setFiles(files: { path: string; content: string }[]): void {
-    this.store.patchSpec((spec) => ({ ...spec, firmware: { ...spec.firmware, files } }));
+    this.store.patchFirmware((firmware) => ({ ...firmware, files }));
+  }
+
+  protected startSketch(): void {
+    this.setFiles([{ path: 'main.ino', content: STARTER_SKETCH }]);
+    this.selected.set('main.ino');
   }
 
   protected edit(path: string, content: string): void {

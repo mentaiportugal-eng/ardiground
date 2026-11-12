@@ -1,0 +1,36 @@
+{
+  "schema": "ardiground.hardware-model/1",
+  "catalogue_slug": "omron-b3f-1025",
+  "product_name": "Omron B3F-1025 tactile switch (5 mm, 2.55 N)",
+  "manufacturer": "Omron",
+  "model": "B3F-1025",
+  "units": "metres in model.glb; millimetres in this file",
+  "model_origin": "Middle of the switch, on the PCB surface. The legs leave the body on the -X and +X sides.",
+  "overall_mm": [7.7, 6.0, 8.5],
+  "parts": 16,
+  "triangles": 2852,
+  "geometry": "Simplified shapes built from a script, sized from Omron's datasheet drawing.",
+  "from_datasheet": [
+    "body 6 x 6 mm, top of body 3.4 mm above the PCB",
+    "plunger 3.5 mm diameter, top 5 +/-0.2 mm above the PCB",
+    "legs 0.7 x 0.3 mm, 4.5 mm apart, entering the PCB 6.5 mm apart, 7.7 mm at the widest, 3.5 mm below the PCB surface"
+  ],
+  "estimated": [
+    "top plate thickness 0.3 mm",
+    "corner studs (1 mm) and their positions",
+    "body feet 0.3 mm",
+    "plunger skirt 4.1 mm",
+    "height and shape of the leg bends"
+  ],
+  "colours": "Sampled from the seller's product photo; the plunger colour (pink) is stated in Omron's datasheet.",
+  "provenance": {
+    "datasheet": "https://omronfs.omron.com/en_US/ecb/products/pdf/en-b3f.pdf",
+    "visual_reference": "https://mauser.pt/010-0373/omron-b3f-1025-botao-miniatura-6x6x5mm-spst-no-24vdc-50ma",
+    "visual_reference_note": "Viewed to sample colours and see the top plate and leg bends. Not stored or redistributed here."
+  },
+  "web_path": "models/hardware/omron-b3f-1025.glb",
+  "verification": {
+    "status": "generated",
+    "compared_with_store_photo": "visually, in perspective"
+  }
+}

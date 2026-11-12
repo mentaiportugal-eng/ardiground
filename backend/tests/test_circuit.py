@@ -9,6 +9,7 @@ from app.schemas.project_spec import ProjectSpec
 from app.services.hardware.compatibility import PartFacts, load_catalogue_facts
 from app.services.hardware.seed import CATALOGUE
 from app.services.hardware.seed_board_pins import BOARD_PINS
+from app.services.hardware.seed_electrical import ADDITIONAL_ITEMS
 
 ESP32 = "esp32-devkitc-v4-wroom-32e"
 UNO = "arduino-uno-r3"
@@ -44,7 +45,7 @@ def severities(report: Any, group: str) -> set[str]:
 
 
 def test_board_pins_cite_a_declared_source() -> None:
-    sources = {item.slug: item.sources for item in CATALOGUE}
+    sources = {item.slug: item.sources for item in [*CATALOGUE, *ADDITIONAL_ITEMS]}
     for slug, pins in BOARD_PINS.items():
         assert len({name for name, *_ in pins}) == len(pins), slug
         for name, _, source, kind in pins:

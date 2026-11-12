@@ -69,10 +69,10 @@ const UNSUPPORTED_CATEGORIES = new Set(['display', 'sensor']);
           <div class="panel-body">
             @if (sim.rows().length) {
               <ul class="pins" data-testid="sim-pins">
-                @for (row of sim.rows(); track row.signal) {
+                @for (row of sim.rows(); track row.pin) {
                   <li [attr.data-sim-pin]="row.signal">
                     <span class="led" [class]="'led ' + sim.stateOf(row.pin)"></span>
-                    <span class="mono small name">{{ row.signal | t }}</span>
+                    <span class="mono small name">{{ row.signal | t }}@if (sim.multiBoard()) { <span class="faint board-of">{{ boardTitle(row.board) }}</span> }</span>
                     <span class="faint small mono">{{ sim.stateOf(row.pin) | t }}</span>
                     @if (row.isButton) {
                       <button type="button" class="btn press" [disabled]="!sim.running()" [attr.data-sim-press]="row.signal"
@@ -135,6 +135,7 @@ const UNSUPPORTED_CATEGORIES = new Set(['display', 'sensor']);
     .pins { display: flex; flex-direction: column; gap: 7px; margin: 0; padding: 0; list-style: none; }
     .pins li { display: flex; align-items: center; gap: 8px; }
     .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .board-of { margin-left: 6px; font-family: var(--sans); }
     .led { flex: none; width: 12px; height: 12px; border: 1.5px solid var(--border-strong); border-radius: 50%; }
     .led.high { border-color: var(--success); background: var(--success); }
     .led.low { background: var(--ink); }
@@ -207,12 +208,30 @@ export class PlaygroundTab implements OnInit {
         label: 'Circuit has no validation errors',
         done: !!report && report.circuit.status !== 'errors' && report.circuit.status !== 'no_board',
       },
-      { label: 'Code exists', done: (spec?.firmware?.files?.length ?? 0) > 0 },
-      // The Arduino-API simulator builds the sketch itself when it starts.
-      ...(this.sim.engine() === 'api' ? [] : [{ label: 'Current code is compiled', done: !!this.sim.build()?.hex }]),
-      { label: 'This board can be simulated', done: this.sim.supported() },
+      ...(this.sim.multiBoard() ? this.boardChecks() : [
+        { label: 'Code exists', done: (spec?.firmware?.files?.length ?? 0) > 0 },
+        // The Arduino-API simulator builds the sketch itself when it starts.
+        ...(this.sim.engine() === 'api' ? [] : [{ label: 'Current code is compiled', done: !!this.sim.build()?.hex }]),
+        { label: 'This board can be simulated', done: this.sim.supported() },
+      ]),
     ];
   });
+
+  /** With several boards, each board's code and build count. */
+  private boardChecks(): { label: string; done: boolean }[] {
+    const boards = this.store.projectBoards();
+    const engines = this.sim.engines();
+    const builds = this.sim.builds();
+    return [
+      { label: 'Every board has code', done: boards.every((b) => (this.store.firmwareOf(b.id).files?.length ?? 0) > 0) },
+      { label: 'Every board\'s current code is compiled', done: boards.every((b) => engines[b.id] === 'api' || !!builds[b.id]?.hex) },
+      { label: 'Every board can be simulated', done: this.sim.supported() },
+    ];
+  }
+
+  protected boardTitle(id: string): string {
+    return this.store.projectBoards().find((b) => b.id === id)?.title ?? '';
+  }
 
   ngOnInit(): void {
     void this.sim.loadBuild();

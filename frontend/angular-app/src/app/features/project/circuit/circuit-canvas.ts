@@ -121,8 +121,9 @@ let nextId = 0;
               </g>
             }
             @if (state.screen; as picture) {
-              <!-- The breakout's screen area (part-art.ts 'tft'). -->
-              <image class="screen-on" pointer-events="none" [attr.href]="picture" x="34" y="42" [attr.width]="unit.width - 68" [attr.height]="unit.height - 64"
+              <!-- The breakout's screen area (part-art.ts 'tft' and 'oled'). -->
+              <image class="screen-on" pointer-events="none" [attr.href]="picture" [attr.x]="unit.art === 'oled' ? 20 : 34" [attr.y]="unit.art === 'oled' ? 38 : 42"
+                [attr.width]="unit.width - (unit.art === 'oled' ? 40 : 68)" [attr.height]="unit.height - (unit.art === 'oled' ? 66 : 64)"
                 preserveAspectRatio="none" image-rendering="pixelated" [attr.data-screen]="unit.key" />
             }
             @if (state.segments; as segments) {

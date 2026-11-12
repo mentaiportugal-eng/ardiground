@@ -17,7 +17,10 @@ The Playground runs your project in two ways, depending on the board:
 - **ESP32 and other boards:** it runs your sketch's Arduino calls in the browser instead of the chip: `pinMode`, `digitalWrite`, `digitalRead`, `analogWrite` and ESP32 PWM (`ledcWrite`), `millis` and `delay`, `tone`, `String`, `Serial`, and SPI. The first run of a new sketch takes a few seconds to build.
 - **The 1.8" colour TFT (ST7735):** with Adafruit's ST7735 and GFX libraries, what your sketch draws appears on the display in the circuit, and larger in the Playground's **Displays** panel. Text, shapes, colours and `setRotation` all work.
 
-I²C parts (such as the small OLED) and sensors aren't simulated yet. For ESP32 and other boards, interrupts (`attachInterrupt`), Wi-Fi and code that uses the chip's registers directly aren't simulated either. Libraries Ardiground provides compile for the simulator; whether a library's part reacts depends on whether the Playground has a model of it. The Playground lists the limits for your board.
+- **The 0.96" OLED (SSD1306, on I²C):** with Adafruit's SSD1306 library, what your sketch draws appears on the OLED in the circuit, on ESP32 and ESP8266 boards.
+- **Wi-Fi scans:** on ESP32 and ESP8266 boards, a scan finds a fixed set of example networks, each named "Example …", with signal strengths that change a little from scan to scan. There's no real radio, so joining a network never connects.
+
+Other I²C parts and sensors aren't simulated yet. For ESP32 and other boards, interrupts (`attachInterrupt`) and code that uses the chip's registers directly aren't simulated either. Libraries Ardiground provides compile for the simulator; whether a library's part reacts depends on whether the Playground has a model of it. The Playground lists the limits for your board.
 
 The ESP32 simulation needs a browser with WebAssembly JavaScript Promise Integration: current Chrome and Edge, or the Ardiground desktop app.
 

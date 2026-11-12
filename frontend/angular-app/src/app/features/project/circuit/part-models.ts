@@ -38,6 +38,8 @@ export interface LiveHandles {
   led?: { material: MeshStandardMaterial; halo: Sprite };
   cap?: { mesh: Mesh; y: number };
   draw?: (segments: readonly number[] | null, brightness: number) => void;
+  /** Shows what a simulated display draws (an image URL), or nothing. */
+  screen?: (picture: string | null) => void;
   rings?: Mesh[];
 }
 
@@ -160,7 +162,7 @@ export class PartBuilder {
         break;
       case 'oled':
       case 'tft':
-        this.slab(part, w * 0.86, d * 0.7, top, 1.4, '#0c0f12', 0, d * 0.05, 0.2);
+        this.handles.set(unit.key, { screen: this.screen(part, w * 0.86, d * 0.7, top, d * 0.05, unit.art === 'oled' ? 2 : 1.25) });
         break;
       case 'sonar':
         for (const side of [-1, 1]) {
@@ -182,6 +184,54 @@ export class PartBuilder {
         this.slab(part, Math.min(11, w * 0.5), 4.5, top, 1.2, '#17191b', 0, -d / 2 + 6);
     }
   }
+
+  /**
+   * A display's glass, its top face showing what the simulation draws on it. `aspect` is the
+   * panel's width over its height, so the picture keeps its shape.
+   */
+  private screen(part: Group, width: number, depth: number, y: number, z: number, aspect: number): (picture: string | null) => void {
+    const canvas = document.createElement('canvas');
+    canvas.height = 128;
+    canvas.width = Math.round(128 * aspect);
+    const g = canvas.getContext('2d')!;
+    g.imageSmoothingEnabled = false;
+    const texture = new CanvasTexture(canvas);
+    texture.colorSpace = SRGBColorSpace;
+    const dark = () => {
+      g.fillStyle = '#0c0f12';
+      g.fillRect(0, 0, canvas.width, canvas.height);
+      texture.needsUpdate = true;
+    };
+    dark();
+    let shown: string | null = null;
+    const show = (picture: string | null) => {
+      if (picture === shown) return;
+      shown = picture;
+      if (!picture) {
+        dark();
+        return;
+      }
+      const image = new Image();
+      image.onload = () => {
+        // A newer picture may have arrived while this one loaded.
+        if (shown !== picture) return;
+        g.drawImage(image, 0, 0, canvas.width, canvas.height);
+        texture.needsUpdate = true;
+        this.onChange?.();
+      };
+      image.src = picture;
+    };
+    const side = this.solid('#0c0f12');
+    // Unlit, so the picture stays bright whatever the view's lighting.
+    const face = new MeshBasicMaterial({ map: texture });
+    const mesh = new Mesh(new BoxGeometry(width, 1.4, depth), [side, side, face, side, side, side]);
+    mesh.position.set(0, y + 0.7, z);
+    part.add(mesh);
+    return show;
+  }
+
+  /** Called when something drawn later (a display's picture) needs the view drawn again. */
+  onChange: (() => void) | null = null;
 
   /** The module's window, using the same digit geometry as the 2D artwork. */
   private display(part: Group, y: number): (segments: readonly number[] | null, brightness: number) => void {

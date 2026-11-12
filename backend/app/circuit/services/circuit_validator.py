@@ -12,6 +12,7 @@ from typing import Any
 
 from app.circuit.board_profiles import PROFILES, BoardProfile
 from app.circuit.schemas.circuit import (
+    BoardWiring,
     CheckGroup,
     CircuitCheck,
     CircuitReport,
@@ -176,6 +177,15 @@ def _check_pair(
     index: int, board: _End, part: _End, profile: BoardProfile | None, report: _Report
 ) -> None:
     part_kind = part.kind or ""
+    if board.kind == "undocumented":
+        report.add(
+            "pins",
+            "unknown",
+            f"Nothing documents what {board.pin} carries, so {part.label} on it can't be checked.",
+            [part.part.slug],
+            index,
+        )
+        return
     if part_kind == "ground":
         if board.kind == "ground":
             report.add("ground", "ok", f"{part.label} goes to ground.", [part.part.slug], index)
@@ -184,6 +194,35 @@ def _check_pair(
                 "ground",
                 "error",
                 f"{part.label} must go to a ground pin, not {board.pin}.",
+                [part.part.slug],
+                index,
+            )
+        return
+    if part_kind == "power_out":
+        # A supply's output (a converter or regulator): it drives whatever it is wired to.
+        if board.kind == "ground":
+            report.add(
+                "pins",
+                "error",
+                f"{part.label} is a supply output, so wiring it to {board.pin} shorts it.",
+                [part.part.slug],
+                index,
+            )
+        elif board.kind == "power_in":
+            report.add(
+                "voltage",
+                "unknown",
+                f"{part.label} would power the board through {board.pin}: check the voltage "
+                "the board accepts there.",
+                [part.part.slug],
+                index,
+            )
+        else:
+            report.add(
+                "pins",
+                "error",
+                f"{part.label} is a supply output; wiring it to {board.pin} would drive that pin "
+                "with it.",
                 [part.part.slug],
                 index,
             )
@@ -263,6 +302,88 @@ def _check_conflicts(
         report.add("gpio", "ok", "No two signals share a board pin.")
 
 
+def _check_boards(index: int, first: _End, second: _End, report: _Report) -> None:
+    """A wire between two boards: ground to ground, a supply to a supply, a signal to a signal."""
+    slugs = [first.part.slug, second.part.slug]
+    kinds = {first.kind, second.kind}
+    pair = f"{first.label} to {second.label}"
+    if "ground" in kinds:
+        if kinds == {"ground"}:
+            report.add(
+                "ground", "ok", f"{first.label} and {second.label} share ground.", slugs, index
+            )
+        else:
+            report.add(
+                "ground", "error", f"{pair} joins ground to a pin that isn't ground.", slugs, index
+            )
+        return
+    supplies = {k for k in kinds if k in _SHARED_KINDS}
+    if supplies:
+        if len(supplies) < len(kinds):
+            report.add("pins", "error", f"{pair} joins a supply pin to a signal pin.", slugs, index)
+            return
+        rails = {_RAILS[k] for k in kinds if k in _RAILS}
+        if len(rails) > 1:
+            report.add("voltage", "error", f"{pair} joins a 5 V and a 3.3 V supply.", slugs, index)
+        elif "power_in" in kinds and rails:
+            report.add(
+                "voltage",
+                "unknown",
+                f"{pair} powers one board from the other: check that its input accepts "
+                f"{_fmt(next(iter(rails)))} V.",
+                slugs,
+                index,
+            )
+        else:
+            report.add(
+                "voltage",
+                "warning",
+                f"{first.label} and {second.label} are both supply pins. Usually one board "
+                "powers the other; check both boards' power instructions before joining them.",
+                slugs,
+                index,
+            )
+        return
+    reserved = next((end for end in (first, second) if end.kind in _NOT_FOR_SIGNALS), None)
+    if reserved is not None:
+        role = (reserved.kind or "").replace("_", " ")
+        report.add(
+            "pins",
+            "error",
+            f"{reserved.label} is a {role} pin, so it can't carry a signal between boards.",
+            slugs,
+            index,
+        )
+        return
+    first_level = first.part.low("logic_voltage")
+    second_level = second.part.low("logic_voltage")
+    if first_level is None or second_level is None:
+        report.add(
+            "voltage",
+            "unknown",
+            f"The logic level of {first.part.name} or {second.part.name} isn't recorded, so "
+            f"{pair} can't be checked.",
+            slugs,
+            index,
+            "signal_level",
+        )
+    elif first_level != second_level:
+        high, low = (first, second) if first_level > second_level else (second, first)
+        top, bottom = max(first_level, second_level), min(first_level, second_level)
+        report.add(
+            "voltage",
+            "error",
+            f"{high.part.name} uses {_fmt(top)} V logic and {low.part.name} {_fmt(bottom)} V, "
+            f"so {high.label} would put {_fmt(top)} V on {low.label}. Add a level shifter "
+            "between them.",
+            slugs,
+            index,
+            "signal_level",
+        )
+    else:
+        report.add("pins", "ok", f"{first.label} connects to {second.label}.", slugs, index)
+
+
 def _check_completeness(
     spec: ProjectSpec,
     facts: Mapping[str, PartFacts],
@@ -311,21 +432,34 @@ def validate_circuit(spec: ProjectSpec, facts: Mapping[str, PartFacts]) -> Circu
             connection_count=len(spec.connections),
             component_count=component_count,
         )
-    board = facts[spec.board.slug]
+    # Every board by instance_id, the main one first. A board missing from the catalogue is
+    # left out, and wires to it are reported.
+    boards: dict[str, PartFacts] = {}
+    for board_id in spec.board_ids():
+        slug = spec.board_slug(board_id)
+        if slug is not None and slug in facts:
+            boards[board_id] = facts[slug]
     instances = {component.instance_id: component for component in spec.components}
     report = _Report()
-    if not board.pins:
-        report.add(
-            "pins", "unknown", f"Header pins of {board.name} are not recorded.", [board.slug]
-        )
-    profile = PROFILES.get(board.slug)
-    uses: dict[str, list[tuple[int, _End]]] = defaultdict(list)
+    for board in boards.values():
+        if not board.pins:
+            report.add(
+                "pins", "unknown", f"Header pins of {board.name} are not recorded.", [board.slug]
+            )
+    uses: dict[str, dict[str, list[tuple[int, _End]]]] = {b: defaultdict(list) for b in boards}
+    wires: dict[str, list[Wire]] = {b: [] for b in boards}
+    # Parts wired to each board, for that board's selection checks.
+    wired_to: dict[str, set[str]] = {b: set() for b in boards}
     connected: set[tuple[str, int, str]] = set()
-    wires: list[Wire] = []
 
     def resolve(index: int, instance_id: str, unit: int, pin_name: str) -> _End | None:
-        if instance_id == BOARD_INSTANCE_ID:
-            part, quantity = board, 1
+        if spec.is_board(instance_id):
+            if instance_id not in boards:
+                report.add(
+                    "pins", "unknown", "A board in this project isn't in the catalogue.", [], index
+                )
+                return None
+            part, quantity = boards[instance_id], 1
         else:
             component = instances[instance_id]
             part, quantity = facts[component.slug], component.quantity
@@ -341,18 +475,32 @@ def validate_circuit(spec: ProjectSpec, facts: Mapping[str, PartFacts]) -> Circu
         return _End(instance_id, unit, pin_name, pin.kind, part, pin.optional, pin.adc)
 
     for index, connection in enumerate(spec.connections):
-        ends = [
-            resolve(index, end.instance_id, end.unit, end.pin)
-            for end in (connection.source, connection.target)
-        ]
-        first, second = ends
+        first = resolve(
+            index, connection.source.instance_id, connection.source.unit, connection.source.pin
+        )
+        second = resolve(
+            index, connection.target.instance_id, connection.target.unit, connection.target.pin
+        )
         if first is None or second is None:
             continue
         connected.update((end.instance_id, end.unit, end.pin) for end in (first, second))
-        if first.instance_id == BOARD_INSTANCE_ID and second.instance_id == BOARD_INSTANCE_ID:
-            report.add("pins", "error", "A wire connects the board to itself.", [board.slug], index)
+        on_board = [end for end in (first, second) if end.instance_id in boards]
+        if len(on_board) == 2:
+            if first.instance_id == second.instance_id:
+                report.add(
+                    "pins",
+                    "error",
+                    "A wire connects the board to itself.",
+                    [first.part.slug],
+                    index,
+                )
+                continue
+            # Each board's pin is taken, as if the other board were a part on it.
+            uses[first.instance_id][first.pin].append((index, second))
+            uses[second.instance_id][second.pin].append((index, first))
+            _check_boards(index, first, second, report)
             continue
-        if BOARD_INSTANCE_ID not in (first.instance_id, second.instance_id):
+        if not on_board:
             report.add(
                 "pins",
                 "unknown",
@@ -361,12 +509,13 @@ def validate_circuit(spec: ProjectSpec, facts: Mapping[str, PartFacts]) -> Circu
                 index,
             )
             continue
-        board_end, part_end = (
-            (first, second) if first.instance_id == BOARD_INSTANCE_ID else (second, first)
-        )
-        uses[board_end.pin].append((index, part_end))
-        _check_pair(index, board_end, part_end, profile, report)
-        wires.append(
+        board_end = on_board[0]
+        part_end = second if board_end is first else first
+        board_id = board_end.instance_id
+        wired_to[board_id].add(part_end.instance_id)
+        uses[board_id][board_end.pin].append((index, part_end))
+        _check_pair(index, board_end, part_end, PROFILES.get(board_end.part.slug), report)
+        wires[board_id].append(
             Wire(
                 index=index,
                 board_pin=board_end.pin,
@@ -381,15 +530,17 @@ def validate_circuit(spec: ProjectSpec, facts: Mapping[str, PartFacts]) -> Circu
             )
         )
 
-    _check_conflicts(uses, board, report)
+    for board_id, board in boards.items():
+        _check_conflicts(uses[board_id], board, report)
     _check_completeness(spec, facts, connected, report)
-    check_electrical(
-        board,
-        wires,
-        lambda group, severity, message, slugs, connection, code: report.add(
-            group, severity, message, slugs, connection, code
-        ),
-    )
+    for board_id, board in boards.items():
+        check_electrical(
+            board,
+            wires[board_id],
+            lambda group, severity, message, slugs, connection, code: report.add(
+                group, severity, message, slugs, connection, code
+            ),
+        )
     # Parts whose wiring was found to exceed a signal level already have the precise finding;
     # the general "confirm signal levels" note would only repeat it.
     over_voltage = {
@@ -398,10 +549,7 @@ def validate_circuit(spec: ProjectSpec, facts: Mapping[str, PartFacts]) -> Circu
         if check.code == "signal_level" and check.severity == "error"
         for slug in check.slugs
     }
-    selection = validate_selection(
-        board, [SelectedPart(facts[c.slug], c.quantity) for c in spec.components]
-    )
-    for check in selection.checks:
+    for check in _selection_checks(spec, facts, boards, wired_to):
         group = _SELECTION_GROUPS.get(check.code)
         if check.code == "logic_level" and set(check.slugs) <= over_voltage:
             continue
@@ -416,6 +564,16 @@ def validate_circuit(spec: ProjectSpec, facts: Mapping[str, PartFacts]) -> Circu
         status = "notes"
     nets = build_nets(spec, facts)
     assignments = pin_assignments(spec, facts)
+    extra = [
+        BoardWiring(
+            instance_id=board_id,
+            pin_assignments=pin_assignments(spec, facts, board_id),
+            nets=build_nets(spec, facts, board_id),
+        )
+        for board_id in boards
+        if board_id != BOARD_INSTANCE_ID
+    ]
+    every = [*assignments, *(a for board in extra for a in board.pin_assignments)]
     return CircuitReport(
         status=status,
         checks=report.checks,
@@ -423,11 +581,43 @@ def validate_circuit(spec: ProjectSpec, facts: Mapping[str, PartFacts]) -> Circu
         component_count=component_count,
         nets=nets,
         pin_assignments=assignments,
+        boards=extra,
         protocols=sorted(
-            {a.signal_type.upper() for a in assignments if a.signal_type in ("i2c", "spi", "uart")}
+            {a.signal_type.upper() for a in every if a.signal_type in ("i2c", "spi", "uart")}
         ),
         power=_power(spec, facts, nets),
     )
+
+
+def _selection_checks(
+    spec: ProjectSpec,
+    facts: Mapping[str, PartFacts],
+    boards: Mapping[str, PartFacts],
+    wired_to: Mapping[str, set[str]],
+) -> list[Any]:
+    """Whether each board suits its parts. The main board answers for every part not wired to
+    another board, as it does when it is the only one."""
+    elsewhere: set[str] = set()
+    for board_id, parts in wired_to.items():
+        if board_id != BOARD_INSTANCE_ID:
+            elsewhere |= parts
+    checks: list[Any] = []
+    for board_id, board in boards.items():
+        if board_id == BOARD_INSTANCE_ID:
+            chosen = [
+                c
+                for c in spec.components
+                if c.instance_id not in elsewhere or c.instance_id in wired_to[board_id]
+            ]
+        else:
+            chosen = [c for c in spec.components if c.instance_id in wired_to[board_id]]
+            if not chosen:
+                continue
+        report = validate_selection(
+            board, [SelectedPart(facts[c.slug], c.quantity) for c in chosen]
+        )
+        checks.extend(report.checks)
+    return checks
 
 
 def _power(spec: ProjectSpec, facts: Mapping[str, PartFacts], nets: list[Any]) -> PowerSummary:

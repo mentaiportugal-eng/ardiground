@@ -30,6 +30,9 @@ ARDUINO_HOST("random") uint32_t host_random(void);
 // SPI: each byte goes to the simulated device whose chip-select is low; returns what it answers.
 ARDUINO_HOST("spi_transfer") int host_spi_transfer(int byte);
 ARDUINO_HOST("spi_write") void host_spi_write(const uint8_t* data, size_t length);
+// I2C: one whole transmission to `address` on bus 0 or 1. Returns 1 if a simulated device
+// acknowledged it, 0 if nothing on the bus answers at that address.
+ARDUINO_HOST("i2c_write") int host_i2c_write(int bus, int address, const uint8_t* data, size_t length);
 
 #ifdef __cplusplus
 }

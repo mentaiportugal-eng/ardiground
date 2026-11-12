@@ -28,6 +28,10 @@ const FQBNS = {
 
 const PROJECT = /^\/api\/v1\/projects\/([0-9a-f-]{36})$/;
 const VALIDATE = /^\/api\/v1\/projects\/([0-9a-f-]{36})\/validate$/;
+// The main board's instance id; other boards are in spec.boards with their own code.
+const MAIN_BOARD = 'board';
+/** Where a board's offline build is kept: the main board's under the project id, as before. */
+const buildKey = (id, board) => (board === MAIN_BOARD ? id : `${id}:${board}`);
 const COMPILE_JOB = /^\/api\/v1\/projects\/([0-9a-f-]{36})\/firmware\/compile-job$/;
 const RECORD_BUILD = /^\/api\/v1\/projects\/([0-9a-f-]{36})\/firmware\/builds$/;
 const LATEST_BUILD = /^\/api\/v1\/projects\/([0-9a-f-]{36})\/firmware\/build$/;
@@ -205,22 +209,30 @@ function createHandler({ cache, outbox, online, onState = () => {} }) {
     return json(200, updated);
   }
 
+  /** One board's slug and code from a project: the main board's, or another board's by id. */
+  function boardCode(spec, board) {
+    if (!spec) return null;
+    if (board === MAIN_BOARD) return spec.board ? { slug: spec.board.slug, firmware: spec.firmware ?? {} } : null;
+    const extra = (spec.boards ?? []).find((b) => b.instance_id === board);
+    return extra ? { slug: extra.slug, firmware: extra.firmware ?? {} } : null;
+  }
+
   /** The checked code and board for the desktop app's compiler, from the local copy. */
-  async function compileJob(id) {
+  async function compileJob(id, board) {
     const project = await cache.getJson(`GET ${API}projects/${id}`);
-    const spec = project?.spec;
-    const fqbn = FQBNS[spec?.board?.slug];
-    if (!spec || !fqbn) return offline("This project's board can't be compiled offline.");
-    const files = (spec.firmware?.files ?? []).map((f) => ({ path: f.path, content: f.content }));
+    const code = boardCode(project?.spec, board);
+    const fqbn = FQBNS[code?.slug];
+    if (!code || !fqbn) return offline("This project's board can't be compiled offline.");
+    const files = (code.firmware.files ?? []).map((f) => ({ path: f.path, content: f.content }));
     const sketches = files.filter((f) => f.path.endsWith('.ino'));
     const main = (sketches.find((f) => f.path === 'main.ino') ?? sketches[0])?.path;
     if (!main) return json(200, { job: null, build: { status: 'failed', message: 'There is no .ino sketch file.', output: '', size: null, hex: null, source_hash: null } });
-    const libraries = (spec.firmware?.libraries ?? []).filter((l) => l.added && l.version).map((l) => ({ name: l.name, version: l.version }));
-    const source_hash = sha(JSON.stringify(['offline', spec.board.slug, files, libraries]));
+    const libraries = (code.firmware.libraries ?? []).filter((l) => l.added && l.version).map((l) => ({ name: l.name, version: l.version }));
+    const source_hash = sha(JSON.stringify(['offline', code.slug, files, libraries]));
     return json(200, { job: { fqbn, main, files, source_hash, libraries }, build: null });
   }
 
-  async function recordBuild(id, request) {
+  async function recordBuild(id, request, board) {
     let body;
     try {
       body = JSON.parse(request.body?.toString('utf8') ?? '{}');
@@ -235,18 +247,20 @@ function createHandler({ cache, outbox, online, onState = () => {} }) {
       hex: body.hex ?? null,
       source_hash: body.source_hash ?? null,
     };
-    outbox.data.builds[id] = build;
+    outbox.data.builds[buildKey(id, board)] = build;
     await outbox.save();
     return json(200, build);
   }
 
   async function answerOffline(request, path, key) {
     let match;
+    // Firmware requests name a board other than the main one with ?board=.
+    const board = new URL(request.url).searchParams.get('board') || MAIN_BOARD;
     if (request.method === 'PATCH' && (match = PROJECT.exec(path))) return patchProject(match[1], request);
-    if (request.method === 'POST' && (match = COMPILE_JOB.exec(path))) return compileJob(match[1]);
-    if (request.method === 'POST' && (match = RECORD_BUILD.exec(path))) return recordBuild(match[1], request);
-    if (request.method === 'GET' && (match = LATEST_BUILD.exec(path)) && outbox.data.builds[match[1]]) {
-      return json(200, outbox.data.builds[match[1]]);
+    if (request.method === 'POST' && (match = COMPILE_JOB.exec(path))) return compileJob(match[1], board);
+    if (request.method === 'POST' && (match = RECORD_BUILD.exec(path))) return recordBuild(match[1], request, board);
+    if (request.method === 'GET' && (match = LATEST_BUILD.exec(path)) && outbox.data.builds[buildKey(match[1], board)]) {
+      return json(200, outbox.data.builds[buildKey(match[1], board)]);
     }
     if (request.method === 'POST' && (match = VALIDATE.exec(path))) {
       // The last checks of this project, which stay right while only the code changes.

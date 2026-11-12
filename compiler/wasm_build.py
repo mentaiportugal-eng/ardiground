@@ -16,7 +16,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 RUNTIME = Path(__file__).resolve().parent / "arduino-api"
-SOURCES = ("core.cpp", "WString.cpp", "Print.cpp", "SPI.cpp", "Wire.cpp")
+SOURCES = ("core.cpp", "WString.cpp", "Print.cpp", "SPI.cpp", "Wire.cpp", "WiFi.cpp")
 SUFFIXES = {".ino", ".h", ".hpp", ".c", ".cpp"}
 # The same code check as a real build (service.py), so a sketch can't read files off the host.
 FORBIDDEN = re.compile(
@@ -30,6 +30,7 @@ MAX_WASM = 4_000_000
 # What each board family defines, so `#ifdef ESP32` code takes the board's branch.
 BOARD_DEFINES = {
     "esp32": ["ESP32", "ARDUINO_ARCH_ESP32", "ARDUINO_ESP32_DEV", "LED_BUILTIN=2"],
+    "esp8266": ["ESP8266", "ARDUINO_ARCH_ESP8266", "LED_BUILTIN=2"],
     "avr": ["ARDUINO_ARCH_AVR", "LED_BUILTIN=13"],
     "rp2040": ["ARDUINO_ARCH_RP2040", "LED_BUILTIN=25"],
 }

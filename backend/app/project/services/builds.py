@@ -8,13 +8,35 @@ from sqlalchemy.orm import Session
 from app.firmware.schemas.firmware import CompileResult
 from app.models import FirmwareBuild
 
-_KEEP = 5
+# Enough for each of a project's boards to keep its latest builds.
+_KEEP = 12
 
 
 def latest(db: Session, project_id: uuid.UUID) -> FirmwareBuild | None:
     return db.scalars(
         select(FirmwareBuild)
         .where(FirmwareBuild.project_id == project_id)
+        .order_by(FirmwareBuild.created_at.desc())
+        .limit(1)
+    ).first()
+
+
+def recent(db: Session, project_id: uuid.UUID) -> list[FirmwareBuild]:
+    """The kept builds, newest first. Each board finds its own by its code's source hash."""
+    return list(
+        db.scalars(
+            select(FirmwareBuild)
+            .where(FirmwareBuild.project_id == project_id)
+            .order_by(FirmwareBuild.created_at.desc())
+        )
+    )
+
+
+def matching(db: Session, project_id: uuid.UUID, digest: str) -> FirmwareBuild | None:
+    """The newest build of exactly this code."""
+    return db.scalars(
+        select(FirmwareBuild)
+        .where(FirmwareBuild.project_id == project_id, FirmwareBuild.source_hash == digest)
         .order_by(FirmwareBuild.created_at.desc())
         .limit(1)
     ).first()

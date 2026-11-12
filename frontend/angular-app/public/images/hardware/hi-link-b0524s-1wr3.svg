@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12 -10 279 184" width="558" height="368">
+  <!--
+    Hi-Link B0524S-1WR3 isolated DC-DC converter. An original illustration by Ardiground, not a
+    photo. Units are tenths of a millimetre. Sizes follow the package drawing in Hi-Link's
+    B_S-1WR3 datasheet: 11.5 x 6.0 x 10.0 mm, four pins at 2.54 mm, pin 1 at 1.94 mm, pins 4.1 mm
+    long. Left: the printed face. Right: the side, with the pins 0.9 mm from the printed face.
+    The maker's logo isn't drawn.
+  -->
+  <title>Hi-Link B0524S-1WR3 isolated DC-DC converter, illustration</title>
+
+  <!-- Printed face. -->
+  <g fill="#c9cbcc">
+    <rect x="17.9" y="100" width="5" height="41"/>
+    <rect x="43.3" y="100" width="5" height="41"/>
+    <rect x="68.7" y="100" width="5" height="41"/>
+    <rect x="94.1" y="100" width="5" height="41"/>
+  </g>
+  <rect x="0" y="0" width="115" height="100" rx="1.5" fill="#1c1c1e"/>
+  <g fill="#9a9ca2" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">
+    <text x="57.5" y="44" font-size="13" font-weight="700" letter-spacing="0.4">B0524S-1WR3</text>
+    <circle cx="16" cy="80" r="2.6"/>
+    <text x="35" y="84" font-size="10">RoHS</text>
+  </g>
+  <g fill="#e8e9ea" font-family="Arial, Helvetica, sans-serif" font-size="10" text-anchor="middle">
+    <text x="20.4" y="156">1</text>
+    <text x="45.8" y="156">2</text>
+    <text x="71.2" y="156">3</text>
+    <text x="96.6" y="156">4</text>
+  </g>
+  <g fill="#9aa3ad" font-family="Arial, Helvetica, sans-serif" font-size="7.6" text-anchor="middle">
+    <text x="20.4" y="168">GND</text>
+    <text x="45.8" y="168">+Vin</text>
+    <text x="71.2" y="168">-Vo</text>
+    <text x="96.6" y="168">+Vo</text>
+  </g>
+
+  <!-- Side view. The printed face is on the left. -->
+  <g transform="translate(175 0)">
+    <rect x="6.5" y="100" width="5" height="41" fill="#c9cbcc"/>
+    <rect x="0" y="0" width="60" height="100" rx="1.5" fill="#26262a"/>
+    <rect x="0" y="0" width="3" height="100" fill="#3a3a40"/>
+  </g>
+</svg>

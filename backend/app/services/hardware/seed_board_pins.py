@@ -123,12 +123,46 @@ _PICO: list[BoardPin] = [
     *[(f"GP{n}", f"GPIO{n}, ADC-capable", "datasheet", "analog") for n in range(26, 29)],
 ]
 
+_FLASH = "Wired to the module's flash chip"
+
+# NodeMCU V3 (LoLin), sold by Mauser as 096-6784. Labels are as printed on the board; the GPIO
+# behind each D pin and the default bus pins are from the ESP8266 Arduino core's NodeMCU variant
+# ("core"); limits are from Espressif's ESP8266EX datasheet ("datasheet"). "3V" and "G" on the
+# board are listed as 3V3 and GND.
+_NODEMCU_V3: list[BoardPin] = [
+    ("3V3", "3.3 V rail (printed 3V)", "product", "power_3v3"),
+    ("GND", "Ground (printed G)", "product", "ground"),
+    ("TX", "GPIO1, serial TX", "core", "digital"),
+    ("RX", "GPIO3, serial RX", "core", "digital"),
+    ("D8", "GPIO15; SPI SS", "core", "spi_ss"),
+    ("D7", "GPIO13; SPI MOSI", "core", "spi_mosi"),
+    ("D6", "GPIO12; SPI MISO", "core", "spi_miso"),
+    ("D5", "GPIO14; SPI SCK", "core", "spi_sck"),
+    ("D4", "GPIO2; the built-in LED", "core", "digital"),
+    ("D3", "GPIO0", "core", "digital"),
+    ("D2", "GPIO4; I2C SDA", "core", "i2c_sda"),
+    ("D1", "GPIO5; I2C SCL", "core", "i2c_scl"),
+    ("D0", "GPIO16", "core", "digital"),
+    ("A0", "Analog input (the chip's 10-bit ADC)", "datasheet", "analog"),
+    ("VIN", "Voltage input; its range isn't documented", "product", "power_in"),
+    ("VU", "Printed VU; no source says what it carries", "product", "undocumented"),
+    ("EN", "Chip enable", "datasheet", "reset"),
+    ("RST", "Reset", "product", "reset"),
+    ("SK", _FLASH, "core", "flash_reserved"),
+    ("SO", _FLASH, "core", "flash_reserved"),
+    ("SC", _FLASH, "core", "flash_reserved"),
+    ("S1", _FLASH, "core", "flash_reserved"),
+    ("S2", _FLASH, "core", "flash_reserved"),
+    ("S3", _FLASH, "core", "flash_reserved"),
+]
+
 BOARD_PINS: dict[str, list[BoardPin]] = {
     "arduino-uno-r3": _UNO,
     "arduino-nano": _NANO,
     "arduino-mega-2560-r3": _MEGA,
     "esp32-devkitc-v4-wroom-32e": _ESP32,
     "raspberry-pi-pico": _PICO,
+    "mauser-096-6784-nodemcu-v3": _NODEMCU_V3,
 }
 
 BOARD_PIN_KINDS: dict[tuple[str, str], tuple[str, bool]] = {

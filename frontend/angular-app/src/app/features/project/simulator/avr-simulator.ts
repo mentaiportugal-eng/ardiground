@@ -57,6 +57,8 @@ function locate(pin: string): { port: 'b' | 'c' | 'd'; bit: number } | null {
 export class AvrSimulator {
   private readonly cpu: CPU;
   private readonly ports: Record<'b' | 'c' | 'd', AVRIOPort>;
+  private readonly usart: AVRUSART;
+  private readonly incoming: number[] = [];
   private handle: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
@@ -70,6 +72,9 @@ export class AvrSimulator {
     new AVRTimer(this.cpu, timer2Config);
     const usart = new AVRUSART(this.cpu, usart0Config, CLOCK_HZ);
     usart.onByteTransmit = (value) => this.onSerial(String.fromCharCode(value));
+    // Received bytes go in one at a time, each when the chip has taken the one before.
+    usart.onRxComplete = () => this.receiveNext();
+    this.usart = usart;
     this.ports = {
       b: new AVRIOPort(this.cpu, portBConfig),
       c: new AVRIOPort(this.cpu, portCConfig),
@@ -128,6 +133,22 @@ export class AvrSimulator {
   setInput(pin: string, high: boolean): void {
     const at = locate(pin);
     if (at) this.ports[at.port].setPin(at.bit, high);
+  }
+
+  /** Bytes arriving on the chip's serial port (RX), such as another board's output. */
+  type(text: string): void {
+    const idle = this.incoming.length === 0;
+    for (let i = 0; i < text.length; i++) this.incoming.push(text.charCodeAt(i) & 0xff);
+    if (idle) this.receiveNext();
+  }
+
+  private receiveNext(): void {
+    const next = this.incoming[0];
+    if (next === undefined || this.usart.rxBusy) return;
+    // Refused while the sketch hasn't started its Serial port yet; then the byte is dropped,
+    // as on the real chip.
+    this.usart.writeByte(next);
+    this.incoming.shift();
   }
 
   private step(): void {

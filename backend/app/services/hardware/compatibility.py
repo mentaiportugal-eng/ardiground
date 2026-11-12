@@ -138,6 +138,7 @@ def load_project_facts(db: Session, spec: Any) -> dict[str, PartFacts]:
     used = {c.slug for c in spec.components}
     if spec.board is not None:
         used.add(spec.board.slug)
+    used |= {b.slug for b in getattr(spec, "boards", [])}
     return {**load_catalogue_facts(db), **load_catalogue_facts(db, used)}
 
 

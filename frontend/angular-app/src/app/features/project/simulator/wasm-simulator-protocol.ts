@@ -1,9 +1,14 @@
 /** Messages between the Playground and the worker running an Arduino-API sketch. */
 
-/** A display on the SPI bus, by the GPIO numbers its pins are wired to (-1 if not wired). */
+/**
+ * A simulated display. An SPI one (ST7735) is found by the GPIO numbers its pins are wired to
+ * (-1 if not wired); an I2C one (SSD1306) by its bus address.
+ */
 export interface ScreenConfig {
   name: string;
-  chip: 'st7735';
+  chip: 'st7735' | 'ssd1306';
+  /** I2C addresses the display answers at. */
+  addresses?: number[];
   cs: number;
   dc: number;
   rst: number;

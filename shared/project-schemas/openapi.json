@@ -1614,6 +1614,63 @@
         "title": "BoardSummary",
         "type": "object"
       },
+      "BoardValidation": {
+        "description": "An extra board's code and build. The main board's are on the validation itself.",
+        "properties": {
+          "build": {
+            "$ref": "#/components/schemas/BuildSummary"
+          },
+          "firmware": {
+            "$ref": "#/components/schemas/FirmwareReport"
+          },
+          "instance_id": {
+            "title": "Instance Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "instance_id",
+          "name",
+          "firmware",
+          "build"
+        ],
+        "title": "BoardValidation",
+        "type": "object"
+      },
+      "BoardWiring": {
+        "description": "What one extra board's code needs from the wiring. The main board's is on the report.",
+        "properties": {
+          "instance_id": {
+            "title": "Instance Id",
+            "type": "string"
+          },
+          "nets": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Net"
+            },
+            "title": "Nets",
+            "type": "array"
+          },
+          "pin_assignments": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PinAssignment"
+            },
+            "title": "Pin Assignments",
+            "type": "array"
+          }
+        },
+        "required": [
+          "instance_id"
+        ],
+        "title": "BoardWiring",
+        "type": "object"
+      },
       "Body_open_project_file_api_v1_projects_open_file_post": {
         "properties": {
           "file": {
@@ -2040,6 +2097,14 @@
       },
       "CircuitReport": {
         "properties": {
+          "boards": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/BoardWiring"
+            },
+            "title": "Boards",
+            "type": "array"
+          },
           "checks": {
             "items": {
               "$ref": "#/components/schemas/CircuitCheck"
@@ -4095,6 +4160,56 @@
           "simulates"
         ],
         "title": "ExampleOut",
+        "type": "object"
+      },
+      "ExtraBoard": {
+        "additionalProperties": false,
+        "description": "A board besides the main one. It has its own code, and wires reach it by `instance_id`.",
+        "properties": {
+          "firmware": {
+            "$ref": "#/components/schemas/Firmware"
+          },
+          "instance_id": {
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,39}$",
+            "title": "Instance Id",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "rationale": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rationale"
+          },
+          "slug": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,79}$",
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "instance_id",
+          "slug"
+        ],
+        "title": "ExtraBoard",
         "type": "object"
       },
       "FacePick": {
@@ -6532,6 +6647,14 @@
               }
             ]
           },
+          "boards": {
+            "items": {
+              "$ref": "#/components/schemas/ExtraBoard"
+            },
+            "maxItems": 3,
+            "title": "Boards",
+            "type": "array"
+          },
           "circuit_layout": {
             "$ref": "#/components/schemas/CircuitLayout"
           },
@@ -6778,6 +6901,14 @@
               "type": "string"
             },
             "title": "Blocking",
+            "type": "array"
+          },
+          "boards": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/BoardValidation"
+            },
+            "title": "Boards",
             "type": "array"
           },
           "build": {
@@ -11524,26 +11655,8 @@
     },
     "/api/v1/plans": {
       "get": {
-        "description": "The plans people can pick themselves.",
+        "description": "The plans people can pick themselves. Public: the landing page lists them.",
         "operationId": "plans_api_v1_plans_get",
-        "parameters": [
-          {
-            "in": "cookie",
-            "name": "ardiground_session",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Ardiground Session"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "content": {
@@ -11558,16 +11671,6 @@
               }
             },
             "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
           }
         },
         "summary": "Plans",
@@ -12580,7 +12683,7 @@
     },
     "/api/v1/projects/{project_id}/firmware/build": {
       "get": {
-        "description": "The latest build, but only if it still matches the project's current code.",
+        "description": "A board's latest build, but only if it is of that board's current code.",
         "operationId": "latest_build_api_v1_projects__project_id__firmware_build_get",
         "parameters": [
           {
@@ -12590,6 +12693,18 @@
             "schema": {
               "format": "uuid",
               "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "board",
+            "required": false,
+            "schema": {
+              "default": "board",
+              "maxLength": 40,
+              "minLength": 1,
+              "title": "Board",
               "type": "string"
             }
           },
@@ -12658,6 +12773,18 @@
             "schema": {
               "format": "uuid",
               "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "board",
+            "required": false,
+            "schema": {
+              "default": "board",
+              "maxLength": 40,
+              "minLength": 1,
+              "title": "Board",
               "type": "string"
             }
           },
@@ -12731,6 +12858,18 @@
             }
           },
           {
+            "in": "query",
+            "name": "board",
+            "required": false,
+            "schema": {
+              "default": "board",
+              "maxLength": 40,
+              "minLength": 1,
+              "title": "Board",
+              "type": "string"
+            }
+          },
+          {
             "in": "cookie",
             "name": "ardiground_session",
             "required": false,
@@ -12791,6 +12930,18 @@
             }
           },
           {
+            "in": "query",
+            "name": "board",
+            "required": false,
+            "schema": {
+              "default": "board",
+              "maxLength": 40,
+              "minLength": 1,
+              "title": "Board",
+              "type": "string"
+            }
+          },
+          {
             "in": "cookie",
             "name": "ardiground_session",
             "required": false,
@@ -12847,6 +12998,18 @@
             "schema": {
               "format": "uuid",
               "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "board",
+            "required": false,
+            "schema": {
+              "default": "board",
+              "maxLength": 40,
+              "minLength": 1,
+              "title": "Board",
               "type": "string"
             }
           },

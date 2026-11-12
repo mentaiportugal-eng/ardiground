@@ -1,5 +1,6 @@
 // The board's named pins, as each board family's Arduino core defines them
-// (arduino-esp32 variants/esp32, ArduinoCore-avr variants/standard and mega).
+// (arduino-esp32 variants/esp32, ESP8266 Arduino variants/nodemcu and generic/common.h,
+// ArduinoCore-avr variants/standard and mega).
 #pragma once
 #include <stdint.h>
 
@@ -18,6 +19,18 @@ static const uint8_t A4 = 32;
 static const uint8_t A5 = 33;
 static const uint8_t A6 = 34;
 static const uint8_t A7 = 35;
+#elif defined(ARDUINO_ARCH_ESP8266)
+static const uint8_t TX = 1;
+static const uint8_t RX = 3;
+static const uint8_t SDA = 4;
+static const uint8_t SCL = 5;
+static const uint8_t SS = 15;
+static const uint8_t MOSI = 13;
+static const uint8_t MISO = 12;
+static const uint8_t SCK = 14;
+static const uint8_t A0 = 17;
+static const uint8_t D0 = 16, D1 = 5, D2 = 4, D3 = 0, D4 = 2, D5 = 14, D6 = 12, D7 = 13, D8 = 15;
+static const uint8_t D9 = 3, D10 = 1;
 #elif defined(ARDUINO_AVR_MEGA2560)
 static const uint8_t SS = 53;
 static const uint8_t MOSI = 51;

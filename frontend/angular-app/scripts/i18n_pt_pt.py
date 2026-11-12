@@ -412,7 +412,6 @@ PT_PT = {
     'running your sketch': 'a executar o seu sketch',
     "This browser can't run the simulator yet. Use Chrome or Edge, or the Ardiground desktop app.": 'Este navegador ainda não consegue executar o simulador. Use o Chrome ou o Edge, ou a aplicação desktop do Ardiground.',
     'The sketch crashed: {reason}': 'O sketch falhou: {reason}',
-    'Runs your sketch\'s Arduino calls in the browser, not the board\'s chip: pins, buttons, LEDs, PWM, timing, serial output, and the 1.8" colour TFT (ST7735) with Adafruit\'s libraries. I2C parts, interrupts, Wi-Fi and chip registers aren\'t simulated yet.': 'Executa as chamadas do Arduino do seu sketch no navegador, não o chip da placa: pinos, botões, LEDs, PWM, tempo, saída série e o TFT a cores de 1,8" (ST7735) com as bibliotecas da Adafruit. Peças I2C, interrupções, Wi-Fi e registos do chip ainda não são simulados.',
     "The built-in simulator runs compiled firmware for ATmega328 boards in your browser: pins, buttons, LEDs, buzzers, TM1637 digit displays and serial output. It doesn't model I2C or SPI displays, or sensors.": 'O simulador integrado executa o firmware compilado de placas ATmega328 no seu navegador: pinos, botões, LEDs, besouros, ecrãs de dígitos TM1637 e saída série. Não modela ecrãs I2C ou SPI, nem sensores.',
     "The simulator's builder isn't set up on this server. Set ZIG_PATH.": 'O compilador do simulador não está configurado neste servidor. Defina ZIG_PATH.',
     "The compile service doesn't have the simulator yet. Redeploy it.": 'O serviço de compilação ainda não tem o simulador. Volte a implementá-lo.',
@@ -473,4 +472,13 @@ PT_PT = {
     'Windows 10 or 11. You sign in with the same GitHub account as on the web.': 'Windows 10 ou 11. Inicia sessão com a mesma conta do GitHub que usa na web.',
     "The installer isn't signed yet, so Windows may warn that the publisher is unknown. Choose More info, then Run anyway.": 'O instalador ainda não está assinado, por isso o Windows pode avisar que o editor é desconhecido. Escolha Mais informações e depois Executar mesmo assim.',
     'The first build downloads the Arduino tools: about 100 MB for AVR boards, about 2 GB for ESP32.': 'A primeira compilação transfere as ferramentas do Arduino: cerca de 100 MB para placas AVR, cerca de 2 GB para ESP32.',
+    # ---- More than one board
+    'A project can have up to 4 boards': 'Um projeto pode ter até 4 placas',
+    'For example: Remote': 'Por exemplo: Comando',
+    '{board} runs its own code. Start a sketch, then use Sync Circuit and Code to get its pin names.': '{board} executa o seu próprio código. Comece um sketch e use Sincronizar circuito e código para obter os nomes dos pinos.',
+    "Every board's current code is compiled": 'O código atual de todas as placas está compilado',
+    'Compile the code of every board first: the simulator runs the compiled firmware.': 'Compile primeiro o código de todas as placas: o simulador executa o firmware compilado.',
+    'AI writes code for the main board for now. Write the code of this board here.': 'Por agora, a IA escreve código para a placa principal. Escreva aqui o código desta placa.',
+    "Drag to turn. Sizes come from the sources listed under Documentation; anything they don't state is estimated.": 'Arraste para rodar. As medidas vêm das fontes listadas em Documentação; o que elas não indicam é estimado.',
+    'Runs your sketch\'s Arduino calls in the browser, not the board\'s chip: pins, buttons, LEDs, PWM, timing, serial output, the 1.8" colour TFT (ST7735) and the 0.96" OLED (SSD1306, on I2C) with Adafruit\'s libraries. Wi-Fi scans find a fixed set of example networks, and joining a network isn\'t simulated. Other I2C parts, interrupts and chip registers aren\'t simulated yet.': 'Executa as chamadas Arduino do seu sketch no navegador, não o chip da placa: pinos, botões, LEDs, PWM, tempo, saída série, o TFT a cores de 1,8" (ST7735) e o OLED de 0,96" (SSD1306, em I2C) com as bibliotecas da Adafruit. As pesquisas de Wi-Fi encontram um conjunto fixo de redes de exemplo, e a ligação a uma rede não é simulada. Outras peças I2C, interrupções e registos do chip ainda não são simulados.',
 }

@@ -22,7 +22,7 @@ SORT_COLUMNS = {
 
 def _resolve_catalogue_refs(db: Session, spec: ProjectSpec) -> Component | None:
     """Every hardware reference in a spec must exist in the catalogue. Returns the board."""
-    slugs = {c.slug for c in spec.components}
+    slugs = {c.slug for c in spec.components} | {b.slug for b in spec.boards}
     if spec.board:
         slugs.add(spec.board.slug)
     found = (
@@ -38,8 +38,9 @@ def _resolve_catalogue_refs(db: Session, spec: ProjectSpec) -> Component | None:
     if spec.board is None:
         return None
     board = found[spec.board.slug]
-    if board.category != "board":
-        raise AppError(422, "not_a_board", f"'{board.slug}' is not a development board.")
+    for chosen in (board, *(found[b.slug] for b in spec.boards)):
+        if chosen.category != "board":
+            raise AppError(422, "not_a_board", f"'{chosen.slug}' is not a development board.")
     return board
 
 

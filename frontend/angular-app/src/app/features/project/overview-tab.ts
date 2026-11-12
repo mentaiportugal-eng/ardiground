@@ -85,6 +85,14 @@ const KEYWORDS = /\b(void|int|long|float|double|bool|char|const|unsigned|return|
               <p class="small muted">{{ spec.board?.rationale ?? board.description | t }}</p>
               <a class="small" [routerLink]="['/hardware', board.slug]">{{ 'Specifications and sources' | t }}</a>
             }
+            @if (store.multiBoard()) {
+              <div class="count"><span class="label">{{ 'More boards' | t }}</span><span class="mono faint small">{{ store.extraBoards().length }}</span></div>
+              <ul class="parts" data-testid="extra-boards">
+                @for (b of store.projectBoards().slice(1); track b.id) {
+                  <li><a [routerLink]="['/hardware', b.slug]">{{ b.title }}</a> <small class="catalogue-name">{{ 'with its own code' | t }}</small></li>
+                }
+              </ul>
+            }
             <hr class="squiggle" />
             <div class="count"><span class="label">{{ 'Components' | t }}</span><span class="mono faint small">{{ store.partCount() | t }}</span></div>
             @if (store.parts().length) {

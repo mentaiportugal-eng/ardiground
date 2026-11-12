@@ -175,7 +175,9 @@ def download_project_file(
     """The project as one `.ardg` file, with a snapshot of the hardware it uses."""
     project = service.get_readable_project(db, user, project_id)
     spec = service.read_spec(project)
-    slugs = {c.slug for c in spec.components} | ({spec.board.slug} if spec.board else set())
+    slugs = {c.slug for c in spec.components} | {b.slug for b in spec.boards}
+    if spec.board:
+        slugs.add(spec.board.slug)
     hardware = {
         slug: catalogue.get_component_detail(db, slug).model_dump(mode="json")
         for slug in sorted(slugs)

@@ -7,7 +7,7 @@ import { firstValueFrom } from 'rxjs';
 import { LayoutState } from '../../../core/layout-state';
 import { Icon, IconName } from '../../../shared/icon';
 import { AssistantStore } from '../assistant-store';
-import { ProjectStore, PART_LABEL_MAX } from '../project-store';
+import { MAX_EXTRA_BOARDS, ProjectStore, PART_LABEL_MAX } from '../project-store';
 import { SimulationStore } from '../simulation-store';
 import { ToneOutput } from '../simulator/tone-output';
 import { Circuit3D, type Circuit3DApi } from './circuit-3d';
@@ -184,8 +184,8 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
               @if (p.instanceId) {
                 <label class="field own-name">
                   <span>{{ 'Name in this project' | t }}</span>
-                  <input data-testid="part-name" [maxLength]="labelMax" [readOnly]="locked()" [placeholder]="'For example: Status LED' | t"
-                    [value]="p.label" (change)="store.setLabel(p.instanceId, $any($event.target).value)" (keydown.enter)="$any($event.target).blur()" />
+                  <input data-testid="part-name" [maxLength]="labelMax" [readOnly]="locked()" [placeholder]="(p.isBoard ? 'For example: Remote' : 'For example: Status LED') | t"
+                    [value]="p.label" (change)="rename(p, $any($event.target).value)" (keydown.enter)="$any($event.target).blur()" />
                 </label>
               }
               <dl>
@@ -231,7 +231,7 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
           <section class="card sim-pins">
             <h2>{{ 'Pins' | t }}</h2>
             <ul tabindex="0" role="group" [attr.aria-label]="'Pin states' | t">
-              @for (row of sim.rows(); track row.signal) {
+              @for (row of sim.rows(); track row.pin) {
                 <li [attr.data-live-pin]="row.signal">
                   <span [class]="'led ' + sim.stateOf(row.pin)"></span>
                   <span class="mono small name">{{ row.signal | t }}</span>
@@ -270,7 +270,7 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
           <section class="card">
             <h2><app-icon name="circuit" [size]="18" /> {{ 'Circuit Details' | t }}</h2>
             <dl data-testid="circuit-details">
-              <dt>{{ 'Board' | t }}</dt><dd>{{ boardName() | t }}</dd>
+              <dt>{{ (store.multiBoard() ? 'Boards' : 'Board') | t }}</dt><dd>{{ boardsText() | t }}</dd>
               <dt>{{ 'Total components' | t }}</dt><dd class="mono">{{ store.partCount() | t }}</dd>
               <dt>{{ 'Connections' | t }}</dt><dd class="mono" data-testid="details-connections">{{ store.connections().length | t }}</dd>
               <dt>{{ 'Power' | t }}</dt><dd data-testid="power-summary">{{ powerText() | t }}</dd>
@@ -354,9 +354,9 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
                   <span class="small faint">{{ categoryOf(item) | t }}@if (!item.engineering_ready) { {{ '· 3D only' | t }} }@if (usage(item)) { {{ '· in project ×' | t }}{{ usage(item) | t }} }</span>
                 </button>
                 @if (store.isOwner()) {
-                  <button type="button" class="add" [disabled]="!item.engineering_ready || !item.buildable || isCurrentBoard(item)" [attr.aria-label]="(isCurrentBoard(item) ? ('In use: ' | t) : item.category === 'board' ? ('Use ' | t) : ('Add ' | t)) + item.name"
-                    [title]="!item.engineering_ready ? ('Has a 3D model, but no verified pinout yet, so it cannot be wired' | t) : item.buildable ? '' : ('A bare chip that cannot be wired up directly' | t)" (click)="addFromPalette(item)">
-                    @if (isCurrentBoard(item)) { <app-icon name="check" [size]="15" /> } @else { <app-icon name="plus" [size]="15" /> }
+                  <button type="button" class="add" [disabled]="!item.engineering_ready || !item.buildable || boardFull(item)" [attr.aria-label]="(addLabel(item) | t) + item.name"
+                    [title]="!item.engineering_ready ? ('Has a 3D model, but no verified pinout yet, so it cannot be wired' | t) : !item.buildable ? ('A bare chip that cannot be wired up directly' | t) : boardFull(item) ? ('A project can have up to 4 boards' | t) : item.category === 'board' && store.boardSlug() ? ('Adds another board, with its own code' | t) : ''" (click)="addFromPalette(item)">
+                    @if (boardFull(item) && usage(item)) { <app-icon name="check" [size]="15" /> } @else { <app-icon name="plus" [size]="15" /> }
                   </button>
                 }
               </div>
@@ -716,7 +716,7 @@ export class CircuitTab implements OnDestroy {
   protected readonly canRotate = computed(() => this.selection()?.kind === 'unit' && this.view() === 'breadboard');
 
   private readonly simLinks = computed(() =>
-    simulationLinks(this.units(), this.wires(), this.store.validation()?.circuit.pin_assignments ?? []),
+    simulationLinks(this.units(), this.wires(), this.sim.assignments()),
   );
   /** What each part is visibly doing. An LED needs its ground wire to light, as on a real board. */
   protected readonly liveParts = computed(() => {
@@ -793,11 +793,12 @@ export class CircuitTab implements OnDestroy {
   });
 
   private endLabel(end: { instance_id: string; unit?: number; pin: string }): string {
-    if (end.instance_id === BOARD_ID) return `${this.boardName()} ${end.pin}`;
     return `${this.partName(end.instance_id, end.unit ?? 0)} ${end.pin}`;
   }
 
   private partName(instanceId: string, unit: number): string {
+    const board = this.store.projectBoards().find((b) => b.id === instanceId);
+    if (board) return board.isMain ? this.boardName() : board.title;
     const component = this.store.parts().find((p) => p.instance_id === instanceId);
     if (!component) return instanceId;
     const detail = this.store.details()[component.slug];
@@ -807,9 +808,13 @@ export class CircuitTab implements OnDestroy {
 
   protected readonly rows = computed(() => {
     const report = this.report();
+    const boards = new Set(this.store.projectBoards().map((b) => b.id));
     return this.store.connections().map((c, index) => {
-      const boardEnd = [c.source, c.target].find((e) => e.instance_id === BOARD_ID) ?? null;
-      const partEnd = [c.source, c.target].find((e) => e.instance_id !== BOARD_ID) ?? c.source;
+      const ends = [c.source, c.target];
+      // The board end: the main board's when the wire reaches it, else another board's.
+      const anyBoardEnd = ends.find((e) => e.instance_id === BOARD_ID) ?? ends.find((e) => boards.has(e.instance_id)) ?? null;
+      const boardEnd = anyBoardEnd?.instance_id === BOARD_ID ? anyBoardEnd : null;
+      const partEnd = ends.find((e) => e !== anyBoardEnd) ?? c.source;
       const checks = report?.checks.filter((check) => check.connection === index) ?? [];
       const worst = checks.reduce<Severity>((w, check) => (RANK[check.severity] > RANK[w] ? check.severity : w), 'ok');
       return {
@@ -817,8 +822,9 @@ export class CircuitTab implements OnDestroy {
         boardEnd,
         part: this.partName(partEnd.instance_id, partEnd.unit ?? 0),
         pin: partEnd.pin,
-        boardPin: boardEnd?.pin ?? '',
-        voltage: c.voltage != null ? `${c.voltage} V` : this.voltageOf(boardEnd?.pin),
+        // Only the main board's pin can be changed in the list; another board's is named.
+        boardPin: boardEnd ? boardEnd.pin : anyBoardEnd ? `${this.partName(anyBoardEnd.instance_id, 0)} ${anyBoardEnd.pin}` : '',
+        voltage: c.voltage != null ? `${c.voltage} V` : boardEnd ? this.voltageOf(boardEnd.pin) : '',
         signal: c.signal ?? 'hand-wired',
         color: this.wires()[index]?.color ?? '#f77f00',
         severity: worst,
@@ -848,16 +854,24 @@ export class CircuitTab implements OnDestroy {
     const selection = this.selection();
     const unit = selection?.kind === 'unit' ? this.units().find((u) => u.key === selection.key) : undefined;
     const slug = unit ? unit.slug : this.inspected();
-    // Only a part placed in this project can be named; the board and library previews can't.
-    const instance = unit && !unit.isBoard ? this.store.parts().find((c) => c.instance_id === unit.instanceId) : undefined;
+    // A part or another board placed in this project can be named; the main board and library
+    // previews can't.
+    const instance = !unit
+      ? undefined
+      : unit.isBoard
+        ? this.store.extraBoards().find((b) => b.instance_id === unit.instanceId)
+        : this.store.parts().find((c) => c.instance_id === unit.instanceId);
     const d = slug ? this.store.details()[slug] : undefined;
     if (!d) return null;
     const dims = [d.length_mm, d.width_mm, d.height_mm].filter((v) => v != null).map(Number);
     const used = this.usage(d);
-    const isBoard = this.store.boardSlug() === d.slug;
+    // A board of this project, selected on the canvas or opened from the library.
+    const boardId = unit?.isBoard ? unit.instanceId : this.store.projectBoards().find((b) => b.slug === d.slug)?.id;
+    const inUse = !boardId ? '' : boardId !== BOARD_ID ? 'Another board, with its own code' : this.store.multiBoard() ? 'Main board' : 'Board';
     return {
       slug: d.slug,
       name: d.name,
+      isBoard: !!unit?.isBoard,
       instanceId: instance?.instance_id ?? null,
       label: instance?.label ?? '',
       maker: d.manufacturer ?? 'Generic part',
@@ -867,7 +881,7 @@ export class CircuitTab implements OnDestroy {
       status: RECORD_STATUS[d.verification_status] ?? d.verification_status,
       wiring: d.engineering_ready ? (d.buildable ? 'Can be wired' : 'Bare chip, not wired directly') : 'Not yet: no verified pinout',
       model3d: d.model_url ? 'Detailed model' : 'Simplified shape',
-      inProject: isBoard ? 'Board' : used ? `×${used}` : '',
+      inProject: inUse || (used ? `×${used}` : ''),
       specs: d.specifications.slice(0, 10).map((s) => ({ key: s.key, label: s.label, value: s.unit && !s.value.includes(s.unit) ? `${s.value} ${s.unit}` : s.value })),
       pins: [...new Set(d.pins.map((p) => p.name))],
     };
@@ -933,6 +947,11 @@ export class CircuitTab implements OnDestroy {
   protected readonly boardName = computed(() => {
     const board = this.store.boardDetail();
     return board ? shortTitle(board) : 'None';
+  });
+  /** Every board, for the summary: "UNO + Remote". */
+  protected readonly boardsText = computed(() => {
+    const boards = this.store.projectBoards();
+    return boards.length > 1 ? boards.map((b) => b.title).join(' + ') : this.boardName();
   });
   protected readonly powerText = computed(() => {
     const power = this.report()?.power;
@@ -1100,12 +1119,19 @@ export class CircuitTab implements OnDestroy {
   }
 
   protected usage(item: ComponentSummary): number {
-    if (item.slug === this.store.boardSlug()) return 1;
-    return this.store.parts().filter((p) => p.slug === item.slug).reduce((n, p) => n + (p.quantity ?? 1), 0);
+    const boards = this.store.projectBoards().filter((b) => b.slug === item.slug).length;
+    return boards + this.store.parts().filter((p) => p.slug === item.slug).reduce((n, p) => n + (p.quantity ?? 1), 0);
   }
 
-  protected isCurrentBoard(item: ComponentSummary): boolean {
-    return item.slug === this.store.boardSlug();
+  /** A board that can't be added: the project already has as many boards as it can take. */
+  protected boardFull(item: ComponentSummary): boolean {
+    return item.category === 'board' && !!this.store.boardSlug() && this.store.extraBoards().length >= MAX_EXTRA_BOARDS;
+  }
+
+  protected addLabel(item: ComponentSummary): string {
+    if (item.category !== 'board') return 'Add ';
+    if (!this.store.boardSlug()) return 'Use ';
+    return this.boardFull(item) ? 'In use: ' : 'Add another board: ';
   }
 
   protected isSelected(index: number): boolean {
@@ -1174,14 +1200,22 @@ export class CircuitTab implements OnDestroy {
   }
 
   protected addFromPalette(item: ComponentSummary): void {
+    const anotherBoard = item.category === 'board' && !!this.store.boardSlug();
     this.record(() => this.addItem(item));
+    // Another board goes below the main one, often out of view: show the whole circuit.
+    if (anotherBoard) setTimeout(() => this.canvas()?.fit());
   }
 
   /** Adds the item and returns the key of the unit it created. */
   private addItem(item: ComponentSummary): string {
     if (item.category === 'board') {
-      this.store.setBoard(item.slug);
-      return unitKey(BOARD_ID, 0);
+      // The first board is the main one; later ones are more boards, each with its own code.
+      if (!this.store.boardSlug()) {
+        this.store.setBoard(item.slug);
+        return unitKey(BOARD_ID, 0);
+      }
+      const added = this.store.addBoard(item.slug);
+      return unitKey(added ?? BOARD_ID, 0);
     }
     const existing = this.store.parts().find((p) => p.slug === item.slug);
     if (!existing) return unitKey(this.store.addPart(item.slug), 0);
@@ -1191,7 +1225,7 @@ export class CircuitTab implements OnDestroy {
   }
 
   protected canDrag(item: ComponentSummary): boolean {
-    return this.store.isOwner() && item.engineering_ready && item.buildable && !this.isCurrentBoard(item);
+    return this.store.isOwner() && item.engineering_ready && item.buildable && !this.boardFull(item);
   }
 
   protected dragStart(event: DragEvent, item: ComponentSummary): void {
@@ -1311,6 +1345,12 @@ export class CircuitTab implements OnDestroy {
     return { ...c, source: update(c.source), target: update(c.target) };
   }
 
+  protected rename(p: { instanceId: string | null; isBoard: boolean }, value: string): void {
+    if (!p.instanceId) return;
+    if (p.isBoard) this.store.setBoardLabel(p.instanceId, value);
+    else this.store.setLabel(p.instanceId, value);
+  }
+
   protected removeSelection(selection: Selection): void {
     if (!selection || !this.store.isOwner()) return;
     if (selection.kind === 'wire') {
@@ -1322,6 +1362,12 @@ export class CircuitTab implements OnDestroy {
       // Wires to the board go with it; Undo brings both back.
       this.selection.set(null);
       this.record(() => this.store.setBoard(''));
+      return;
+    }
+    if (this.store.extraBoards().some((b) => b.instance_id === instanceId)) {
+      // Another board goes with its wires and its code; Undo brings them back.
+      this.selection.set(null);
+      this.record(() => this.store.removeBoard(instanceId));
       return;
     }
     this.selection.set(null);

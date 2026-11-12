@@ -1,6 +1,6 @@
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { apiErrorMessage, Build, WorkspaceApi } from '../../core/api';
+import { apiErrorMessage, Build, MAIN_BOARD, WorkspaceApi } from '../../core/api';
 import { ProjectStore } from './project-store';
 import { AvrSimulator, SimPinState } from './simulator/avr-simulator';
 import { ScreenConfig, WasmSimulator } from './simulator/wasm-simulator';
@@ -18,11 +18,31 @@ const DISPLAY_SIGNAL = /^(DISPLAY(?:_\d+)?)_(CLK|DIO)$/;
 const SCREEN_PARTS: Record<string, { chip: 'st7735'; cs: string; dc: string; rst: string; sclk: string; mosi: string }> = {
   'adafruit-tft-18-358': { chip: 'st7735', cs: 'TFT_CS', dc: 'D/C', rst: 'RST', sclk: 'SCLK', mosi: 'MOSI' },
 };
+/**
+ * I2C displays the simulator draws, by catalogue part: the controller and the addresses it can
+ * be set to (Adafruit's schematic: SSD1306, 0x3C or 0x3D by its address jumper).
+ */
+const I2C_SCREEN_PARTS: Record<string, { chip: 'ssd1306'; addresses: number[] }> = {
+  'adafruit-oled-128x64-326': { chip: 'ssd1306', addresses: [0x3c, 0x3d] },
+};
+/**
+ * The Arduino pins of each board's first serial port (Serial), by board family. Neither simulator
+ * drives these pins while sending, so a wire from one board's TX to another's RX carries the
+ * bytes themselves.
+ */
+const SERIAL_PINS: { match: RegExp; tx: string; rx: string }[] = [
+  { match: /^esp32/, tx: '1', rx: '3' },
+  { match: /nodemcu/, tx: '1', rx: '3' },
+  { match: /^arduino-(uno|nano|mega)/, tx: '1', rx: '0' },
+];
 
 export interface SimRow {
   signal: string;
+  /** The pin's key in `pins`: the Arduino pin on the main board, "board2:13" on another board. */
   pin: string;
   isButton: boolean;
+  /** Which board the pin is on. */
+  board: string;
 }
 
 export interface DisplayState {
@@ -46,33 +66,76 @@ export interface LogLine {
   text: string;
 }
 
+/** A pin assignment the simulator can follow, keyed by board. */
+export interface SimAssignment {
+  signal: string;
+  board_pin: string;
+  arduino_pin: string | null;
+  board: string;
+  instance_id: string;
+  unit?: number;
+  part_pin: string;
+}
+
+/** One board while it runs. */
+interface BoardRun {
+  id: string;
+  name: string;
+  engine: 'chip' | 'api';
+  sim: AvrSimulator | WasmSimulator | null;
+  rows: SimRow[];
+  lineBuffer: string;
+  lineAge: number;
+}
+
+/** A wire between two boards' pins: what one drives, the other reads. */
+interface PinBridge {
+  from: { board: string; pin: string };
+  to: { board: string; pin: string };
+  last: SimPinState | null;
+}
+
+/** A wire from one board's TX to another's RX: the bytes go across. */
+interface SerialBridge {
+  from: string;
+  to: string;
+}
+
+/** A board's pin key, as `pins` and the rows use it. The main board's keys are bare pins. */
+export function pinKey(board: string, pin: string): string {
+  return board === MAIN_BOARD ? pin : `${board}:${pin}`;
+}
+
 /**
  * One simulation for the whole project workspace, shared by the Circuit and Playground tabs.
- * It runs the compiled firmware and reports only what the emulated pins and serial port do.
+ * Every board runs its own compiled code; wires between boards carry pin levels and serial
+ * bytes. It reports only what the emulated pins and serial ports do.
  */
 @Injectable()
 export class SimulationStore {
   private readonly store = inject(ProjectStore);
   private readonly api = inject(WorkspaceApi);
 
-  private sim: AvrSimulator | WasmSimulator | null = null;
-  /** The sketch built for the Arduino-API simulator, for boards the chip emulator can't run. */
-  private wasm: ArrayBuffer | null = null;
+  private runs: BoardRun[] = [];
+  /** Sketches built for the Arduino-API simulator, by board, for boards the chip emulator can't run. */
+  private wasm: Record<string, ArrayBuffer> = {};
+  private pinBridges: PinBridge[] = [];
+  private serialBridges: SerialBridge[] = [];
   private timer: ReturnType<typeof setInterval> | null = null;
-  private snapshot: SimRow[] = [];
   private levels: Record<string, SimPinState> = {};
   private toggles: Record<string, number> = {};
   private quiet: Record<string, number> = {};
   private dirty = false;
-  private lineBuffer = '';
-  private lineAge = 0;
   private nextId = 0;
   private lastFlushSeconds = 0;
   private displayLines: DisplayLines[] = [];
   /** Pins of the simulated displays' buses: they toggle fast while drawing, which isn't a tone. */
   private busPins = new Set<string>();
 
-  readonly build = signal<Build | null>(null);
+  /** The latest build of each board's code, by board id. */
+  readonly builds = signal<Readonly<Record<string, Build | null>>>({});
+  /** The main board's build. */
+  readonly build = computed(() => this.builds()[MAIN_BOARD] ?? null);
   readonly running = signal(false);
   readonly started = signal(false);
   readonly busy = signal(false);
@@ -82,40 +145,69 @@ export class SimulationStore {
   readonly log = signal<LogLine[]>([]);
   readonly pins = signal<Record<string, SimPinState>>({});
   readonly sounding = signal<ReadonlySet<string>>(new Set());
-  /** The measured pitch of each pin that is currently playing a tone. */
   readonly displays = signal<Readonly<Record<string, DisplayState>>>({});
+  /** The measured pitch of each pin that is currently playing a tone. */
   readonly toneHz = signal<Readonly<Record<string, number>>>({});
   /** What each simulated display shows, by circuit unit ("instance:unit"), as an image URL. */
   readonly screens = signal<Readonly<Record<string, string>>>({});
 
-  /**
-   * How this board runs: 'chip' emulates its ATmega328 and runs the compiled firmware; 'api'
-   * runs the sketch's Arduino calls (pins, time, Serial) for boards such as the ESP32.
-   */
-  readonly engine = computed<'chip' | 'api' | null>(() => {
+  /** How each board runs: 'chip' emulates its ATmega328; 'api' runs the sketch's Arduino calls. */
+  readonly engines = computed<Record<string, 'chip' | 'api' | null>>(() => {
     const simulation = this.store.capabilities()?.simulation;
-    const board = this.store.boardSlug();
-    if (simulation?.boards.includes(board)) return 'chip';
-    if (simulation?.api_boards?.includes(board)) return 'api';
-    return null;
+    return Object.fromEntries(
+      this.store.projectBoards().map((board) => {
+        if (simulation?.boards.includes(board.slug)) return [board.id, 'chip'];
+        if (simulation?.api_boards?.includes(board.slug)) return [board.id, 'api'];
+        return [board.id, null];
+      }),
+    );
   });
-  readonly supported = computed(() => this.engine() !== null);
+  /** How the main board runs. */
+  readonly engine = computed(() => this.engines()[MAIN_BOARD] ?? null);
+  readonly multiBoard = computed(() => this.store.projectBoards().length > 1);
+  readonly supported = computed(() => {
+    const engines = Object.values(this.engines());
+    return engines.length > 0 && engines.every((e) => e !== null);
+  });
   /** What the Arduino-API simulator doesn't cover, to say so beside the controls. */
-  readonly apiLimits = computed(() => (this.engine() === 'api' ? (this.store.capabilities()?.simulation.api_limits ?? null) : null));
+  readonly apiLimits = computed(() =>
+    Object.values(this.engines()).includes('api') ? (this.store.capabilities()?.simulation.api_limits ?? null) : null,
+  );
+  /** Every board's pin assignments, each tagged with its board, pins keyed as in `pins`. */
+  readonly assignments = computed<SimAssignment[]>(() => {
+    const circuit = this.store.validation()?.circuit;
+    if (!circuit) return [];
+    const tag = (board: string, list: typeof circuit.pin_assignments) =>
+      (list ?? []).map((a) => ({
+        signal: a.signal,
+        board_pin: a.board_pin,
+        arduino_pin: a.arduino_pin === null || a.arduino_pin === undefined ? null : pinKey(board, a.arduino_pin),
+        board,
+        instance_id: a.instance_id,
+        unit: a.unit,
+        part_pin: a.part_pin,
+      }));
+    return [
+      ...tag(MAIN_BOARD, circuit.pin_assignments),
+      ...(circuit.boards ?? []).flatMap((b) => tag(b.instance_id, b.pin_assignments)),
+    ];
+  });
   readonly rows = computed<SimRow[]>(() =>
-    (this.store.validation()?.circuit.pin_assignments ?? [])
+    this.assignments()
       .filter((a) => a.arduino_pin !== null)
-      .map((a) => ({ signal: a.signal, pin: a.arduino_pin!, isButton: a.signal.startsWith('BUTTON') })),
+      .map((a) => ({ signal: a.signal, pin: a.arduino_pin!, isButton: a.signal.startsWith('BUTTON'), board: a.board })),
   );
   /** Reasons that compiling can't fix. */
   private readonly hardBlocker = computed(() => {
     const caps = this.store.capabilities();
     if (!caps) return 'Checking what this server can do…';
     if (!caps.simulation.available) return caps.simulation.reason ?? 'The simulator is unavailable.';
-    if (!this.supported()) {
-      return `${this.store.boardDetail()?.name ?? 'This board'} can't be simulated yet. The built-in simulator runs ATmega328 boards only, but you can compile its code in the Code tab.`;
+    const engines = this.engines();
+    const blocked = this.store.projectBoards().find((b) => engines[b.id] === null);
+    if (blocked) {
+      return `${this.store.details()[blocked.slug]?.name ?? 'This board'} can't be simulated yet. The built-in simulator runs ATmega328 boards only, but you can compile its code in the Code tab.`;
     }
-    if (this.engine() === 'api' && !this.store.capabilities()?.simulation.api_boards?.length) {
+    if (Object.values(engines).includes('api') && !caps.simulation.api_boards?.length) {
       return 'The simulator for this board is unavailable.';
     }
     return null;
@@ -124,15 +216,20 @@ export class SimulationStore {
     const hard = this.hardBlocker();
     if (hard) return hard;
     // The Arduino-API simulator builds its own program when it starts (see run()).
-    if (this.engine() === 'api') return null;
-    return this.build()?.hex ? null : 'Compile the current code first: the simulator runs the compiled firmware.';
+    const engines = this.engines();
+    const builds = this.builds();
+    const missing = this.store.projectBoards().filter((b) => engines[b.id] === 'chip' && !builds[b.id]?.hex);
+    if (!missing.length) return null;
+    return this.multiBoard()
+      ? 'Compile the code of every board first: the simulator runs the compiled firmware.'
+      : 'Compile the current code first: the simulator runs the compiled firmware.';
   });
   readonly canRun = computed(() => this.blocker() === null);
 
   /** What the firmware depends on. Moving a part on the canvas doesn't change it. */
   private readonly circuitKey = computed(() => {
     const spec = this.store.spec();
-    return JSON.stringify([spec?.board?.slug, spec?.components, spec?.connections, spec?.firmware?.files]);
+    return JSON.stringify([spec?.board?.slug, spec?.boards, spec?.components, spec?.connections, spec?.firmware?.files]);
   });
 
   constructor() {
@@ -147,9 +244,9 @@ export class SimulationStore {
           this.stop();
           this.addLog('info', 'Stopped: the circuit or code changed. Press Run to compile and start again.');
         }
-        this.dropSim();
-        this.wasm = null;
-        this.build.set(null);
+        this.dropSims();
+        this.wasm = {};
+        this.builds.set({});
       });
     });
   }
@@ -160,10 +257,13 @@ export class SimulationStore {
 
   async loadBuild(): Promise<void> {
     const project = this.store.project();
-    if (project) this.build.set(await firstValueFrom(this.api.latestBuild(project.id)));
+    if (!project) return;
+    const boards = this.store.projectBoards();
+    const found = await Promise.all(boards.map((b) => firstValueFrom(this.api.latestBuild(project.id, b.id))));
+    this.builds.set(Object.fromEntries(boards.map((b, i) => [b.id, found[i]])));
   }
 
-  /** One-click run: saves, compiles if the code has changed, then starts from reset. */
+  /** One-click run: saves, compiles each board whose code changed, then starts them all from reset. */
   async run(): Promise<void> {
     if (this.busy() || this.running()) return;
     const project = this.store.project();
@@ -175,8 +275,14 @@ export class SimulationStore {
       this.problem.set(hard);
       return;
     }
-    if (!this.store.spec()?.firmware?.files?.length) {
-      this.problem.set("There's no code to run yet. Write it on the Code tab, or generate it with AI.");
+    const boards = this.store.projectBoards();
+    const empty = boards.find((b) => !this.store.firmwareOf(b.id).files?.length);
+    if (empty) {
+      this.problem.set(
+        this.multiBoard()
+          ? `${empty.title} has no code yet. Write it on the Code tab.`
+          : "There's no code to run yet. Write it on the Code tab, or generate it with AI.",
+      );
       return;
     }
     this.busy.set(true);
@@ -185,20 +291,23 @@ export class SimulationStore {
         this.problem.set('Your latest edits are not saved yet.');
         return;
       }
-      if (this.engine() === 'api') {
-        if (await this.buildForApi(project.id)) this.restart();
-        return;
+      const engines = this.engines();
+      const builds: Record<string, Build | null> = {};
+      for (const board of boards) {
+        if (engines[board.id] === 'api') {
+          if (!(await this.buildForApi(project.id, board.id, board.title))) return;
+          continue;
+        }
+        let build = await firstValueFrom(this.api.latestBuild(project.id, board.id));
+        if (!build?.hex) build = await this.store.compile(board.id);
+        if (!build?.hex) {
+          const why = this.store.compileError() ?? build?.message ?? 'The code did not produce firmware to run.';
+          this.problem.set(this.multiBoard() ? `${board.title}: ${why}` : why);
+          return;
+        }
+        builds[board.id] = build;
       }
-      let build = await firstValueFrom(this.api.latestBuild(project.id));
-      if (!build?.hex) {
-        await this.store.compile();
-        build = this.store.build();
-      }
-      if (!build?.hex) {
-        this.problem.set(this.store.compileError() ?? build?.message ?? 'The code did not produce firmware to run.');
-        return;
-      }
-      this.build.set(build);
+      this.builds.set(builds);
       this.restart();
     } catch (error) {
       this.problem.set(apiErrorMessage(error));
@@ -209,41 +318,51 @@ export class SimulationStore {
 
   start(): void {
     if (this.running()) return;
-    if (this.engine() === 'api' && !this.wasm) {
+    const boards = this.store.projectBoards();
+    const engines = this.engines();
+    if (boards.some((b) => engines[b.id] === 'api' && !this.wasm[b.id])) {
       // Nothing built yet: build it, then start (run() comes back here).
       void this.run();
       return;
     }
-    const hex = this.build()?.hex;
-    if (this.engine() !== 'api' && !hex) return;
-    if (!this.sim) {
-      this.sim =
-        this.engine() === 'api'
-          ? new WasmSimulator(
-              this.wasm!,
-              (char) => this.onSerial(char),
-              () => this.onPins(),
-              (message) => this.onProblem(message),
-              this.screensFor(),
-              (name, width, height, pixels) => this.onScreen(name, width, height, pixels),
-            )
-          : new AvrSimulator(
-              atob(hex!),
-              (char) => this.onSerial(char),
-              () => this.onPins(),
-            );
-      this.snapshot = this.rows();
-      // Idle buttons read high through the pull-up, matching how they are wired.
-      for (const row of this.snapshot) if (row.isButton) this.sim.setInput(row.pin, true);
+    if (boards.some((b) => engines[b.id] === 'chip' && !this.builds()[b.id]?.hex)) return;
+    if (!this.runs.length) {
+      const rows = this.rows();
+      this.runs = boards.map((board) => {
+        const run: BoardRun = {
+          id: board.id,
+          name: board.title,
+          engine: engines[board.id]!,
+          sim: null,
+          rows: rows.filter((r) => r.board === board.id),
+          lineBuffer: '',
+          lineAge: 0,
+        };
+        run.sim = this.makeSim(run);
+        return run;
+      });
+      this.connectBoards();
+      for (const run of this.runs) {
+        // Idle buttons read high through the pull-up, matching how they are wired.
+        for (const row of run.rows) if (row.isButton) run.sim!.setInput(this.gpio(row.pin), true);
+      }
       this.displayLines = this.findDisplays();
       // The module's pull-ups hold both lines high whenever the firmware lets go of them.
       for (const lines of this.displayLines) {
-        this.sim.setInput(lines.clk, true);
-        this.sim.setInput(lines.dio, true);
+        this.inputAt(lines.clk, true);
+        this.inputAt(lines.dio, true);
       }
-      this.addLog('info', this.engine() === 'api' ? 'Sketch started (Arduino API simulation).' : 'Firmware started.');
+      const main = this.runs[0];
+      this.addLog(
+        'info',
+        this.multiBoard()
+          ? `${this.runs.length} boards started.`
+          : main.engine === 'api'
+            ? 'Sketch started (Arduino API simulation).'
+            : 'Firmware started.',
+      );
     }
-    this.sim.start();
+    for (const run of this.runs) run.sim?.start();
     this.panelOpen.set(true);
     this.running.set(true);
     this.started.set(true);
@@ -251,12 +370,12 @@ export class SimulationStore {
   }
 
   stop(): void {
-    this.sim?.stop();
+    for (const run of this.runs) run.sim?.stop();
     if (this.timer !== null) clearInterval(this.timer);
     this.timer = null;
     if (!this.running()) return;
     this.flush();
-    this.flushLine();
+    for (const run of this.runs) this.flushLine(run);
     this.running.set(false);
     this.sounding.set(new Set());
     this.toneHz.set({});
@@ -277,8 +396,8 @@ export class SimulationStore {
   }
 
   press(row: Pick<SimRow, 'pin' | 'signal'>, down: boolean): void {
-    if (!this.running() || !this.sim) return;
-    this.sim.setInput(row.pin, !down);
+    if (!this.running()) return;
+    this.inputAt(row.pin, !down);
     this.addLog('pin', `${row.signal} ${down ? 'pressed' : 'released'}`);
   }
 
@@ -286,42 +405,116 @@ export class SimulationStore {
   reset(): void {
     this.stop();
     this.clearOutput();
-    this.wasm = null;
-    this.build.set(null);
+    this.wasm = {};
+    this.builds.set({});
     this.started.set(false);
     this.panelOpen.set(false);
     this.problem.set(null);
   }
 
-  /** Builds the sketch for the Arduino-API simulator. False (with the reason shown) if it didn't. */
-  private async buildForApi(projectId: string): Promise<boolean> {
-    const result = await firstValueFrom(this.api.simulate(projectId));
+  private makeSim(run: BoardRun): AvrSimulator | WasmSimulator {
+    if (run.engine === 'api') {
+      return new WasmSimulator(
+        this.wasm[run.id],
+        (char) => this.onSerial(run, char),
+        () => this.onPins(run),
+        (message) => this.onProblem(message),
+        this.screensFor(run.id),
+        (name, width, height, pixels) => this.onScreen(name, width, height, pixels),
+      );
+    }
+    return new AvrSimulator(
+      atob(this.builds()[run.id]!.hex!),
+      (char) => this.onSerial(run, char),
+      () => this.onPins(run),
+    );
+  }
+
+  /** The wires between boards: serial lines (TX to RX) and plain pins. */
+  private connectBoards(): void {
+    this.pinBridges = [];
+    this.serialBridges = [];
+    const ids = new Set(this.runs.map((r) => r.id));
+    const all = this.assignments();
+    const slugs = Object.fromEntries(this.store.projectBoards().map((b) => [b.id, b.slug]));
+    const serialOf = (board: string) => SERIAL_PINS.find((s) => s.match.test(slugs[board] ?? ''));
+    for (const here of all) {
+      // A wire from a pin on this board to a pin on another board, seen from this board.
+      if (!ids.has(here.instance_id) || here.arduino_pin === null) continue;
+      const there = all.find((a) => a.board === here.instance_id && a.instance_id === here.board && a.board_pin === here.part_pin);
+      if (!there || there.arduino_pin === null) continue;
+      const fromPin = this.gpio(here.arduino_pin);
+      const toPin = this.gpio(there.arduino_pin);
+      const fromSerial = serialOf(here.board);
+      const toSerial = serialOf(there.board);
+      if (fromSerial && toSerial && fromPin === fromSerial.tx && toPin === toSerial.rx) {
+        this.serialBridges.push({ from: here.board, to: there.board });
+      } else if (!(fromSerial && fromPin === fromSerial.rx)) {
+        // Each wire appears from both ends, so one direction each time covers both.
+        this.pinBridges.push({ from: { board: here.board, pin: fromPin }, to: { board: there.board, pin: toPin }, last: null });
+      }
+    }
+  }
+
+  /** The board's own pin from a pin key. */
+  private gpio(key: string): string {
+    const at = key.lastIndexOf(':');
+    return at < 0 ? key : key.slice(at + 1);
+  }
+
+  private runOf(key: string): BoardRun | undefined {
+    const at = key.lastIndexOf(':');
+    const board = at < 0 ? MAIN_BOARD : key.slice(0, at);
+    return this.runs.find((r) => r.id === board);
+  }
+
+  /** Drives a pin from outside (a button, a display's pull-up), by its pin key. */
+  private inputAt(key: string, high: boolean): void {
+    this.runOf(key)?.sim?.setInput(this.gpio(key), high);
+  }
+
+  /** Builds a board's sketch for the Arduino-API simulator. False (with the reason shown) if it didn't. */
+  private async buildForApi(projectId: string, board: string, title: string): Promise<boolean> {
+    const result = await firstValueFrom(this.api.simulate(projectId, board));
     if (result.status !== 'passed' || !result.wasm) {
       const detail = result.output?.trim().split('\n').slice(0, 6).join('\n');
-      this.problem.set(detail ? `${result.message}\n${detail}` : result.message);
+      const message = this.multiBoard() ? `${title}: ${result.message}` : result.message;
+      this.problem.set(detail ? `${message}\n${detail}` : message);
       return false;
     }
     const raw = atob(result.wasm);
     const bytes = new Uint8Array(raw.length);
     for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
-    this.wasm = bytes.buffer;
+    this.wasm[board] = bytes.buffer;
     return true;
   }
 
-  private screensFor(): ScreenConfig[] {
-    const screens = this.findScreens();
-    this.busPins = new Set(
-      screens.flatMap((s) => [s.cs, s.dc, s.rst, s.sclk, s.mosi]).filter((pin) => pin >= 0).map(String),
-    );
+  private screensFor(board: string): ScreenConfig[] {
+    const screens = this.findScreens(board);
+    for (const screen of screens) {
+      for (const pin of [screen.cs, screen.dc, screen.rst, screen.sclk, screen.mosi]) {
+        if (pin >= 0) this.busPins.add(pinKey(board, String(pin)));
+      }
+    }
     return screens;
   }
 
-  /** The displays wired to the board, by the GPIO numbers of their pins. */
-  private findScreens(): ScreenConfig[] {
+  /** The displays wired to one board, by the GPIO numbers of their pins. */
+  private findScreens(board: string): ScreenConfig[] {
     const spec = this.store.spec();
-    const assignments = this.store.validation()?.circuit.pin_assignments ?? [];
+    const circuit = this.store.validation()?.circuit;
+    const assignments =
+      board === MAIN_BOARD ? (circuit?.pin_assignments ?? []) : (circuit?.boards?.find((b) => b.instance_id === board)?.pin_assignments ?? []);
     const screens: ScreenConfig[] = [];
     for (const part of spec?.components ?? []) {
+      const i2c = I2C_SCREEN_PARTS[part.slug];
+      // An I2C display wired to this board's data line.
+      if (i2c && assignments.some((a) => a.instance_id === part.instance_id && a.signal_type === 'i2c')) {
+        for (let unit = 0; unit < (part.quantity ?? 1); unit++) {
+          screens.push({ name: `${part.instance_id}:${unit}`, chip: i2c.chip, addresses: i2c.addresses, cs: -1, dc: -1, rst: -1, sclk: -1, mosi: -1 });
+        }
+        continue;
+      }
       const pins = SCREEN_PARTS[part.slug];
       if (!pins) continue;
       for (let unit = 0; unit < (part.quantity ?? 1); unit++) {
@@ -330,7 +523,7 @@ export class SimulationStore {
           const value = Number(found?.arduino_pin);
           return found && Number.isInteger(value) ? value : -1;
         };
-        screens.push({
+        const screen: ScreenConfig = {
           name: `${part.instance_id}:${unit}`,
           chip: pins.chip,
           cs: gpio(pins.cs),
@@ -338,7 +531,9 @@ export class SimulationStore {
           rst: gpio(pins.rst),
           sclk: gpio(pins.sclk),
           mosi: gpio(pins.mosi),
-        });
+        };
+        // Only a display wired to this board.
+        if (screen.cs >= 0 || screen.sclk >= 0 || screen.mosi >= 0) screens.push(screen);
       }
     }
     return screens;
@@ -350,6 +545,12 @@ export class SimulationStore {
     source.width = width;
     source.height = height;
     source.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(pixels), width, height), 0, 0);
+    // A landscape panel (the 128 x 64 OLED) sits on its breakout as it is drawn; the TFT's
+    // portrait panel is turned a quarter.
+    if (width > height) {
+      this.screens.update((all) => ({ ...all, [name]: source.toDataURL() }));
+      return;
+    }
     const turned = document.createElement('canvas');
     turned.width = height;
     turned.height = width;
@@ -366,13 +567,15 @@ export class SimulationStore {
     this.stop();
   }
 
-  private dropSim(): void {
-    if (this.sim instanceof WasmSimulator) this.sim.dispose();
-    this.sim = null;
+  private dropSims(): void {
+    for (const run of this.runs) if (run.sim instanceof WasmSimulator) run.sim.dispose();
+    this.runs = [];
+    this.pinBridges = [];
+    this.serialBridges = [];
   }
 
   private clearOutput(): void {
-    this.dropSim();
+    this.dropSims();
     this.serial.set('');
     this.log.set([]);
     this.pins.set({});
@@ -386,32 +589,44 @@ export class SimulationStore {
     this.levels = {};
     this.toggles = {};
     this.quiet = {};
-    this.lineBuffer = '';
-    this.lineAge = 0;
   }
 
-  private onSerial(char: string): void {
-    this.serial.update((text) => (text + char).slice(-MAX_SERIAL));
+  private onSerial(run: BoardRun, char: string): void {
+    // Wired to another board's RX, the byte goes there too.
+    for (const bridge of this.serialBridges) {
+      if (bridge.from === run.id) this.runs.find((r) => r.id === bridge.to)?.sim?.type(char);
+    }
+    // With one board the monitor shows its output as it comes; with several, whole lines, each
+    // with its board's name.
+    if (!this.multiBoard()) this.serial.update((text) => (text + char).slice(-MAX_SERIAL));
     if (char === '\n') {
-      this.flushLine();
+      this.flushLine(run);
     } else if (char !== '\r') {
-      this.lineBuffer += char;
-      this.lineAge = 0;
+      run.lineBuffer += char;
+      run.lineAge = 0;
     }
   }
 
-  private flushLine(): void {
-    if (this.lineBuffer) this.addLog('serial', this.lineBuffer);
-    this.lineBuffer = '';
-    this.lineAge = 0;
+  private flushLine(run: BoardRun): void {
+    if (run.lineBuffer) {
+      if (this.multiBoard()) {
+        this.serial.update((text) => `${text}[${run.name}] ${run.lineBuffer}\n`.slice(-MAX_SERIAL));
+        this.addLog('serial', `${run.name}: ${run.lineBuffer}`);
+      } else {
+        this.addLog('serial', run.lineBuffer);
+      }
+    }
+    run.lineBuffer = '';
+    run.lineAge = 0;
   }
 
   /** Runs on every port write, which can be thousands of times a second, so it only counts. */
-  private onPins(): void {
-    const sim = this.sim;
+  private onPins(run: BoardRun): void {
+    const sim = run.sim;
     if (!sim) return;
-    for (const row of this.snapshot) {
-      const now = sim.pinState(row.pin);
+    for (const row of run.rows) {
+      const gpio = this.gpio(row.pin);
+      const now = sim.pinState(gpio);
       const last = this.levels[row.pin];
       if (now === last) continue;
       this.levels[row.pin] = now;
@@ -421,6 +636,14 @@ export class SimulationStore {
         this.toggles[row.pin] = (this.toggles[row.pin] ?? 0) + 1;
       }
     }
+    // A level this board drives reaches the board wired to that pin.
+    for (const bridge of this.pinBridges) {
+      if (bridge.from.board !== run.id) continue;
+      const now = sim.pinState(bridge.from.pin);
+      if (now === bridge.last || now === 'input') continue;
+      bridge.last = now;
+      this.runs.find((r) => r.id === bridge.to.board)?.sim?.setInput(bridge.to.pin, now === 'high');
+    }
     // Anything but a driven low reads high, because of those pull-ups.
     for (const lines of this.displayLines) {
       lines.decoder.feed(this.levels[lines.clk] !== 'low', this.levels[lines.dio] !== 'low');
@@ -429,7 +652,7 @@ export class SimulationStore {
 
   private findDisplays(): DisplayLines[] {
     const pinsByName = new Map<string, { clk?: string; dio?: string }>();
-    for (const row of this.snapshot) {
+    for (const row of this.runs.flatMap((r) => r.rows)) {
       const match = DISPLAY_SIGNAL.exec(row.signal);
       if (!match) continue;
       const lines = pinsByName.get(match[1]) ?? {};
@@ -443,52 +666,54 @@ export class SimulationStore {
   }
 
   private flush(): void {
-    if (this.lineBuffer && ++this.lineAge >= PARTIAL_LINE_TICKS) this.flushLine();
+    for (const run of this.runs) if (run.lineBuffer && ++run.lineAge >= PARTIAL_LINE_TICKS) this.flushLine(run);
     const sounding = new Set(this.sounding());
     let soundChanged = false;
-    const nowSeconds = this.sim?.seconds() ?? 0;
+    const nowSeconds = this.runs[0]?.sim?.seconds() ?? 0;
     const elapsed = nowSeconds - this.lastFlushSeconds;
     this.lastFlushSeconds = nowSeconds;
     const pitches: Record<string, number> = { ...this.toneHz() };
-    for (const row of this.snapshot) {
-      const count = this.toggles[row.pin] ?? 0;
-      this.toggles[row.pin] = 0;
-      if (count >= TONE_TOGGLES) {
-        this.quiet[row.pin] = 0;
-        // Two pin changes make one cycle of the wave.
-        if (elapsed > 0) pitches[row.pin] = Math.round(count / 2 / elapsed / 10) * 10;
-        if (!sounding.has(row.pin)) {
-          sounding.add(row.pin);
-          soundChanged = true;
-          this.addLog('pin', `${row.signal} tone started`);
+    for (const run of this.runs) {
+      for (const row of run.rows) {
+        const count = this.toggles[row.pin] ?? 0;
+        this.toggles[row.pin] = 0;
+        if (count >= TONE_TOGGLES) {
+          this.quiet[row.pin] = 0;
+          // Two pin changes make one cycle of the wave.
+          if (elapsed > 0) pitches[row.pin] = Math.round(count / 2 / elapsed / 10) * 10;
+          if (!sounding.has(row.pin)) {
+            sounding.add(row.pin);
+            soundChanged = true;
+            this.addLog('pin', `${row.signal} tone started`);
+          }
+        } else if (sounding.has(row.pin)) {
+          this.quiet[row.pin] = (this.quiet[row.pin] ?? 0) + 1;
+          if (this.quiet[row.pin] >= TONE_QUIET_TICKS) {
+            sounding.delete(row.pin);
+            delete pitches[row.pin];
+            soundChanged = true;
+            this.addLog('pin', `${row.signal} tone stopped`);
+          }
+        } else if (count > 0) {
+          this.addLog('pin', `${row.signal} ${this.levels[row.pin].toUpperCase()}`);
         }
-      } else if (sounding.has(row.pin)) {
-        this.quiet[row.pin] = (this.quiet[row.pin] ?? 0) + 1;
-        if (this.quiet[row.pin] >= TONE_QUIET_TICKS) {
-          sounding.delete(row.pin);
-          delete pitches[row.pin];
-          soundChanged = true;
-          this.addLog('pin', `${row.signal} tone stopped`);
-        }
-      } else if (count > 0) {
-        this.addLog('pin', `${row.signal} ${this.levels[row.pin].toUpperCase()}`);
       }
-    }
-    // The Arduino-API simulator says which pins play a tone(), and at what pitch.
-    if (this.sim instanceof WasmSimulator) {
-      for (const row of this.snapshot) {
-        const hz = this.sim.tones.get(Number(row.pin));
-        if (hz && !sounding.has(row.pin)) {
-          sounding.add(row.pin);
-          soundChanged = true;
-          this.addLog('pin', `${row.signal} tone started`);
-        } else if (!hz && sounding.has(row.pin) && !(this.toggles[row.pin] ?? 0)) {
-          sounding.delete(row.pin);
-          soundChanged = true;
-          this.addLog('pin', `${row.signal} tone stopped`);
+      // The Arduino-API simulator says which pins play a tone(), and at what pitch.
+      if (run.sim instanceof WasmSimulator) {
+        for (const row of run.rows) {
+          const hz = run.sim.tones.get(Number(this.gpio(row.pin)));
+          if (hz && !sounding.has(row.pin)) {
+            sounding.add(row.pin);
+            soundChanged = true;
+            this.addLog('pin', `${row.signal} tone started`);
+          } else if (!hz && sounding.has(row.pin) && !(this.toggles[row.pin] ?? 0)) {
+            sounding.delete(row.pin);
+            soundChanged = true;
+            this.addLog('pin', `${row.signal} tone stopped`);
+          }
+          if (hz) pitches[row.pin] = hz;
+          else if (!sounding.has(row.pin)) delete pitches[row.pin];
         }
-        if (hz) pitches[row.pin] = hz;
-        else if (!sounding.has(row.pin)) delete pitches[row.pin];
       }
     }
     if (soundChanged) this.sounding.set(sounding);
@@ -511,7 +736,7 @@ export class SimulationStore {
   }
 
   private addLog(kind: LogLine['kind'], text: string): void {
-    const time = `${(this.sim?.seconds() ?? 0).toFixed(3)}s`;
+    const time = `${(this.runs[0]?.sim?.seconds() ?? 0).toFixed(3)}s`;
     this.log.update((lines) => [...lines, { id: this.nextId++, time, kind, text }].slice(-MAX_LOG));
   }
 }

@@ -1,0 +1,41 @@
+{
+  "schema": "ardiground.hardware-model/1",
+  "catalogue_slug": "mauser-096-7806-oled-128x64",
+  "product_name": "0.96\" 128x64 I2C OLED (Mauser 096-7806)",
+  "manufacturer": null,
+  "model": "096-7806 (seller reference)",
+  "units": "metres in model.glb; millimetres in this file",
+  "model_origin": "Middle of the PCB, on its underside. +X and -glTF Z match the seller's top-down photo (header edge up).",
+  "pcb_mm": {
+    "width": 26.0,
+    "height": 25.0,
+    "thickness": 1.6,
+    "status": "width and height stated by the seller (25 x 26 mm; the page also says 27 x 27 mm); thickness estimated"
+  },
+  "overall_mm": [26.0, 25.0, 13.6],
+  "parts": 25,
+  "triangles": 4928,
+  "geometry": "Simplified shapes built from a script. No CAD model is published for this module.",
+  "measured_from_photo": [
+    "mounting hole positions and sizes",
+    "header position and printed pin labels (GND, VCC, SCL, SDA)",
+    "display glass, active area, flex cable and stiffener outlines"
+  ],
+  "estimated": [
+    "PCB thickness 1.6 mm",
+    "glass thickness 1.4 mm on 0.3 mm tape",
+    "header pitch 2.54 mm (the seller's diagram plugs the module into a breadboard)",
+    "header pin length and plastic body",
+    "flex cable fold under the board edge"
+  ],
+  "colours": "Sampled from the seller's product photo.",
+  "provenance": {
+    "visual_reference": "https://mauser.pt/096-7806/ecra-oled-de-0-96-128x64px-com-i2c-compativel-com-arduino",
+    "visual_reference_note": "Viewed to measure positions, read labels and sample colours. Not stored or redistributed here."
+  },
+  "web_path": "models/hardware/mauser-096-7806-oled-128x64.glb",
+  "verification": {
+    "status": "generated",
+    "compared_with_store_photo": "visually, top-down and in perspective"
+  }
+}

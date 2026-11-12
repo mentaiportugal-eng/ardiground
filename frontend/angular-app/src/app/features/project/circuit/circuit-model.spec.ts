@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ComponentDetail, ProjectSpec } from '../../../core/api';
 import {
   anchorOf,
+  autoPositions,
   buildSchematicUnits,
   buildUnits,
   buildWires,
@@ -11,6 +12,7 @@ import {
   placedBox,
   removeUnit,
   roundedPath,
+  simulationLinks,
   unitKey,
   wirePath,
 } from './circuit-model';
@@ -148,5 +150,44 @@ describe('circuit model', () => {
 
   it('removing the last unit removes the component', () => {
     expect(removeUnit(spec(1), 'b', 0).components).toEqual([]);
+  });
+
+  describe('with more than one board', () => {
+    const two = {
+      board: { slug: 'uno' },
+      boards: [{ instance_id: 'board2', slug: 'uno', label: 'Remote' }],
+      components: [{ instance_id: 'b', slug: 'btn', quantity: 1 }],
+      connections: [
+        { source: { instance_id: 'b', unit: 0, pin: 'Signal' }, target: { instance_id: 'board2', unit: 0, pin: 'D2' } },
+        { source: { instance_id: 'b', unit: 0, pin: 'Common' }, target: { instance_id: 'board2', unit: 0, pin: 'GND' } },
+      ],
+    } as unknown as ProjectSpec;
+
+    it('draws every board, named as the person named it', () => {
+      const units = buildUnits(two, details);
+      expect(units.map((u) => u.key)).toEqual(['board:0', 'board2:0', 'b:0']);
+      expect(units[1].isBoard).toBe(true);
+      expect(units[1].title).toBe('Remote');
+      expect(units[1].catalogueTitle).toBe('Uno');
+    });
+
+    it('stacks other boards below the main one', () => {
+      const positions = autoPositions(buildUnits(two, details), {});
+      expect(positions['board2:0'].x).toBe(positions['board:0'].x);
+      expect(positions['board2:0'].y).toBeGreaterThan(positions['board:0'].y + 100);
+    });
+
+    it('links a part to the pin of the board it is wired to, not a same-named pin elsewhere', () => {
+      const units = buildUnits(two, details);
+      const links = simulationLinks(
+        units.map((u) => (u.key === 'b:0' ? { ...u, art: 'button' } : u)),
+        buildWires(two.connections ?? [], units),
+        [
+          { signal: 'MAIN_D2', board_pin: 'D2', arduino_pin: '2', board: 'board' },
+          { signal: 'BUTTON_SIGNAL', board_pin: 'D2', arduino_pin: 'board2:2', board: 'board2' },
+        ],
+      );
+      expect(links).toEqual([expect.objectContaining({ key: 'b:0', signal: 'BUTTON_SIGNAL', pin: 'board2:2', grounded: true })]);
+    });
   });
 });

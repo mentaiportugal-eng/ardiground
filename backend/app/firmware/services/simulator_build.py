@@ -42,6 +42,8 @@ def family_of(board_slug: str) -> str | None:
     fqbn = profile.fqbn
     if fqbn.startswith("esp32:"):
         return "esp32"
+    if fqbn.startswith("esp8266:"):
+        return "esp8266"
     if fqbn.startswith("arduino:avr:"):
         return "avr"
     if "rp2040" in fqbn:

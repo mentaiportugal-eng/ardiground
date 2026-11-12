@@ -96,23 +96,31 @@ function pinsOf(detail: ComponentDetail): UnitPin[] {
   }));
 }
 
+function boardUnit(instanceId: string, board: ComponentDetail, label?: string | null): CircuitUnit {
+  return {
+    key: unitKey(instanceId, 0),
+    instanceId,
+    unit: 0,
+    slug: board.slug,
+    title: label || shortTitle(board),
+    catalogueTitle: label ? board.name : undefined,
+    isBoard: true,
+    category: 'board',
+    art: board.footprint.art,
+    width: board.footprint.width,
+    height: board.footprint.height,
+    pins: pinsOf(board),
+  };
+}
+
 export function buildUnits(spec: ProjectSpec, details: Record<string, ComponentDetail>): CircuitUnit[] {
   const units: CircuitUnit[] = [];
   const board = spec.board ? details[spec.board.slug] : undefined;
-  if (spec.board && board) {
-    units.push({
-      key: unitKey(BOARD_ID, 0),
-      instanceId: BOARD_ID,
-      unit: 0,
-      slug: board.slug,
-      title: shortTitle(board),
-      isBoard: true,
-      category: 'board',
-      art: board.footprint.art,
-      width: board.footprint.width,
-      height: board.footprint.height,
-      pins: pinsOf(board),
-    });
+  if (spec.board && board) units.push(boardUnit(BOARD_ID, board));
+  // Every other board, each with its own code, drawn like the main one.
+  for (const extra of spec.boards ?? []) {
+    const detail = details[extra.slug];
+    if (detail) units.push(boardUnit(extra.instance_id, detail, extra.label));
   }
   for (const component of spec.components ?? []) {
     const detail = details[component.slug];
@@ -145,6 +153,13 @@ export function autoPositions(units: CircuitUnit[], saved: Record<string, Placem
   const board = units.find((u) => u.isBoard);
   const positions: Record<string, Placement> = {};
   if (board) positions[board.key] = saved[board.key] ?? { x: 60, y: 80 };
+  // Other boards stack below the main one, in the same column.
+  let boardY = (positions[board?.key ?? '']?.y ?? 80) + (board?.height ?? 0) + 120;
+  for (const other of units) {
+    if (!other.isBoard || other === board) continue;
+    positions[other.key] = saved[other.key] ?? { x: positions[board!.key].x, y: boardY };
+    boardY = Math.max(boardY, positions[other.key].y + other.height + 120);
+  }
   const column = (positions[board?.key ?? '']?.x ?? 60) + (board?.width ?? 150) + CHANNEL;
   let nextY = 80;
   for (const unit of units) {
@@ -314,10 +329,12 @@ export function buildWires(connections: Connection[], units: CircuitUnit[]): Cir
  */
 export function buildSchematicUnits(units: CircuitUnit[], wires: CircuitWire[]): CircuitUnit[] {
   const used = new Set(wires.flatMap((w) => [`${w.from.key}/${w.from.pin}`, `${w.to.key}/${w.to.pin}`]));
+  const boards = new Set(units.filter((u) => u.isBoard).map((u) => u.key));
+  // A supply wire hides the board's end (any board's), which becomes a rail symbol.
   const railPins = new Set(
     wires
       .filter((w) => w.rail)
-      .map((w) => (w.from.key.startsWith(`${BOARD_ID}:`) ? `${w.from.key}/${w.from.pin}` : `${w.to.key}/${w.to.pin}`)),
+      .flatMap((w) => [w.from, w.to].filter((end) => boards.has(end.key)).map((end) => `${end.key}/${end.pin}`)),
   );
   return units.map((unit) => {
     const names = [...new Set(unit.pins.map((p) => p.name))].filter(
@@ -345,9 +362,12 @@ export function buildSchematicUnits(units: CircuitUnit[], wires: CircuitWire[]):
 export function schematicPositions(units: CircuitUnit[]): Record<string, Placement> {
   const positions: Record<string, Placement> = {};
   let y = 40;
+  // Boards go down the left column, the main one first; parts down the right.
+  let boardY = 40;
   for (const unit of units) {
     if (unit.isBoard) {
-      positions[unit.key] = { x: 40, y: 40 };
+      positions[unit.key] = { x: 40, y: boardY };
+      boardY += unit.height + 40;
     } else {
       positions[unit.key] = { x: 470, y };
       y += unit.height + 34;
@@ -427,6 +447,8 @@ export interface SimAssignment {
   signal: string;
   board_pin: string;
   arduino_pin: string | null;
+  /** Which board the pin is on. The main board when absent. */
+  board?: string;
 }
 
 /** How a part on the canvas connects to a pin the simulator can report on. */
@@ -449,7 +471,11 @@ export function simulationLinks(units: CircuitUnit[], wires: CircuitWire[], assi
     });
     if (!signalWire) return [];
     const boardEnd = signalWire.from.key === unit.key ? signalWire.to : signalWire.from;
-    const assignment = assignments.find((a) => a.board_pin === boardEnd.pin && a.arduino_pin !== null);
+    // The same pin name can be on more than one board, so the board must match too.
+    const boardId = boardEnd.key.slice(0, boardEnd.key.lastIndexOf(':'));
+    const assignment = assignments.find(
+      (a) => a.board_pin === boardEnd.pin && (a.board ?? BOARD_ID) === boardId && a.arduino_pin !== null,
+    );
     if (!assignment) return [];
     return [
       {

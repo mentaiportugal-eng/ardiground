@@ -1,5 +1,6 @@
-// I2C (Wire) for the simulator. No simulated I2C devices answer yet, so every address reports
-// "not found", the way a bus with nothing attached does. Sketches and libraries still compile.
+// I2C (Wire) for the simulator. Each transmission goes to the Playground, where a simulated
+// device (such as an SSD1306 display) may acknowledge it; any other address reports "not found",
+// the way a bus with nothing at that address does. No simulated device sends data back yet.
 #pragma once
 #include "Arduino.h"
 

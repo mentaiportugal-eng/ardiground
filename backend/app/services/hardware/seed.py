@@ -35,14 +35,19 @@ _SUBCATEGORY = {
     "arduino-nano": ("board-arduino-nano", "Nano", "AVR"),
     "esp32-devkitc-v4-wroom-32e": ("board-esp32", "ESP32", "ESP32"),
     "raspberry-pi-pico": ("board-pico", "Raspberry Pi Pico", "RP2040"),
+    "mauser-096-6784-nodemcu-v3": ("board-esp8266", "NodeMCU", "ESP8266"),
     "aosong-am2302-dht22": ("sensor-temperature", None, None),
     "hc-sr04": ("sensor-ultrasonic", None, None),
     "solomon-ssd1306": ("display-oled", None, None),
     "adafruit-oled-128x64-326": ("display-oled", None, None),
+    "mauser-096-7806-oled-128x64": ("display-oled", None, None),
     "adafruit-tft-18-358": ("display-tft", None, None),
     "omron-b3f-1000": ("input-button", None, None),
+    "hi-link-b0524s-1wr3": ("power", None, None),
+    "omron-b3f-1025": ("input-button", None, None),
     "tdk-ps1240-buzzer": ("actuator-buzzer", None, None),
     "kingbright-wp7113srd-d": ("actuator-led", None, None),
+    "mauser-017-0210-led-5mm-red": ("actuator-led", None, None),
     "seeed-grove-4-digit-display": ("display-seven-segment", None, None),
 }
 _INTERFACE_SPECS = {"wifi": "wifi", "bluetooth": "bluetooth", "i2c": "i2c", "spi": "spi"}
@@ -393,6 +398,8 @@ def seed_catalogue(session: Session) -> int:
     from app.services.hardware.seed_electrical import (
         ADDITIONAL_ITEMS,
         EXTRA_SPECS,
+        ILLUSTRATION_NOTE,
+        ILLUSTRATIONS,
         IMAGES,
         MODELS,
         NOT_BUILDABLE,
@@ -431,6 +438,11 @@ def seed_catalogue(session: Session) -> int:
             component.image_license,
             component.image_source_url,
         ) = IMAGES.get(item.slug, (None, None, None, None))
+        # Without a verified photo, an original illustration if there is one, captioned as such.
+        if component.image_url is None and item.slug in ILLUSTRATIONS:
+            path, credit, source = ILLUSTRATIONS[item.slug]
+            component.image_url, component.image_credit = path, credit
+            component.image_license, component.image_source_url = ILLUSTRATION_NOTE, source
         component.model_url = MODELS.get(item.slug)
         # An importer may have supplied a size the seed doesn't record; keep it.
         for attribute, value in zip(("length_mm", "width_mm", "height_mm"), item.dims, strict=True):
@@ -509,6 +521,7 @@ def seed_catalogue(session: Session) -> int:
         component.interfaces_text = " ".join(sorted(interfaces | held))
         component.engineering_ready = bool(pin_rows) and component.buildable
         component.has_datasheet = "datasheet" in item.sources or component.has_datasheet
+        component.has_cad = "cad" in item.sources or component.has_cad
         component.has_docs = True
         component.highlights = [f"{s.label}: {s.value}"[:80] for s in item.specs[:3]]
         gpio = next(

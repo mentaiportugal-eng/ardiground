@@ -15,7 +15,7 @@ from app.firmware.services.dependency_resolver import (
     includes_of,
     resolve_libraries,
 )
-from app.schemas.project_spec import ProjectSpec, SourceFile
+from app.schemas.project_spec import BOARD_INSTANCE_ID, ProjectSpec, SourceFile
 from app.services.hardware.compatibility import PartFacts
 
 PIN_HEADER = "ardiground_pins.h"
@@ -62,15 +62,27 @@ def render_pin_header(assignments: list[PinAssignment]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def pin_header_for(spec: ProjectSpec, facts: Mapping[str, PartFacts]) -> str:
-    return render_pin_header(pin_assignments(spec, facts))
+def pin_header_for(
+    spec: ProjectSpec, facts: Mapping[str, PartFacts], board_id: str = BOARD_INSTANCE_ID
+) -> str:
+    return render_pin_header(pin_assignments(spec, facts, board_id))
 
 
 def sync_pin_header(spec: ProjectSpec, facts: Mapping[str, PartFacts]) -> ProjectSpec:
-    """Rewrite only the generated header, so the code picks up the current wiring."""
-    others = [f for f in spec.firmware.files if f.path != PIN_HEADER]
-    files = [*others, SourceFile(path=PIN_HEADER, content=pin_header_for(spec, facts))]
-    return spec.model_copy(update={"firmware": spec.firmware.model_copy(update={"files": files})})
+    """Rewrite only the generated headers, so the code picks up the current wiring.
+
+    The main board always gets one; another board gets one once it has code.
+    """
+    for board_id in spec.board_ids() or [BOARD_INSTANCE_ID]:
+        firmware = spec.firmware_of(board_id) or spec.firmware
+        if board_id != BOARD_INSTANCE_ID and not firmware.files:
+            continue
+        others = [f for f in firmware.files if f.path != PIN_HEADER]
+        header = SourceFile(path=PIN_HEADER, content=pin_header_for(spec, facts, board_id))
+        spec = spec.with_firmware(
+            board_id, firmware.model_copy(update={"files": [*others, header]})
+        )
+    return spec
 
 
 def main_file(files: list[SourceFile]) -> SourceFile | None:
@@ -78,8 +90,12 @@ def main_file(files: list[SourceFile]) -> SourceFile | None:
     return next((f for f in sketches if f.path == "main.ino"), sketches[0] if sketches else None)
 
 
-def validate_firmware(spec: ProjectSpec, facts: Mapping[str, PartFacts]) -> FirmwareReport:
-    files = spec.firmware.files
+def validate_firmware(
+    spec: ProjectSpec, facts: Mapping[str, PartFacts], board_id: str = BOARD_INSTANCE_ID
+) -> FirmwareReport:
+    """One board's code against that board's wiring."""
+    firmware = spec.firmware_of(board_id) or spec.firmware
+    files = firmware.files
     if not files:
         return FirmwareReport(status="none", checks=[])
     checks: list[FirmwareCheck] = []
@@ -87,7 +103,7 @@ def validate_firmware(spec: ProjectSpec, facts: Mapping[str, PartFacts]) -> Firm
     def add(code: str, severity: str, message: str, file: str | None = None) -> None:
         checks.append(FirmwareCheck(code=code, severity=severity, message=message, file=file))
 
-    assignments = pin_assignments(spec, facts)
+    assignments = pin_assignments(spec, facts, board_id)
     known = {a.signal for a in assignments}
     header = next((f for f in files if f.path == PIN_HEADER), None)
     if header is None:
@@ -174,8 +190,8 @@ def validate_firmware(spec: ProjectSpec, facts: Mapping[str, PartFacts]) -> Firm
 
     slugs = {c.slug for c in spec.components}
     locals_set = {f.path for f in files}
-    board_slug = spec.board.slug if spec.board else ""
-    added = spec.firmware.added_libraries()
+    board_slug = spec.board_slug(board_id) or ""
+    added = firmware.added_libraries()
     for found_code, severity, message in check_includes(
         headers, locals_set, slugs, board_slug, added
     ):

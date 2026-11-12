@@ -120,6 +120,9 @@ def _parts(
 
     if spec.board:
         add(BOARD_INSTANCE_ID, 0, spec.board.slug)
+    # Every other board sits in the case too.
+    for extra in spec.boards:
+        add(extra.instance_id, 0, extra.slug)
     for component in spec.components:
         for unit in range(component.quantity):
             add(component.instance_id, unit, component.slug)

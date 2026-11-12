@@ -121,7 +121,8 @@ export class LibraryDialog {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private latest = 0;
 
-  private readonly added = computed(() => (this.store.spec()?.firmware?.libraries ?? []).filter((l) => l.added));
+  /** Libraries already added to the board the Code tab shows. */
+  private readonly added = computed(() => (this.store.firmware().libraries ?? []).filter((l) => l.added));
   protected readonly addedNames = computed(() => new Set(this.added().map((l) => l.name)));
   private readonly boardArchitectures = computed(() => architecturesFor(this.store.boardDetail()?.architecture));
 
@@ -188,10 +189,7 @@ export class LibraryDialog {
         this.notice.set({ text: 'A project can add at most {count} libraries.', params: { count: MAX_ADDED_LIBRARIES }, error: true });
         return;
       }
-      this.store.patchSpec((spec) => ({
-        ...spec,
-        firmware: { ...spec.firmware, libraries: [...(spec.firmware?.libraries ?? []), ...fresh] },
-      }));
+      this.store.patchFirmware((firmware) => ({ ...firmware, libraries: [...(firmware.libraries ?? []), ...fresh] }));
       const extra = fresh.filter((l) => l.name !== lib.name).map((l) => l.name);
       this.notice.set(
         extra.length

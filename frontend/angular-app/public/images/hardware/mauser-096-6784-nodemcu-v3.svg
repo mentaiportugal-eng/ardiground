@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -20 610 350" width="610" height="350">
+  <!--
+    NodeMCU V3 (LoLin, ESP-12E, CH340), sold by Mauser as 096-6784. An original illustration by
+    Ardiground, not a photo. Units are tenths of a millimetre. No maker publishes a drawing of
+    this board: the layout and the printed pin labels follow the seller's photo, and the outline
+    is estimated around two rows of 15 pins on the usual 2.54 mm pitch.
+  -->
+  <title>NodeMCU V3 (Mauser 096-6784), illustration</title>
+  <rect x="0" y="0" width="570.0" height="310.0" rx="12" fill="#141414" stroke="#3c3c3c" stroke-width="2"/>
+  <circle cx="25.0" cy="285.0" r="22" fill="#c9cbcc"/><circle cx="25.0" cy="285.0" r="15" fill="#0b0b0b"/>
+  <circle cx="25.0" cy="25.0" r="22" fill="#c9cbcc"/><circle cx="25.0" cy="25.0" r="15" fill="#0b0b0b"/>
+  <circle cx="545.0" cy="285.0" r="22" fill="#c9cbcc"/><circle cx="545.0" cy="285.0" r="15" fill="#0b0b0b"/>
+  <circle cx="545.0" cy="25.0" r="22" fill="#c9cbcc"/><circle cx="545.0" cy="25.0" r="15" fill="#0b0b0b"/>
+  <rect x="325.0" y="75.0" width="240" height="160" rx="4" fill="#202326"/>
+  <rect x="330.0" y="95.0" width="150" height="120" rx="4" fill="#b9b2a3"/>
+  <path d="M528.0 90.0v130" stroke="#d4b45c" stroke-width="5" stroke-dasharray="24 6" fill="none"/>
+  <rect x="-8" y="117.0" width="56" height="76" rx="4" fill="#c4c6c8"/>
+  <rect x="115.0" y="85.0" width="100" height="40" rx="3" fill="#2a2a2d"/>
+  <rect x="142.5" y="192.5" width="65" height="35" rx="3" fill="#2a2a2d"/><rect x="160.0" y="227.0" width="30" height="16" fill="#c4c6c8"/>
+  <rect x="28.0" y="44.0" width="34" height="42" rx="3" fill="#2a2a2c"/><circle cx="45.0" cy="65.0" r="9" fill="#4a4a4c"/>
+  <rect x="28.0" y="224.0" width="34" height="42" rx="3" fill="#2a2a2c"/><circle cx="45.0" cy="245.0" r="9" fill="#4a4a4c"/>
+  <rect x="238.0" y="111.0" width="34" height="18" rx="2" fill="#e3a82e"/><rect x="258.0" y="176.0" width="34" height="18" rx="2" fill="#e3a82e"/>
+  <text x="90.0" y="155.0" transform="rotate(-90 90.0 155.0)" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="700" fill="#eceeef" text-anchor="middle" dominant-baseline="middle">LoLin</text>
+  <circle cx="127.2" cy="15.3" r="9" fill="#d4b45c"/><circle cx="127.2" cy="15.3" r="3.5" fill="#6b5a2a"/>
+  <text x="127.2" y="41.3" transform="rotate(-90 127.2 41.3)" font-family="Arial, Helvetica, sans-serif" font-size="9.5" font-weight="700" fill="#eceeef" text-anchor="middle" dominant-baseline="middle">VIN</text>
+  <circle cx="152.6" cy="15.3" r="9" fill="#d4b45c"/><circle cx="152.6" cy="15.3" r="3.5" fill="#6b5a2a"/>
+  <text x="152.6" y="41.3" transform="rotate(-90 152.6 41.3)" font-family="Arial, Helvetica, sans-serif" font-size="9.5" font-weight="700" fill="#eceeef" text-anchor="middle" dominant-baseline="middle">G</text>
+  <circle cx="178.0" cy="15.3" r="9" fill="#d4b45c"/><circle cx="178.0" cy="15.3" r="3.5" fill="#6b5a2a"/>
+  <text x="178.0" y="41.3" transform="rotate(-90 178.0 41.3)" font-family="Arial, Helvetica, sans-serif" font-size="9.5" font-weight="700" fill="#eceeef" text-anchor="middle" dominant-baseline="middle">RST</text>
+  <circle cx="203.4" cy="15.3" r="9" fill="#d4b45c"/><circle cx="203.4" cy="15.3" r="3.5" fill="#6b5a2a"/>
+  <text x="203.4" y="41.3" transform="rotate(-90 203.4 41.3)" font-family="Arial, Helvetica, sans-serif" font-size="9.5" font-weight="700" fill="#eceeef" text-anchor="middle" dominant-baseline="middle">EN</text>
+  <circle cx="228.8" cy="15.3" r="9" fill="#d4b45c"/><circle cx="228.8" cy="15.3" r="3.5" fill="#6b5a2a"/>
+  <text x="228.8" y="41.3" transform="rotate(-90 228.8 41.3)" font-family="Arial, Helvetica, sans-serif" font-size="9.5" font-weight="700" fill="#eceeef" text-anchor="middle" dominant-baseline="middle">3V</text>
+  <circle cx="254.2" cy="15.3" r="9" fill="#d4b45c"/><circle cx="254.2" cy="15.3" r="3.5" fill="#6b5a2a"/>
+  <text x="254.2" y="41.3" transform="rotate(-90 254.2 41.3)" font-family="Arial, Helvetica, sans-serif" font-size="9.5" font-weight="700" fill="#eceeef" text-anchor="middle" dominant-baseline="middle">G</text>
+  <circle cx="279.6" cy="15.3" r="9" fill="#d4b45c"/><circle cx="279.6" cy="15.3" r="3.5" fill="#6b5a2a"/>
+  <text x="279.6" y="41.3" transform="rotate(-90 279.6 41.3)" font-family="Arial, Helvetica, sans-serif" font-size="9.5" font-weight="700" fill="#eceeef" text-anchor="middle" dominant-baseline="middle">SK</text>
+  <circle cx="305.0" cy="15.3" r="9" fill="#d4b45c"/><circle cx="305.0" cy="15.3" r="3.5" fill="#6b5a2a"/>
+  <text x="305.0" y="41.3" transform="rotate(-90 305.0 41.3)" font-family="Arial, Helvetica, sans-serif" font-size="9.5" font-weight="700" fill="#eceeef" text-anchor="middle" dominant-baseline="middle">SO</text>
+  <circle cx="330.4" cy="15.3" r="9" fill="#d4b45c"/><circle cx="330.4" cy="15.3" r="3.5" fill="#6b5a2a"/>
+  <text x="330.4" y="41.3" transform="rotate(-90 330.4 41.3)" font-family="Arial, Helvetica, sans-serif" font-size="9.5" font-weight="700" fill="#eceeef" text-anchor="middle" dominant-baseline="middle">SC</text>
+  <circle cx="355.8" cy="15.3" r="9" fill="#d4b45c"/><circle cx="355.8" cy="15.3" r="3.5" fill="#6b5a2a"/>
+  <text x="355.8" y="41.3" transform="rotate(-90 355.8 41.3)" font-family="Arial, Helvetica, sans-serif" font-size="9.5" font-weight="700" fill="#eceeef" text-anchor="middle" dominant-baseline="middle">S1</text>
+  <circle cx="381.2" cy="15.3" r="9" fill="#d4b45c"/><circle cx="381.2" cy="15.3" r="3.5" fill="#6b5a2a"/>
+  <text x="381.2" y="41.3" transform="rotate(-90 381.2 41.3)" font-family="Arial, Helvetica, sans-serif" font-size="9.5" font-weight="700" fill="#eceeef" text-anchor="middle" dominant-baseline="middle">S2</text>
+  <circle cx="406.6" cy="15.3" r="9" fill="#d4b45c"/><circle cx="406.6" cy="15.3" r="3.5" fill="#6b5a2a"/>
+  <text x="406.6" y="41.3" transform="rotate(-90 406.6 41.3)" font-family="Arial, Helvetica, sans-serif" font-size="9.5" font-weight="700" fill="#eceeef" text-anchor="middle" dominant-baseline="middle">S3</text>
+  <circle cx="432.0" cy="15.3" r="9" fill="#d4b45c"/><circle cx="432.0" cy="15.3" r="3.5" fill="#6b5a2a"/>
+  <text x="432.0" y="41.3" transform="rotate(-90 432.0 41.3)" font-family="Arial, Helvetica, sans-serif" font-size="9.5" font-weight="700" fill="#eceeef" text-anchor="middle" dominant-baseline="middle">VU</text>
+  <circle cx="457.4" cy="15.3" r="9" fill="#d4b45c"/><circle cx="457.4" cy="15.3" r="3.5" fill="#6b5a2a"/>
+  <text x="457.4" y="41.3" transform="rotate(-90 457.4 41.3)" font-family="Arial, Helvetica, sans-serif" font-size="9.5" font-weight="700" fill="#eceeef" text-anchor="middle" dominant-baseline="middle">G</text>
+  <circle cx="482.8" cy="15.3" r="9" fill="#d4b45c"/><circle cx="482.8" cy="15.3" r="3.5" fill="#6b5a2a"/>
+  <text x="482.8" y="41.3" transform="rotate(-90 482.8 41.3)" font-family="Arial, Helvetica, sans-serif" font-size="9.5" font-weight="700" fill="#eceeef" text-anchor="middle" dominant-baseline="middle">A0</text>
+  <circle cx="127.2" cy="294.7" r="9" fill="#d4b45c"/><circle cx="127.2" cy="294.7" r="3.5" fill="#6b5a2a"/>
+  <text x="127.2" y="268.7" transform="rotate(-90 127.2 268.7)" font-family="Arial, Helvetica, sans-serif" font-size="9.5" font-weight="700" fill="#eceeef" text-anchor="middle" dominant-baseline="middle">3V</text>
+  <circle cx="152.6" cy="294.7" r="9" fill="#d4b45c"/><circle cx="152.6" cy="294.7" r="3.5" fill="#6b5a2a"/>
+  <text x="152.6" y="268.7" transform="rotate(-90 152.6 268.7)" font-family="Arial, Helvetica, sans-serif" font-size="9.5" font-weight="700" fill="#eceeef" text-anchor="middle" dominant-baseline="middle">G</text>
+  <circle cx="178.0" cy="294.7" r="9" fill="#d4b45c"/><circle cx="178.0" cy="294.7" r="3.5" fill="#6b5a2a"/>
+  <text x="178.0" y="268.7" transform="rotate(-90 178.0 268.7)" font-family="Arial, Helvetica, sans-serif" font-size="9.5" font-weight="700" fill="#eceeef" text-anchor="middle" dominant-baseline="middle">TX</text>
+  <circle cx="203.4" cy="294.7" r="9" fill="#d4b45c"/><circle cx="203.4" cy="294.7" r="3.5" fill="#6b5a2a"/>
+  <text x="203.4" y="268.7" transform="rotate(-90 203.4 268.7)" font-family="Arial, Helvetica, sans-serif" font-size="9.5" font-weight="700" fill="#eceeef" text-anchor="middle" dominant-baseline="middle">RX</text>
+  <circle cx="228.8" cy="294.7" r="9" fill="#d4b45c"/><circle cx="228.8" cy="294.7" r="3.5" fill="#6b5a2a"/>
+  <text x="228.8" y="268.7" transform="rotate(-90 228.8 268.7)" font-family="Arial, Helvetica, sans-serif" font-size="9.5" font-weight="700" fill="#eceeef" text-anchor="middle" dominant-baseline="middle">D8</text>
+  <circle cx="254.2" cy="294.7" r="9" fill="#d4b45c"/><circle cx="254.2" cy="294.7" r="3.5" fill="#6b5a2a"/>
+  <text x="254.2" y="268.7" transform="rotate(-90 254.2 268.7)" font-family="Arial, Helvetica, sans-serif" font-size="9.5" font-weight="700" fill="#eceeef" text-anchor="middle" dominant-baseline="middle">D7</text>
+  <circle cx="279.6" cy="294.7" r="9" fill="#d4b45c"/><circle cx="279.6" cy="294.7" r="3.5" fill="#6b5a2a"/>
+  <text x="279.6" y="268.7" transform="rotate(-90 279.6 268.7)" font-family="Arial, Helvetica, sans-serif" font-size="9.5" font-weight="700" fill="#eceeef" text-anchor="middle" dominant-baseline="middle">D6</text>
+  <circle cx="305.0" cy="294.7" r="9" fill="#d4b45c"/><circle cx="305.0" cy="294.7" r="3.5" fill="#6b5a2a"/>
+  <text x="305.0" y="268.7" transform="rotate(-90 305.0 268.7)" font-family="Arial, Helvetica, sans-serif" font-size="9.5" font-weight="700" fill="#eceeef" text-anchor="middle" dominant-baseline="middle">D5</text>
+  <circle cx="330.4" cy="294.7" r="9" fill="#d4b45c"/><circle cx="330.4" cy="294.7" r="3.5" fill="#6b5a2a"/>
+  <text x="330.4" y="268.7" transform="rotate(-90 330.4 268.7)" font-family="Arial, Helvetica, sans-serif" font-size="9.5" font-weight="700" fill="#eceeef" text-anchor="middle" dominant-baseline="middle">G</text>
+  <circle cx="355.8" cy="294.7" r="9" fill="#d4b45c"/><circle cx="355.8" cy="294.7" r="3.5" fill="#6b5a2a"/>
+  <text x="355.8" y="268.7" transform="rotate(-90 355.8 268.7)" font-family="Arial, Helvetica, sans-serif" font-size="9.5" font-weight="700" fill="#eceeef" text-anchor="middle" dominant-baseline="middle">3V</text>
+  <circle cx="381.2" cy="294.7" r="9" fill="#d4b45c"/><circle cx="381.2" cy="294.7" r="3.5" fill="#6b5a2a"/>
+  <text x="381.2" y="268.7" transform="rotate(-90 381.2 268.7)" font-family="Arial, Helvetica, sans-serif" font-size="9.5" font-weight="700" fill="#eceeef" text-anchor="middle" dominant-baseline="middle">D4</text>
+  <circle cx="406.6" cy="294.7" r="9" fill="#d4b45c"/><circle cx="406.6" cy="294.7" r="3.5" fill="#6b5a2a"/>
+  <text x="406.6" y="268.7" transform="rotate(-90 406.6 268.7)" font-family="Arial, Helvetica, sans-serif" font-size="9.5" font-weight="700" fill="#eceeef" text-anchor="middle" dominant-baseline="middle">D3</text>
+  <circle cx="432.0" cy="294.7" r="9" fill="#d4b45c"/><circle cx="432.0" cy="294.7" r="3.5" fill="#6b5a2a"/>
+  <text x="432.0" y="268.7" transform="rotate(-90 432.0 268.7)" font-family="Arial, Helvetica, sans-serif" font-size="9.5" font-weight="700" fill="#eceeef" text-anchor="middle" dominant-baseline="middle">D2</text>
+  <circle cx="457.4" cy="294.7" r="9" fill="#d4b45c"/><circle cx="457.4" cy="294.7" r="3.5" fill="#6b5a2a"/>
+  <text x="457.4" y="268.7" transform="rotate(-90 457.4 268.7)" font-family="Arial, Helvetica, sans-serif" font-size="9.5" font-weight="700" fill="#eceeef" text-anchor="middle" dominant-baseline="middle">D1</text>
+  <circle cx="482.8" cy="294.7" r="9" fill="#d4b45c"/><circle cx="482.8" cy="294.7" r="3.5" fill="#6b5a2a"/>
+  <text x="482.8" y="268.7" transform="rotate(-90 482.8 268.7)" font-family="Arial, Helvetica, sans-serif" font-size="9.5" font-weight="700" fill="#eceeef" text-anchor="middle" dominant-baseline="middle">D0</text>
+</svg>

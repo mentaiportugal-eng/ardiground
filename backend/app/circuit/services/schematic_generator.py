@@ -11,6 +11,7 @@ from app.circuit.services.pin_allocator import (
     COLOR_3V3,
     COLOR_5V,
     COLOR_GROUND,
+    board_labels,
     signal_name,
     signal_type_of,
     unit_labels,
@@ -21,26 +22,45 @@ from app.services.hardware.compatibility import PartFacts
 _POWER_VOLTS = {"power_5v": 5.0, "power_3v3": 3.3}
 
 
-def _ends(connection: Connection) -> tuple[PinRef | None, PinRef | None]:
+_NOT_SIGNALS = {"ground", "power_5v", "power_3v3", "power_in"}
+
+
+def _ends(
+    connection: Connection, board_id: str = BOARD_INSTANCE_ID
+) -> tuple[PinRef | None, PinRef | None]:
+    """The end on `board_id`, and the other end."""
     both = (connection.source, connection.target)
-    board = next((e for e in both if e.instance_id == BOARD_INSTANCE_ID), None)
-    part = next((e for e in both if e.instance_id != BOARD_INSTANCE_ID), None)
+    board = next((e for e in both if e.instance_id == board_id), None)
+    part = next((e for e in both if e.instance_id != board_id), None)
     return board, part
 
 
-def pin_assignments(spec: ProjectSpec, facts: Mapping[str, PartFacts]) -> list[PinAssignment]:
-    """Signals only, in wiring order. Power and ground are not firmware concerns."""
-    if spec.board is None or spec.board.slug not in facts:
+def pin_assignments(
+    spec: ProjectSpec, facts: Mapping[str, PartFacts], board_id: str = BOARD_INSTANCE_ID
+) -> list[PinAssignment]:
+    """One board's signals, in wiring order. Power and ground are not firmware concerns.
+
+    A wire to another board is a signal too, named after that board and its pin (ESP32_RX).
+    """
+    slug = spec.board_slug(board_id)
+    if slug is None or slug not in facts:
         return []
-    board = facts[spec.board.slug]
+    board = facts[slug]
     kinds = {p.name: p.kind for p in board.pins}
     logic = board.low("logic_voltage")
     labels = unit_labels(spec, facts)
+    peers = board_labels(spec, facts)
     slugs = {c.instance_id: c.slug for c in spec.components}
+    for peer in spec.boards:
+        slugs[peer.instance_id] = peer.slug
+    if board_id != BOARD_INSTANCE_ID and spec.board is not None:
+        slugs[BOARD_INSTANCE_ID] = spec.board.slug
     assignments: dict[str, PinAssignment] = {}
     for connection in spec.connections:
-        board_end, part_end = _ends(connection)
+        board_end, part_end = _ends(connection, board_id)
         if board_end is None or part_end is None or part_end.instance_id not in slugs:
+            continue
+        if slugs[part_end.instance_id] not in facts:
             continue
         part_pin = next(
             (p for p in facts[slugs[part_end.instance_id]].pins if p.name == part_end.pin), None
@@ -50,7 +70,12 @@ def pin_assignments(spec: ProjectSpec, facts: Mapping[str, PartFacts]) -> list[P
             continue
         if part_pin.kind == "ground" or (part_pin.kind == "power" and board_kind in _POWER_VOLTS):
             continue
-        label = labels.get((part_end.instance_id, part_end.unit))
+        if spec.is_board(part_end.instance_id):
+            if board_kind in _NOT_SIGNALS or part_pin.kind in _NOT_SIGNALS:
+                continue
+            label = peers.get(part_end.instance_id)
+        else:
+            label = labels.get((part_end.instance_id, part_end.unit))
         if label is None:
             continue
         name = signal_name(label, part_end.pin)
@@ -60,21 +85,25 @@ def pin_assignments(spec: ProjectSpec, facts: Mapping[str, PartFacts]) -> list[P
             unit=part_end.unit,
             part_pin=part_end.pin,
             board_pin=board_end.pin,
-            arduino_pin=arduino_pin(board.slug, board_end.pin),
+            arduino_pin=arduino_pin(slug, board_end.pin),
             signal_type=signal_type_of(part_pin.kind),
             voltage=float(logic) if logic is not None else None,
         )
     return list(assignments.values())
 
 
-def build_nets(spec: ProjectSpec, facts: Mapping[str, PartFacts]) -> list[Net]:
-    if spec.board is None or spec.board.slug not in facts:
+def build_nets(
+    spec: ProjectSpec, facts: Mapping[str, PartFacts], board_id: str = BOARD_INSTANCE_ID
+) -> list[Net]:
+    """One board's nets: each of its pins with what is wired to it."""
+    slug = spec.board_slug(board_id)
+    if slug is None or slug not in facts:
         return []
-    kinds = {p.name: p.kind for p in facts[spec.board.slug].pins}
-    named = {a.board_pin: a for a in pin_assignments(spec, facts)}
+    kinds = {p.name: p.kind for p in facts[slug].pins}
+    named = {a.board_pin: a for a in pin_assignments(spec, facts, board_id)}
     nets: dict[str, Net] = {}
     for connection in spec.connections:
-        board_end, part_end = _ends(connection)
+        board_end, part_end = _ends(connection, board_id)
         if board_end is None or part_end is None:
             continue
         kind = kinds.get(board_end.pin)
@@ -103,10 +132,10 @@ def build_nets(spec: ProjectSpec, facts: Mapping[str, PartFacts]) -> list[Net]:
                 signal_type=signal_type,
                 voltage=voltage,
                 color=color,
-                members=[NetMember(instance_id=BOARD_INSTANCE_ID, unit=0, pin=board_end.pin)],
+                members=[NetMember(instance_id=board_id, unit=0, pin=board_end.pin)],
             ),
         )
-        board_member = NetMember(instance_id=BOARD_INSTANCE_ID, unit=0, pin=board_end.pin)
+        board_member = NetMember(instance_id=board_id, unit=0, pin=board_end.pin)
         if board_member not in net.members:
             net.members.append(board_member)
         net.members.append(

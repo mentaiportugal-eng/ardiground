@@ -149,3 +149,22 @@ test("the development server's component timestamps don't stop pages opening off
   );
   assert.equal(keyOf('GET', 'http://a/x?b=2&a=1'), keyOf('GET', 'http://a/x?a=1&b=2'));
 });
+
+test('compiling offline works for each board of a project', async () => {
+  const { server, request } = await setUp();
+  server.project.spec.boards = [
+    { instance_id: 'board2', slug: 'esp32-devkitc-v4-wroom-32e', firmware: { files: [{ path: 'main.ino', content: '// esp' }], libraries: [] } },
+  ];
+  await request('GET', `/api/v1/projects/${ID}`);
+  server.up = false;
+  const main = read(await request('POST', `/api/v1/projects/${ID}/firmware/compile-job`, {})).job;
+  const esp = read(await request('POST', `/api/v1/projects/${ID}/firmware/compile-job?board=board2`, {})).job;
+  assert.equal(main.fqbn, 'arduino:avr:uno');
+  assert.match(esp.fqbn, /^esp32:esp32:/);
+  assert.notEqual(esp.source_hash, main.source_hash);
+  // Each board keeps its own build.
+  await request('POST', `/api/v1/projects/${ID}/firmware/builds?board=board2`, { source_hash: esp.source_hash, status: 'passed', message: 'esp', hex: null });
+  await request('POST', `/api/v1/projects/${ID}/firmware/builds`, { source_hash: main.source_hash, status: 'passed', message: 'uno', hex: ':00' });
+  assert.equal(read(await request('GET', `/api/v1/projects/${ID}/firmware/build?board=board2`)).message, 'esp');
+  assert.equal(read(await request('GET', `/api/v1/projects/${ID}/firmware/build`)).message, 'uno');
+});

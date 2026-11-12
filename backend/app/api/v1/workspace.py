@@ -3,7 +3,7 @@
 import uuid
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Query, status
 from pydantic import BaseModel, Field
 
 from app.ai.schemas.assistant import AssistantProposalOut, AssistantRequest, ProposalApply
@@ -34,11 +34,14 @@ from app.project import wokwi_export
 from app.project.services import builds
 from app.project.services.project_consistency_validator import ProjectValidation, validate_project
 from app.schemas.api import ProjectDetail, ProjectSummary
-from app.schemas.project_spec import ProjectSpec
+from app.schemas.project_spec import BOARD_INSTANCE_ID, Firmware, ProjectSpec
 from app.services import projects as project_service
 from app.services.hardware.compatibility import load_project_facts
 
 router = APIRouter(tags=["workspace"])
+
+# Which board's code: the main board unless another board's instance_id is given.
+BoardParam = Annotated[str, Query(alias="board", min_length=1, max_length=40)]
 
 
 class Capability(BaseModel):
@@ -83,9 +86,10 @@ def capabilities(settings: AppSettings, _: CurrentUser) -> Capabilities:
             ),
             api_limits=(
                 "Runs your sketch's Arduino calls in the browser, not the board's chip: pins, "
-                'buttons, LEDs, PWM, timing, serial output, and the 1.8" colour TFT (ST7735) '
-                "with Adafruit's libraries. I2C parts, interrupts, Wi-Fi and chip registers "
-                "aren't simulated yet."
+                'buttons, LEDs, PWM, timing, serial output, the 1.8" colour TFT (ST7735) and '
+                "the 0.96\" OLED (SSD1306, on I2C) with Adafruit's libraries. Wi-Fi scans find a "
+                "fixed set of example networks, and joining a network isn't simulated. Other "
+                "I2C parts, interrupts and chip registers aren't simulated yet."
             ),
             limits=(
                 "The built-in simulator runs compiled firmware for ATmega328 boards in your "
@@ -118,7 +122,7 @@ def validate(
     return validate_project(
         spec,
         load_project_facts(db, spec),
-        builds.latest(db, project_id),
+        builds.recent(db, project_id),
         toolchain_reason(settings),
     )
 
@@ -138,14 +142,15 @@ def _build_out(result: CompileResult) -> BuildOut:
 
 @router.post("/projects/{project_id}/firmware/compile", response_model=BuildOut)
 def compile_project(
-    db: DbSession, user: CurrentUser, settings: AppSettings, project_id: uuid.UUID
+    db: DbSession,
+    user: CurrentUser,
+    settings: AppSettings,
+    project_id: uuid.UUID,
+    board: BoardParam = BOARD_INSTANCE_ID,
 ) -> BuildOut:
-    spec = _owned_spec(db, user, project_id)
-    assert spec.board is not None  # noqa: S101  # _owned_spec checked it
+    slug, firmware = _board_code(_owned_spec(db, user, project_id), board)
     db.commit()  # A build can take minutes; don't hold a transaction open across it.
-    result = compile_firmware(
-        settings, spec.board.slug, spec.firmware.files, spec.firmware.libraries
-    )
+    result = compile_firmware(settings, slug, firmware.files, firmware.libraries)
     builds.record(db, project_id, result)
     return _build_out(result)
 
@@ -194,32 +199,43 @@ def _owned_spec(db: DbSession, user: CurrentUser, project_id: uuid.UUID) -> Proj
     project = project_service.get_readable_project(db, user, project_id)
     if project.owner_id != user.id:
         raise AppError(status.HTTP_403_FORBIDDEN, "forbidden", "Only the owner can compile this.")
-    spec = project_service.read_spec(project)
-    if spec.board is None or not spec.firmware.files:
+    return project_service.read_spec(project)
+
+
+def _board_code(spec: ProjectSpec, board: str) -> tuple[str, Firmware]:
+    """One board's slug and code, or why there is nothing to build."""
+    slug = spec.board_slug(board)
+    firmware = spec.firmware_of(board)
+    if board != BOARD_INSTANCE_ID and (slug is None or firmware is None):
+        raise AppError(status.HTTP_404_NOT_FOUND, "not_found", "That board isn't in this project.")
+    if slug is None or firmware is None or not firmware.files:
         raise AppError(status.HTTP_409_CONFLICT, "no_code", "There is no code to compile yet.")
-    return spec
+    return slug, firmware
 
 
 @router.post("/projects/{project_id}/firmware/simulate", response_model=SimulatorBuild)
 def build_simulation(
-    db: DbSession, user: CurrentUser, settings: AppSettings, project_id: uuid.UUID
+    db: DbSession,
+    user: CurrentUser,
+    settings: AppSettings,
+    project_id: uuid.UUID,
+    board: BoardParam = BOARD_INSTANCE_ID,
 ) -> SimulatorBuild:
     """The sketch built for the Playground's Arduino-API simulator (boards like the ESP32)."""
     project = project_service.get_readable_project(db, user, project_id)
-    spec = project_service.read_spec(project)
-    if spec.board is None or not spec.firmware.files:
-        raise AppError(status.HTTP_409_CONFLICT, "no_code", "There is no code to run yet.")
+    slug, firmware = _board_code(project_service.read_spec(project), board)
     db.commit()  # A build can take a while; don't hold a transaction open across it.
-    return build_for_simulator(settings, spec.board.slug, spec.firmware.files)
+    return build_for_simulator(settings, slug, firmware.files)
 
 
 @router.post("/projects/{project_id}/firmware/compile-job", response_model=CompileJobOut)
-def compile_job(db: DbSession, user: CurrentUser, project_id: uuid.UUID) -> CompileJobOut:
+def compile_job(
+    db: DbSession, user: CurrentUser, project_id: uuid.UUID, board: BoardParam = BOARD_INSTANCE_ID
+) -> CompileJobOut:
     """For the desktop app: the checked code and board, so it can compile on the computer."""
-    spec = _owned_spec(db, user, project_id)
-    assert spec.board is not None  # noqa: S101  # _owned_spec checked it
-    digest = source_hash(spec.board.slug, spec.firmware.files, spec.firmware.libraries)
-    prepared = prepare_build(spec.board.slug, spec.firmware.files, digest, spec.firmware.libraries)
+    slug, firmware = _board_code(_owned_spec(db, user, project_id), board)
+    digest = source_hash(slug, firmware.files, firmware.libraries)
+    prepared = prepare_build(slug, firmware.files, digest, firmware.libraries)
     if isinstance(prepared, CompileResult):
         builds.record(db, project_id, prepared)
         db.commit()
@@ -229,11 +245,11 @@ def compile_job(db: DbSession, user: CurrentUser, project_id: uuid.UUID) -> Comp
         job=CompileJob(
             fqbn=fqbn,
             main=main.path,
-            files=[CompileJobFile(path=f.path, content=f.content) for f in spec.firmware.files],
+            files=[CompileJobFile(path=f.path, content=f.content) for f in firmware.files],
             source_hash=digest,
             libraries=[
                 CompileJobLibrary(name=name, version=version)
-                for name, version in build_libraries(spec.firmware.libraries)
+                for name, version in build_libraries(firmware.libraries)
             ],
         ),
         build=None,
@@ -242,20 +258,21 @@ def compile_job(db: DbSession, user: CurrentUser, project_id: uuid.UUID) -> Comp
 
 @router.post("/projects/{project_id}/firmware/builds", response_model=BuildOut)
 def record_desktop_build(
-    db: DbSession, user: CurrentUser, project_id: uuid.UUID, body: DesktopBuild
+    db: DbSession,
+    user: CurrentUser,
+    project_id: uuid.UUID,
+    body: DesktopBuild,
+    board: BoardParam = BOARD_INSTANCE_ID,
 ) -> BuildOut:
     """Stores a build the desktop app made, so build status and the Playground see it."""
-    spec = _owned_spec(db, user, project_id)
-    assert spec.board is not None  # noqa: S101  # _owned_spec checked it
-    if body.source_hash != source_hash(
-        spec.board.slug, spec.firmware.files, spec.firmware.libraries
-    ):
+    slug, firmware = _board_code(_owned_spec(db, user, project_id), board)
+    if body.source_hash != source_hash(slug, firmware.files, firmware.libraries):
         raise AppError(
             status.HTTP_409_CONFLICT,
             "stale_build",
             "The code changed while it was compiling. Compile again.",
         )
-    fqbn = PROFILES[spec.board.slug].fqbn if spec.board.slug in PROFILES else None
+    fqbn = PROFILES[slug].fqbn if slug in PROFILES else None
     result = CompileResult(**body.model_dump(), fqbn=fqbn)
     builds.record(db, project_id, result)
     db.commit()
@@ -263,16 +280,18 @@ def record_desktop_build(
 
 
 @router.get("/projects/{project_id}/firmware/build", response_model=BuildOut | None)
-def latest_build(db: DbSession, user: CurrentUser, project_id: uuid.UUID) -> BuildOut | None:
-    """The latest build, but only if it still matches the project's current code."""
+def latest_build(
+    db: DbSession, user: CurrentUser, project_id: uuid.UUID, board: BoardParam = BOARD_INSTANCE_ID
+) -> BuildOut | None:
+    """A board's latest build, but only if it is of that board's current code."""
     project = project_service.get_readable_project(db, user, project_id)
     spec = project_service.read_spec(project)
-    build = builds.latest(db, project_id)
-    if build is None or spec.board is None:
+    slug = spec.board_slug(board)
+    firmware = spec.firmware_of(board)
+    if slug is None or firmware is None:
         return None
-    if build.source_hash != source_hash(
-        spec.board.slug, spec.firmware.files, spec.firmware.libraries
-    ):
+    build = builds.matching(db, project_id, source_hash(slug, firmware.files, firmware.libraries))
+    if build is None:
         return None
     return BuildOut(
         status=build.status,

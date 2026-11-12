@@ -22,6 +22,12 @@ Models are built headless from a Python script, so a build is repeatable. No pai
 | --- | --- | --- |
 | `arduino-uno-r3` | Arduino Uno Rev3, through-hole (A000066) | Yes, on the `arduino-uno-r3` record |
 | `arduino-uno-r3-smd` | Arduino Uno R3 SMD edition (A000073) | Not linked yet; the matching record is `arduino-uno-rev3-smd` |
+| `mauser-oled-096-7806` | 0.96" 128x64 I2C OLED sold by Mauser (096-7806). Simplified shapes measured from the seller's photo; no CAD is published | Yes, on the `mauser-096-7806-oled-128x64` record |
+| `omron-b3f-1025` | Omron B3F-1025 tactile switch. Simplified shapes sized from Omron's datasheet drawing | Yes, on the `omron-b3f-1025` record |
+| `hi-link-b0524s-1wr3` | Hi-Link B0524S-1WR3 isolated DC-DC converter. Simplified shapes sized from Hi-Link's package drawing | Yes, on the `hi-link-b0524s-1wr3` record |
+| `mauser-017-0210-led-5mm-red` | 5 mm red LED sold by Mauser (017-0210). No maker or drawing is published, so it is the standard 5 mm lamp, every size estimated | Yes, on the `mauser-017-0210-led-5mm-red` record |
+| `kingbright-wp7113srd-d` | Kingbright WP7113SRD/D 5 mm red LED. Simplified shapes sized from Kingbright's package drawing | Yes, on the `kingbright-wp7113srd-d` record |
+| `mauser-096-6784-nodemcu-v3` | NodeMCU V3 (LoLin, ESP-12E, CH340) sold by Mauser. No drawing is published, so it is laid out from the seller's photo, sizes estimated | Yes, on the `mauser-096-6784-nodemcu-v3` record |
 
 ## Boards built from official CAD
 

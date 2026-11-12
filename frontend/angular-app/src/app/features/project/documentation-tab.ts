@@ -92,8 +92,14 @@ export class DocumentationTab {
       quantity: c.quantity ?? 1,
       purpose: c.purpose ?? '',
     }));
+    // Every board is bought too: the main one, then the others, by their catalogue names.
+    const boards = (spec?.boards ?? []).map((b) => ({
+      name: b.label ? `${b.label} (${this.store.nameOf(b.slug)})` : this.store.nameOf(b.slug),
+      quantity: 1,
+      purpose: 'Development board, with its own code',
+    }));
     return spec?.board
-      ? [{ name: this.store.nameOf(spec.board.slug), quantity: 1, purpose: 'Development board' }, ...rows]
+      ? [{ name: this.store.nameOf(spec.board.slug), quantity: 1, purpose: 'Development board' }, ...boards, ...rows]
       : rows;
   });
 
@@ -102,7 +108,9 @@ export class DocumentationTab {
   );
 
   private endLabel(end: { instance_id: string; pin: string; unit?: number }): string {
-    if (end.instance_id === 'board') return `Board ${end.pin}`;
+    if (end.instance_id === 'board') return this.store.multiBoard() ? `${this.store.nameOf(this.store.boardSlug())} ${end.pin}` : `Board ${end.pin}`;
+    const board = this.store.projectBoards().find((b) => b.id === end.instance_id);
+    if (board) return `${board.title} ${end.pin}`;
     const part = this.store.parts().find((p) => p.instance_id === end.instance_id);
     const name = part ? this.store.partTitle(part) : end.instance_id;
     const unit = (part?.quantity ?? 1) > 1 ? ` #${(end.unit ?? 0) + 1}` : '';

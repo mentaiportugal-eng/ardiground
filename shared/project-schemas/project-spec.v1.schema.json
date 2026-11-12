@@ -727,6 +727,58 @@
       "title": "EnclosureCutout",
       "type": "object"
     },
+    "ExtraBoard": {
+      "additionalProperties": false,
+      "description": "A board besides the main one. It has its own code, and wires reach it by `instance_id`.",
+      "properties": {
+        "firmware": {
+          "$ref": "#/$defs/Firmware"
+        },
+        "instance_id": {
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,39}$",
+          "title": "Instance Id",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "rationale": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rationale"
+        },
+        "slug": {
+          "pattern": "^[a-z0-9][a-z0-9-]{0,79}$",
+          "title": "Slug",
+          "type": "string"
+        }
+      },
+      "required": [
+        "instance_id",
+        "slug"
+      ],
+      "title": "ExtraBoard",
+      "type": "object"
+    },
     "FacePick": {
       "additionalProperties": false,
       "properties": {
@@ -1205,6 +1257,14 @@
         }
       ],
       "default": null
+    },
+    "boards": {
+      "items": {
+        "$ref": "#/$defs/ExtraBoard"
+      },
+      "maxItems": 3,
+      "title": "Boards",
+      "type": "array"
     },
     "circuit_layout": {
       "$ref": "#/$defs/CircuitLayout"

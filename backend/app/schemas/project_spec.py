@@ -12,6 +12,8 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 
 CURRENT_SCHEMA_VERSION = 1
 BOARD_INSTANCE_ID = "board"
+# Boards a project can have besides its main board, each running its own code.
+MAX_EXTRA_BOARDS = 3
 
 Slug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]{0,79}$")]
 InstanceId = Annotated[str, StringConstraints(pattern=r"^[a-zA-Z][a-zA-Z0-9_-]{0,39}$")]
@@ -126,6 +128,16 @@ class Firmware(SpecModel):
 
     def added_libraries(self) -> list[LibraryDependency]:
         return [lib for lib in self.libraries if lib.added]
+
+
+class ExtraBoard(SpecModel):
+    """A board besides the main one. It has its own code, and wires reach it by `instance_id`."""
+
+    instance_id: InstanceId
+    slug: Slug
+    label: PartLabel | None = None
+    rationale: str | None = Field(default=None, max_length=1000)
+    firmware: Firmware = Field(default_factory=Firmware)
 
 
 class CanvasPosition(SpecModel):
@@ -266,6 +278,9 @@ class ProjectSpec(SpecModel):
     schema_version: Literal[1] = 1
     requirements: Requirements = Field(default_factory=Requirements)
     board: BoardSelection | None = None
+    # More boards, wired to the main one or to parts, each with its own code. The main board
+    # keeps `board` and `firmware`, so a one-board project is unchanged.
+    boards: list[ExtraBoard] = Field(default_factory=list, max_length=MAX_EXTRA_BOARDS)
     components: list[ComponentInstance] = Field(default_factory=list, max_length=500)
     connections: list[Connection] = Field(default_factory=list, max_length=2000)
     firmware: Firmware = Field(default_factory=Firmware)
@@ -282,17 +297,61 @@ class ProjectSpec(SpecModel):
             raise ValueError("component instance_id values must be unique")
         if BOARD_INSTANCE_ID in ids:
             raise ValueError(f"'{BOARD_INSTANCE_ID}' is reserved for the selected board")
-        known = set(ids)
+        board_ids = [b.instance_id for b in self.boards]
+        if self.boards and self.board is None:
+            raise ValueError("choose the main board before adding more boards")
+        if BOARD_INSTANCE_ID in board_ids or len(set(board_ids)) != len(board_ids):
+            raise ValueError("each board needs its own instance_id")
+        if set(board_ids) & set(ids):
+            raise ValueError("a board and a part can't share an instance_id")
+        known = set(ids) | set(board_ids)
         if self.board is not None:
             known.add(BOARD_INSTANCE_ID)
         for connection in self.connections:
             for end in (connection.source, connection.target):
                 if end.instance_id not in known:
                     raise ValueError(f"connection references unknown instance '{end.instance_id}'")
-        paths = [f.path for f in self.firmware.files]
-        if len(paths) != len(set(paths)):
-            raise ValueError("firmware file paths must be unique")
+        for firmware in (self.firmware, *(b.firmware for b in self.boards)):
+            paths = [f.path for f in firmware.files]
+            if len(paths) != len(set(paths)):
+                raise ValueError("firmware file paths must be unique")
         return self
+
+    # ---- Boards by instance_id: BOARD_INSTANCE_ID is the main board.
+
+    def board_ids(self) -> list[str]:
+        """Every board, the main one first. Empty without a main board."""
+        if self.board is None:
+            return []
+        return [BOARD_INSTANCE_ID, *(b.instance_id for b in self.boards)]
+
+    def is_board(self, instance_id: str) -> bool:
+        return instance_id in self.board_ids()
+
+    def extra_board(self, instance_id: str) -> ExtraBoard | None:
+        return next((b for b in self.boards if b.instance_id == instance_id), None)
+
+    def board_slug(self, instance_id: str = BOARD_INSTANCE_ID) -> str | None:
+        if instance_id == BOARD_INSTANCE_ID:
+            return self.board.slug if self.board else None
+        extra = self.extra_board(instance_id)
+        return extra.slug if extra else None
+
+    def firmware_of(self, instance_id: str = BOARD_INSTANCE_ID) -> Firmware | None:
+        if instance_id == BOARD_INSTANCE_ID:
+            return self.firmware if self.board else None
+        extra = self.extra_board(instance_id)
+        return extra.firmware if extra else None
+
+    def with_firmware(self, instance_id: str, firmware: Firmware) -> "ProjectSpec":
+        """A copy with one board's code replaced."""
+        if instance_id == BOARD_INSTANCE_ID:
+            return self.model_copy(update={"firmware": firmware})
+        boards = [
+            b.model_copy(update={"firmware": firmware}) if b.instance_id == instance_id else b
+            for b in self.boards
+        ]
+        return self.model_copy(update={"boards": boards})
 
 
 # Maps a schema version to the function upgrading a raw document to the next version.

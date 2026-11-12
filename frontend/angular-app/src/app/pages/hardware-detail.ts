@@ -135,7 +135,7 @@ function isPhysical(spec: Spec): boolean {
                 <div class="panel-title"><h2>{{ '3D model' | t }}</h2></div>
                 <div class="panel-body">
                   <app-hardware-model-viewer [url]="url" [name]="c.name" />
-                  <p class="small faint viewer-note">{{ 'Drag to turn. Board outline and part positions come from the manufacturer\\'s design files; part heights are estimates.' | t }}</p>
+                  <p class="small faint viewer-note">{{ 'Drag to turn. Sizes come from the sources listed under Documentation; anything they don\\'t state is estimated.' | t }}</p>
                 </div>
               </section>
             }
@@ -403,7 +403,12 @@ export class HardwareDetailPage implements OnInit {
     const parts = [c?.length_mm, c?.width_mm, c?.height_mm].filter((d) => d != null);
     return parts.length ? `${parts.map(Number).join(' × ')} mm` : 'Not recorded';
   });
-  protected readonly assetLabel = computed(() => ASSET_LABELS[this.item()?.asset_status ?? 'not_available']);
+  protected readonly assetLabel = computed(() => {
+    const item = this.item();
+    // A model Ardiground built (shown above) isn't a CAD file, but it is a 3D asset.
+    if (item?.model_url && (item.asset_status ?? 'not_available') === 'not_available') return 'A 3D model is shown above';
+    return ASSET_LABELS[item?.asset_status ?? 'not_available'];
+  });
   protected readonly holeCount = computed(() => ((this.item()?.mechanical?.['holes'] as unknown[] | undefined) ?? []).length);
   protected readonly padCount = computed(() => ((this.item()?.mechanical?.['pads'] as unknown[] | undefined) ?? []).length);
   protected readonly simulation = computed(() => {

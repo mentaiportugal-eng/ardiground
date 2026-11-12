@@ -194,8 +194,47 @@ def _mega() -> Footprint:
     return _build("mega", width, height, "documented", placed)
 
 
+_NODEMCU_LEFT = [
+    "3V3",
+    "GND",
+    "TX",
+    "RX",
+    "D8",
+    "D7",
+    "D6",
+    "D5",
+    "GND",
+    "3V3",
+    "D4",
+    "D3",
+    "D2",
+    "D1",
+    "D0",
+]
+_NODEMCU_RIGHT = [
+    "VIN",
+    "GND",
+    "RST",
+    "EN",
+    "3V3",
+    "GND",
+    "SK",
+    "SO",
+    "SC",
+    "S1",
+    "S2",
+    "S3",
+    "VU",
+    "GND",
+    "A0",
+]
+
+
 def _boards() -> dict[str, Footprint]:
     return {
+        "mauser-096-6784-nodemcu-v3": _dual(
+            "nodemcu", 150, _NODEMCU_LEFT, _NODEMCU_RIGHT, "documented"
+        ),
         "esp32-devkitc-v4-wroom-32e": _dual("esp32", 154, _ESP32_J2, _ESP32_J3, "documented"),
         "arduino-nano": _dual("nano", 112, _NANO_D, _NANO_A, "documented"),
         "raspberry-pi-pico": _dual("pico", 124, _PICO_L, _PICO_R, "standard"),
@@ -207,11 +246,13 @@ def _boards() -> dict[str, Footprint]:
 _BOARDS = _boards()
 _MODULE_ART = {
     "adafruit-oled-128x64-326": ("oled", 170.0, 150.0, "top"),
+    "mauser-096-7806-oled-128x64": ("oled", 170.0, 150.0, "top"),
     "adafruit-tft-18-358": ("tft", 308.0, 188.0, "top"),
     "hc-sr04": ("sonar", 248.0, 112.0, "bottom"),
     "aosong-am2302-dht22": ("dht", 84.0, 132.0, "bottom"),
     "tdk-ps1240-buzzer": ("buzzer", 92.0, 92.0, "bottom"),
     "kingbright-wp7113srd-d": ("led", 56.0, 92.0, "bottom"),
+    "mauser-017-0210-led-5mm-red": ("led", 56.0, 92.0, "bottom"),
     "seeed-grove-4-digit-display": ("tm1637", 231.0, 132.0, "bottom"),
 }
 
@@ -221,7 +262,7 @@ def footprint_for(slug: str, category: str, pin_names: Sequence[str]) -> Footpri
     board = _BOARDS.get(slug)
     if board is not None:
         return board
-    if slug == "omron-b3f-1000" and len(pin_names) == 2:
+    if slug in ("omron-b3f-1000", "omron-b3f-1025") and len(pin_names) == 2:
         placed: list[Placed] = [
             (pin_names[0], 0, 40, "left"),
             (pin_names[1], 80, 40, "right"),

@@ -141,7 +141,12 @@ def test_only_capable_boards_are_offered_to_the_model(llm, provider, facts) -> N
 
 
 def test_no_capable_board_stops_before_calling_the_model(llm, provider, db) -> None:
-    facts = {s: f for s, f in load_catalogue_facts(db).items() if s != ESP32}
+    # Without any Wi-Fi board (the ESP32 and the NodeMCU), nothing meets the requirement.
+    facts = {
+        s: f
+        for s, f in load_catalogue_facts(db).items()
+        if s not in (ESP32, "mauser-096-6784-nodemcu-v3")
+    }
     with pytest.raises(NoCandidateBoard):
         recommend_hardware(llm, analysis(required_capabilities=["wifi"]), facts, None, 3)
     assert provider.calls == []

@@ -25,6 +25,18 @@ import { COLON_X, DIGIT_X, DIGIT_Y, SEGMENT_PATHS } from './seven-segment';
           <rect x="24" [attr.y]="height() - 22" width="14" height="10" class="smd" />
           <rect [attr.x]="width() - 38" [attr.y]="height() - 22" width="14" height="10" class="smd" />
         }
+        @case ('nodemcu') {
+          <!-- NodeMCU V3: upright, USB at the top, the ESP-12E module and its antenna at the bottom. -->
+          <rect [attr.width]="width()" [attr.height]="height()" rx="6" class="pcb-black" />
+          <rect [attr.x]="width() / 2 - 15" y="-4" width="30" height="20" rx="2" class="usb" />
+          <rect [attr.x]="width() / 2 - 22" y="48" width="44" height="24" rx="2" class="ic" />
+          <text class="silk" [attr.x]="width() / 2" y="92">LoLin</text>
+          <rect x="30" [attr.y]="height() - 100" [attr.width]="width() - 60" height="94" rx="2" class="module" />
+          <rect x="36" [attr.y]="height() - 94" [attr.width]="width() - 72" height="58" rx="2" class="can" />
+          <text class="silk big" [attr.x]="width() / 2" [attr.y]="height() - 66">ESP8266</text>
+          <text class="silk tiny" [attr.x]="width() / 2" [attr.y]="height() - 52">ESP-12E</text>
+          <path class="antenna" [attr.d]="'M44 ' + (height() - 22) + 'h' + (width() - 88) + 'v5H52v5h' + (width() - 96)" />
+        }
         @case ('uno') {
           <rect [attr.width]="width()" [attr.height]="height()" rx="10" class="pcb-teal" />
           <rect x="-8" y="52" width="52" height="56" rx="3" class="usb" />

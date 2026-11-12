@@ -107,7 +107,7 @@ class CompileRequest(BaseModel):
 
 
 class SimulateRequest(BaseModel):
-    family: Literal["esp32", "avr", "rp2040"]
+    family: Literal["esp32", "esp8266", "avr", "rp2040"]
     main: Annotated[str, Field(max_length=120)]
     files: Annotated[list[SourceFile], Field(min_length=1, max_length=MAX_FILES)]
 

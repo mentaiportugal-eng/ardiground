@@ -1,0 +1,32 @@
+{
+  "schema": "ardiground.hardware-model/1",
+  "catalogue_slug": "kingbright-wp7113srd-d",
+  "product_name": "Kingbright WP7113SRD/D 5 mm red LED",
+  "manufacturer": "Kingbright",
+  "model": "WP7113SRD/D",
+  "units": "metres in model.glb; millimetres in this file",
+  "model_origin": "Middle of the rim's underside. Leads along X: anode at -X, cathode at +X; the lens points up.",
+  "overall_mm": [5.9, 5.9, 35.6],
+  "parts": 5,
+  "triangles": 2476,
+  "geometry": "Simplified shapes built from a script, sized from Kingbright's package drawing.",
+  "from_datasheet": [
+    "lens 5.0 mm, rim 5.9 mm, 1.0 mm max thick, with a flat on the cathode side",
+    "8.6 mm tall",
+    "leads 0.5 mm square, 2.54 mm apart, 27 mm min long"
+  ],
+  "estimated": [
+    "which lead is longer isn't stated, so both are 27 mm",
+    "how much of the rim the flat removes"
+  ],
+  "colours": "Red diffused lens, as the datasheet's selection guide states.",
+  "provenance": {
+    "datasheet": "https://www.kingbrightusa.com/images/catalog/SPEC/WP7113SRD-D.pdf",
+    "datasheet_note": "Spec No DSAF2433, Rev V.9A, 08/05/2020"
+  },
+  "web_path": "models/hardware/kingbright-wp7113srd-d.glb",
+  "verification": {
+    "status": "generated",
+    "compared_with_datasheet": "package drawing"
+  }
+}

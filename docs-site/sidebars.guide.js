@@ -9,7 +9,7 @@ const sidebars = {
       type: 'category',
       label: 'Building a project',
       collapsed: false,
-      items: ['ai-project-creator', 'projects', 'circuit', 'code', 'playground', 'enclosure', 'documentation-tab'],
+      items: ['ai-project-creator', 'projects', 'circuit', 'code', 'playground', 'multiple-boards', 'enclosure', 'documentation-tab'],
     },
     'hardware-library',
     'ai-usage',

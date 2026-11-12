@@ -153,6 +153,12 @@ def export(spec: ProjectSpec, project_name: str, names: dict[str, str]) -> Wokwi
     ]
     positions = spec.circuit_layout.positions
     column = 0
+    for extra in spec.boards:
+        title = extra.label or names.get(extra.slug, extra.slug)
+        left_out.append(
+            f"{title}: only the main board is exported, so add this board, its code and its "
+            "wires in Wokwi by hand."
+        )
     for component in spec.components:
         slugs[component.instance_id] = component.slug
         mapped = PARTS.get(component.slug)
