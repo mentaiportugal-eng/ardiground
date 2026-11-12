@@ -1,0 +1,33 @@
+{
+  "schema": "ardiground.hardware-model/1",
+  "catalogue_slug": "esp32-devkitc-v4-wroom-32e",
+  "product_name": "ESP32-DevKitC V4 (WROOM-32E)",
+  "manufacturer": "Espressif",
+  "model": "ESP32-DevKitC-32E (V4)",
+  "units": "metres in model.glb; millimetres in this file",
+  "model_origin": "Middle of the board outline, at the tips of the header pins. Antenna towards -glTF Z (+Y in Blender), the 3V3...5V row at -X.",
+  "pcb_mm": {"width": 27.94, "length": 48.26, "thickness": 1.6, "status": "outline from Espressif's dimension drawing; thickness estimated"},
+  "overall_mm": [27.94, 54.3, 14.0],
+  "parts": 140,
+  "triangles": 27956,
+  "geometry": "Simplified shapes built from a script, placed from Espressif's dimension drawing.",
+  "from_drawing": [
+    "board 27.94 x 48.26 mm",
+    "two rows of 19 pins, 25.40 mm apart, 2.54 mm pitch, the last pin 1.29 mm from the USB edge",
+    "module 18.00 mm wide, overhanging the board by 6.04 mm, its pads ending 19.43 mm from that edge",
+    "places and outlines of the micro-USB, EN and Boot buttons, USB-to-UART chip and regulator",
+    "printed pin labels"
+  ],
+  "estimated": [
+    "all heights: PCB 1.6 mm, module 0.8 mm plus a 2.3 mm shield can, USB 2.8 mm, buttons 2 mm",
+    "header pins 8 mm below the board and 1.6 mm above it, under a 2.5 mm plastic strip",
+    "the shield can's outline and the antenna trace's shape"
+  ],
+  "variants_note": "Modelled on Espressif's own board. Boards sold under this name by other makers (for example with a USB-C connector) can differ in small details.",
+  "provenance": {
+    "dimensions": "https://dl.espressif.com/dl/schematics/esp32_devkitc_v4_dimensions.pdf",
+    "user_guide": "https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32/esp32-devkitc/user_guide.html"
+  },
+  "web_path": "models/hardware/esp32-devkitc-v4-wroom-32e.glb",
+  "verification": {"status": "generated", "compared_with_drawing": "top view against the dimension drawing"}
+}

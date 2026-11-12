@@ -54,6 +54,12 @@ export function pinLocalMm(unit: Pick<ModelUnit, 'art' | 'width' | 'height'>, pi
     const boardY = top ? 50.8 : 2.54;
     return { x: boardX - BOARD_LENGTH_MM / 2, z: BOARD_WIDTH_MM / 2 - boardY };
   }
+  if (unit.art === 'esp32') {
+    // Espressif's ESP32-DevKitC V4 drawing: rows 25.40 mm apart, 19 pins on 2.54 mm, the last
+    // 1.29 mm from the USB edge of the 48.26 mm board. The footprint draws the same order.
+    const row = Math.round((pin.y - 66) / 14);
+    return { x: pin.x < unit.width / 2 ? -12.7 : 12.7, z: 48.26 / 2 - 1.29 - (18 - row) * 2.54 };
+  }
   return { x: (pin.x - unit.width / 2) / UNITS_PER_MM, z: (pin.y - unit.height / 2) / UNITS_PER_MM };
 }
 

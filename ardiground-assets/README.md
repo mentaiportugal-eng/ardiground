@@ -28,6 +28,7 @@ Models are built headless from a Python script, so a build is repeatable. No pai
 | `mauser-017-0210-led-5mm-red` | 5 mm red LED sold by Mauser (017-0210). No maker or drawing is published, so it is the standard 5 mm lamp, every size estimated | Yes, on the `mauser-017-0210-led-5mm-red` record |
 | `kingbright-wp7113srd-d` | Kingbright WP7113SRD/D 5 mm red LED. Simplified shapes sized from Kingbright's package drawing | Yes, on the `kingbright-wp7113srd-d` record |
 | `mauser-096-6784-nodemcu-v3` | NodeMCU V3 (LoLin, ESP-12E, CH340) sold by Mauser. No drawing is published, so it is laid out from the seller's photo, sizes estimated | Yes, on the `mauser-096-6784-nodemcu-v3` record |
+| `esp32-devkitc-v4-wroom-32e` | Espressif ESP32-DevKitC V4 with the WROOM-32E. Placed from Espressif's dimension drawing; heights estimated | Yes, on the `esp32-devkitc-v4-wroom-32e` record |
 
 ## Boards built from official CAD
 

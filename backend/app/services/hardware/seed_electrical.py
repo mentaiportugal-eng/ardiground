@@ -746,6 +746,7 @@ ILLUSTRATION_NOTE = "not a photo"
 
 # slug -> GLB path under the web root. Sources and accuracy are in ardiground-assets/hardware/.
 MODELS: dict[str, str] = {
+    "esp32-devkitc-v4-wroom-32e": "models/hardware/esp32-devkitc-v4-wroom-32e.glb",
     MAUSER_NODEMCU_V3: "models/hardware/mauser-096-6784-nodemcu-v3.glb",
     "kingbright-wp7113srd-d": "models/hardware/kingbright-wp7113srd-d.glb",
     MAUSER_LED_RED: "models/hardware/mauser-017-0210-led-5mm-red.glb",
