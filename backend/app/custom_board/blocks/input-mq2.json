@@ -1,0 +1,108 @@
+{
+  "slug": "input-mq2",
+  "name": "Gas and smoke input (MQ-2)",
+  "summary": "A 3-way screw terminal for an MQ-2 combustible gas and smoke sensor on 5 V. Its load resistor is a divider that also scales the signal to the ESP32's ADC range.",
+  "category": "input",
+  "sources": [
+    {
+      "key": "hanwei-mq2",
+      "title": "MQ-2 Semiconductor Sensor for Combustible Gas",
+      "publisher": "Hanwei Electronics",
+      "document": "MQ-2 datasheet (Pololu-hosted copy)",
+      "revision": "undated",
+      "url": "https://www.pololu.com/file/0J309/MQ2.pdf"
+    },
+    {
+      "key": "espressif-esp32",
+      "title": "ESP32 Series Datasheet",
+      "publisher": "Espressif Systems",
+      "document": "esp32_datasheet_en",
+      "revision": "Version 5.3",
+      "url": "https://www.espressif.com/sites/default/files/documentation/esp32_datasheet_en.pdf"
+    }
+  ],
+  "parts": [
+    {
+      "ref": "J1",
+      "symbol": "Connector:Screw_Terminal_01x03",
+      "footprint": "TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-3-5.08_1x03_P5.08mm_Horizontal",
+      "value": "VCC SIG GND",
+      "pins": {
+        "1": "V5",
+        "2": "SIG",
+        "3": "GND"
+      },
+      "cite": {
+        "source": "hanwei-mq2",
+        "where": "Basic test loop: VC and VH may share one supply; the sensor's other end goes to the load resistance RL, across which VRL is measured"
+      },
+      "note": "Wire the sensor's heater (H) and one side (A) to VCC, the heater's other end to GND and its other side (B) to SIG."
+    },
+    {
+      "ref": "R1",
+      "symbol": "Device:R",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "value": "10k 1%",
+      "pins": {
+        "1": "SIG",
+        "2": "OUT"
+      },
+      "cite": {
+        "source": "hanwei-mq2",
+        "where": "Circuit load resistance RL adjustable: R1 + R2 = 18.2 kΩ, within the sensor's 2–20 kΩ sensing resistance"
+      }
+    },
+    {
+      "ref": "R2",
+      "symbol": "Device:R",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "value": "8.2k 1%",
+      "pins": {
+        "1": "OUT",
+        "2": "GND"
+      },
+      "cite": {
+        "source": "espressif-esp32",
+        "where": "Table 4-3, ADC Characteristics: with atten = 3 the effective range is 150–2450 mV"
+      },
+      "note": "OUT is 0.45 × VRL: at most 2.34 V with VRL at the 5.2 V supply limit."
+    }
+  ],
+  "ports": [
+    {
+      "name": "V5",
+      "kind": "power_in",
+      "net": "V5",
+      "description": "5 V for the heater and the sensing circuit.",
+      "required": true,
+      "v_min": 4.8,
+      "v_max": 5.2,
+      "draw_a": 0.186,
+      "cite": {
+        "source": "hanwei-mq2",
+        "where": "Heater voltage VH 5.0 V ± 0.2 V; heater resistance 31 Ω ± 3 Ω: 5.2 V / 28 Ω = 186 mA at most (heater consumption at most 900 mW)"
+      }
+    },
+    {
+      "name": "GND",
+      "kind": "ground",
+      "net": "GND",
+      "description": "Ground.",
+      "required": true
+    },
+    {
+      "name": "OUT",
+      "kind": "analog_in",
+      "net": "OUT",
+      "description": "To an analog pin (ADC1 on an ESP32). Higher means more gas. The sensor needs over 48 hours of preheating before its readings settle.",
+      "required": true,
+      "cite": {
+        "source": "espressif-esp32",
+        "where": "Table 4-3, ADC Characteristics: with atten = 3 the effective range is 150–2450 mV"
+      }
+    }
+  ],
+  "layout_notes": [
+    "The sensor gets hot: mount it off the board, at the end of its wires."
+  ]
+}

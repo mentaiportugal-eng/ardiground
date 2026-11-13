@@ -76,7 +76,10 @@
       "mpn": "MBRS3100T3G",
       "pins": { "1": "VOUT", "2": "VFUSED" },
       "cite": { "source": "onsemi-mbrs3100", "where": "Maximum Ratings: 100 V reverse, 3.0 A average forward" },
-      "note": "Blocks a reversed supply. In series, so the board loses at most 0.79 V at 3 A."
+      "note": "Blocks a reversed supply. In series, so the board loses at most 0.79 V at 3 A.",
+      "ratings": [
+        {"kind": "reverse_voltage", "port": "VIN", "limit": 100, "cite": {"source": "onsemi-mbrs3100", "where": "Maximum Ratings: VRRM, VRWM and VR 100 V"}}
+      ]
     },
     {
       "ref": "D2",
@@ -86,7 +89,10 @@
       "mpn": "SMAJ33A",
       "pins": { "1": "VOUT", "2": "GND" },
       "cite": { "source": "bourns-smaj", "where": "Electrical Characteristics, SMAJ33A: breakdown 36.7 V min, clamping 53.3 V at 7.5 A" },
-      "note": "Unidirectional. Pin 1 is the cathode (banded end), on the protected rail."
+      "note": "Unidirectional. Pin 1 is the cathode (banded end), on the protected rail.",
+      "ratings": [
+        {"kind": "standoff_voltage", "port": "VIN", "limit": 33, "cite": {"source": "bourns-smaj", "where": "Electrical Characteristics, SMAJ33A: working peak reverse voltage 33 V"}}
+      ]
     }
   ],
   "ports": [

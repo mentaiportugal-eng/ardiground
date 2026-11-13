@@ -10,6 +10,8 @@ from typing import Annotated, Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
+from app.custom_board.polygon import area, is_simple
+
 CURRENT_SCHEMA_VERSION = 1
 BOARD_INSTANCE_ID = "board"
 # Boards a project can have besides its main board, each running its own code.
@@ -322,18 +324,49 @@ class BoardNet(SpecModel):
 
 
 class BoardOutline(SpecModel):
+    """The board's shape. A rectangle (with rounded corners), a circle (width is the
+    diameter), or a polygon: any outline, its points in mm from the top-left corner of the
+    box width x height that holds it."""
+
+    shape: Literal["rectangle", "circle", "polygon"] = "rectangle"
     width_mm: Millimetres = 100.0
     height_mm: Millimetres = 80.0
-    corner_radius_mm: float = Field(default=1.0, ge=0, le=50)
+    corner_radius_mm: float = Field(default=1.0, ge=0, le=50)  # rectangles only
+    points: list[tuple[float, float]] = Field(default_factory=list, max_length=500)
     # Diameter of a hole near each corner; None leaves the corners free.
     mounting_hole_mm: float | None = Field(default=3.2, ge=1, le=10)
     copper_layers: Literal[2, 4] = 2
 
     @model_validator(mode="after")
     def _fits(self) -> Self:
-        if self.corner_radius_mm * 2 >= min(self.width_mm, self.height_mm):
-            raise ValueError("the corner radius is too large for the board")
+        if self.shape == "rectangle":
+            if self.corner_radius_mm * 2 >= min(self.width_mm, self.height_mm):
+                raise ValueError("the corner radius is too large for the board")
+        elif self.shape == "circle":
+            if abs(self.width_mm - self.height_mm) > 0.01:
+                raise ValueError("a round board's width and height are both its diameter")
+        else:
+            self._check_polygon()
+        if self.shape != "polygon" and self.points:
+            raise ValueError("only a polygon outline has points")
         return self
+
+    def _check_polygon(self) -> None:
+        pts = self.points
+        if len(pts) < 3:
+            raise ValueError("an outline needs at least 3 points")
+        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+        if (
+            min(xs) < -0.01
+            or min(ys) < -0.01
+            or max(xs) > self.width_mm + 0.01
+            or max(ys) > self.height_mm + 0.01
+        ):
+            raise ValueError("the outline's points must lie within its width and height")
+        if abs(area(pts)) < 1.0:
+            raise ValueError("the outline encloses no area")
+        if not is_simple(pts):
+            raise ValueError("the outline crosses itself")
 
 
 # A part's place on the board: a block part by "<instance>/<ref>" (buck/C1), a loose part by
@@ -351,6 +384,23 @@ class PartPlacement(SpecModel):
     rotation: Literal[0, 90, 180, 270] = 0
 
 
+# A symbol's place on the schematic: a part's placement key, with ":<unit>" for the second
+# and later units of a part drawn in several (U4:2).
+SchematicKey = Annotated[
+    str,
+    StringConstraints(
+        pattern=r"^[a-zA-Z][a-zA-Z0-9_-]{0,39}(/[A-Z]{1,3}[0-9]{1,3})?(:[0-9]{1,2})?$"
+    ),
+]
+
+
+class SchematicPlace(SpecModel):
+    """Where the person put a symbol on the schematic, in mm from the sheet's top-left."""
+
+    x_mm: float = Field(ge=-2000, le=4000)
+    y_mm: float = Field(ge=-2000, le=4000)
+
+
 class CustomBoard(SpecModel):
     """The board's design. The project's `firmware` runs on the block named by `mcu`."""
 
@@ -361,6 +411,11 @@ class CustomBoard(SpecModel):
     nets: list[BoardNet] = Field(default_factory=list, max_length=1000)
     # Parts the person placed. Parts not listed are placed automatically.
     placement: dict[PlacementKey, PartPlacement] = Field(default_factory=dict, max_length=2000)
+    # Symbols the person moved on the schematic. The others are laid out automatically.
+    schematic: dict[SchematicKey, SchematicPlace] = Field(default_factory=dict, max_length=4000)
+    # The hottest air around the board in use, which sets how hot its parts run. The
+    # failure-risk checks work at this temperature.
+    ambient_max_c: float = Field(default=60.0, ge=-40, le=125)
 
     @model_validator(mode="after")
     def _references_are_consistent(self) -> Self:

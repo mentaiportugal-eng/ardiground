@@ -34,12 +34,16 @@
       "value": "LMR36510ADDA",
       "mpn": "LMR36510ADDAR",
       "pins": { "1": "GND", "2": "VIN", "3": "VIN", "4": "PG", "5": "FB", "6": "VCC", "7": "BOOT", "8": "SW", "9": "GND" },
-      "cite": { "source": "ti-lmr36510", "where": "Table 5-1: EN can be connected directly to VIN; PG can be left open; the thermal pad goes to the ground plane" }
+      "cite": { "source": "ti-lmr36510", "where": "Table 5-1: EN can be connected directly to VIN; PG can be left open; the thermal pad goes to the ground plane" },
+      "ratings": [
+        {"kind": "input_voltage", "port": "VIN", "limit": 70, "recommended_max": 65, "cite": {"source": "ti-lmr36510", "where": "Section 6.1: VIN to PGND at most 70 V; Section 6.3: recommended 4.2–65 V"}},
+        {"kind": "output_current", "port": "VOUT", "limit": 1.0, "cite": {"source": "ti-lmr36510", "where": "Section 6.3: output current 0–1 A"}}
+      ]
     },
     { "ref": "C1", "symbol": "Device:C", "footprint": "Capacitor_SMD:C_1210_3225Metric", "value": "2.2µF 100V X7R", "pins": { "1": "VIN", "2": "GND" }, "cite": { "source": "ti-lmr36510", "where": "Section 8.2.1.2.5: at least 2.2 µF, rated for the maximum input voltage, preferably twice; 100 V X7R chosen" } },
     { "ref": "C2", "symbol": "Device:C", "footprint": "Capacitor_SMD:C_0805_2012Metric", "value": "220nF 100V X7R", "pins": { "1": "VIN", "2": "GND" }, "cite": { "source": "ti-lmr36510", "where": "Section 8.2.1.2.5: small-case 220 nF, 100 V X7R, as close as possible to the regulator" } },
-    { "ref": "C3", "symbol": "Device:C", "footprint": "Capacitor_SMD:C_0603_1608Metric", "value": "1µF X7R", "pins": { "1": "VCC", "2": "GND" }, "cite": { "source": "ti-lmr36510", "where": "Table 5-1, VCC pin: a high-quality 1 µF capacitor to PGND" }, "note": "Rate it above 5.5 V, the VCC pin's absolute maximum (Section 6.1)." },
-    { "ref": "C4", "symbol": "Device:C", "footprint": "Capacitor_SMD:C_0603_1608Metric", "value": "100nF 16V X7R", "pins": { "1": "BOOT", "2": "SW" }, "cite": { "source": "ti-lmr36510", "where": "Section 8.2.1.2.6: 100 nF, at least 16 V" } },
+    { "ref": "C3", "symbol": "Device:C", "footprint": "Capacitor_SMD:C_0603_1608Metric", "value": "1µF X7R", "pins": { "1": "VCC", "2": "GND" }, "cite": { "source": "ti-lmr36510", "where": "Table 5-1, VCC pin: a high-quality 1 µF capacitor to PGND" }, "note": "Rate it above 5.5 V, the VCC pin's absolute maximum (Section 6.1).", "across_v_max": 5.5, "across_cite": { "source": "ti-lmr36510", "where": "Section 6.1: VCC to PGND at most 5.5 V" } },
+    { "ref": "C4", "symbol": "Device:C", "footprint": "Capacitor_SMD:C_0603_1608Metric", "value": "100nF 16V X7R", "pins": { "1": "BOOT", "2": "SW" }, "cite": { "source": "ti-lmr36510", "where": "Section 8.2.1.2.6: 100 nF, at least 16 V" }, "across_v_max": 5.5, "across_cite": { "source": "ti-lmr36510", "where": "Section 6.1: CBOOT to SW at most 5.5 V" } },
     {
       "ref": "L1",
       "symbol": "Device:L",

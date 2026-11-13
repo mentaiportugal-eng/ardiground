@@ -1,0 +1,111 @@
+{
+  "slug": "input-contact",
+  "name": "Contact input (switch or alarm contact)",
+  "summary": "A 2-way screw terminal for a dry contact (a float switch, a door switch, a flood alarm with a contact output): pulled up to 3.3 V, closed reads low, with a series resistor and a filter capacitor at the controller pin.",
+  "category": "input",
+  "sources": [
+    {
+      "key": "espressif-wroom-32e",
+      "title": "ESP32-WROOM-32E & ESP32-WROOM-32UE Datasheet",
+      "publisher": "Espressif Systems",
+      "document": "esp32-wroom-32e_esp32-wroom-32ue_datasheet_en",
+      "revision": "v2.1",
+      "url": "https://www.espressif.com/sites/default/files/documentation/esp32-wroom-32e_esp32-wroom-32ue_datasheet_en.pdf"
+    }
+  ],
+  "parts": [
+    {
+      "ref": "J1",
+      "symbol": "Connector:Screw_Terminal_01x02",
+      "footprint": "TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal",
+      "value": "IN GND",
+      "pins": {
+        "1": "CONTACT",
+        "2": "GND"
+      },
+      "cite": {
+        "source": "espressif-wroom-32e",
+        "where": "Table 15: VIH 0.75 × VDD to VDD + 0.3 V, VIL up to 0.25 × VDD, with VDD 3.3 V"
+      }
+    },
+    {
+      "ref": "R1",
+      "symbol": "Device:R",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "value": "10k",
+      "pins": {
+        "1": "V3V3",
+        "2": "CONTACT"
+      },
+      "cite": {
+        "source": "espressif-wroom-32e",
+        "where": "Table 15: VIH 0.75 × VDD to VDD + 0.3 V, VIL up to 0.25 × VDD, with VDD 3.3 V"
+      },
+      "note": "Pull-up: an open contact reads 3.3 V, a closed one 0 V."
+    },
+    {
+      "ref": "R2",
+      "symbol": "Device:R",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "value": "1k",
+      "pins": {
+        "1": "CONTACT",
+        "2": "OUT"
+      },
+      "cite": {
+        "source": "espressif-wroom-32e",
+        "where": "Table 15: VIH 0.75 × VDD to VDD + 0.3 V, VIL up to 0.25 × VDD, with VDD 3.3 V"
+      },
+      "note": "Limits the current into the pin from a spike on the wire."
+    },
+    {
+      "ref": "C1",
+      "symbol": "Device:C",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "value": "100nF 16V X7R",
+      "pins": {
+        "1": "OUT",
+        "2": "GND"
+      },
+      "cite": {
+        "source": "espressif-wroom-32e",
+        "where": "Table 15: VIH 0.75 × VDD to VDD + 0.3 V, VIL up to 0.25 × VDD, with VDD 3.3 V"
+      },
+      "note": "With R2, filters contact bounce and noise (0.1 ms)."
+    }
+  ],
+  "ports": [
+    {
+      "name": "V3V3",
+      "kind": "power_in",
+      "net": "V3V3",
+      "description": "3.3 V for the pull-up.",
+      "required": true,
+      "v_min": 3.0,
+      "v_max": 3.6,
+      "draw_a": 0.00033,
+      "cite": {
+        "source": "espressif-wroom-32e",
+        "where": "Table 14: VDD 3.0–3.6 V; 3.3 V / 10 kΩ = 0.33 mA with the contact closed"
+      }
+    },
+    {
+      "name": "GND",
+      "kind": "ground",
+      "net": "GND",
+      "description": "Ground.",
+      "required": true
+    },
+    {
+      "name": "OUT",
+      "kind": "digital_io",
+      "net": "OUT",
+      "description": "To a controller pin: high when open, low when closed.",
+      "required": true,
+      "cite": {
+        "source": "espressif-wroom-32e",
+        "where": "Table 15: VIH 0.75 × VDD to VDD + 0.3 V, VIL up to 0.25 × VDD, with VDD 3.3 V"
+      }
+    }
+  ]
+}

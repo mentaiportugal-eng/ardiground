@@ -2,7 +2,8 @@ import { comboOf, ShortcutId, Shortcuts, typingIn } from '../../../core/shortcut
 import { Spinner } from '../../../shared/loading';
 import { RouterLink } from '@angular/router';
 import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, HostListener, inject, OnDestroy, signal, untracked, viewChild } from '@angular/core';
-import { apiErrorMessage, ComponentDetail, ComponentSummary, Connection, CustomBoardApi, HardwareApi, ProjectSpec, Severity } from '../../../core/api';
+import { apiErrorMessage, ComponentDetail, ComponentSummary, Connection, CustomBoardApi, HardwareApi, ProjectSpec, Severity, StarterKind } from '../../../core/api';
+import { withMonitoringCode } from '../custom-board/custom-board-model';
 import { firstValueFrom } from 'rxjs';
 import { LayoutState } from '../../../core/layout-state';
 import { Icon, IconName } from '../../../shared/icon';
@@ -175,8 +176,12 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
             <div class="blank empty"><h2>{{ 'Choose a board to begin' | t }}</h2><p>{{ 'Drag a board or a part here from the library. You can sketch with parts first and add a board later.' | t }}</p>
               @if (canStartCustom()) {
                 <p class="custom-start">{{ 'Or design your own PCB: a microcontroller, power supply and connectors on one board, exported to KiCad.' | t }}</p>
-                <button class="btn" type="button" data-testid="start-custom-board" [disabled]="startingCustom()" (click)="startCustomBoard()">
-                  <app-icon name="chip" [size]="15" /> {{ 'Design a custom board' | t }}</button>
+                <div class="custom-starters">
+                  <button class="btn" type="button" data-testid="start-custom-board" [disabled]="startingCustom()" (click)="startCustomBoard('industrial')">
+                    <app-icon name="chip" [size]="15" /> {{ 'Design a custom board' | t }}</button>
+                  <button class="btn" type="button" data-testid="start-monitoring-board" [disabled]="startingCustom()" (click)="startCustomBoard('monitoring')">
+                    <app-icon name="chip" [size]="15" /> {{ 'Monitoring controller (ESP32)' | t }}</button>
+                </div>
                 @if (customError(); as e) { <p class="small">{{ e | t }}</p> }
               }
             </div>
@@ -626,12 +631,17 @@ export class CircuitTab implements OnDestroy {
     return this.store.isOwner() && !!spec && !spec.board && !spec.boards?.length && !spec.components?.length && !spec.connections?.length;
   });
 
-  protected async startCustomBoard(): Promise<void> {
+  /** A working board to start from; a monitoring controller comes with its code. */
+  protected async startCustomBoard(kind: StarterKind): Promise<void> {
     this.startingCustom.set(true);
     this.customError.set(null);
     try {
-      const board = await firstValueFrom(this.customBoards.starter());
-      this.store.patchSpec((spec) => ({ ...spec, custom_board: board }));
+      const board = await firstValueFrom(this.customBoards.starter(kind));
+      const made = kind === 'monitoring' ? await firstValueFrom(this.customBoards.monitoringCode(board)) : null;
+      this.store.patchSpec((spec) => {
+        const next = { ...spec, custom_board: board };
+        return made ? withMonitoringCode(next, made) : next;
+      });
     } catch (error) {
       this.customError.set(apiErrorMessage(error));
     } finally {

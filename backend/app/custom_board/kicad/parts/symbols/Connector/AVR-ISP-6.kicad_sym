@@ -1,14 +1,11 @@
-(symbol
-	"AVR-ISP-6"
+(symbol "AVR-ISP-6"
 	(pin_names
 		(offset 1.016)
 	)
 	(exclude_from_sim no)
 	(in_bom yes)
 	(on_board yes)
-	(property
-		"Reference"
-		"J"
+	(property "Reference" "J"
 		(at -6.35 11.43 0)
 		(effects
 			(font
@@ -17,9 +14,7 @@
 			(justify left)
 		)
 	)
-	(property
-		"Value"
-		"AVR-ISP-6"
+	(property "Value" "AVR-ISP-6"
 		(at 0 11.43 0)
 		(effects
 			(font
@@ -28,9 +23,7 @@
 			(justify left)
 		)
 	)
-	(property
-		"Footprint"
-		""
+	(property "Footprint" ""
 		(at -6.35 1.27 90)
 		(effects
 			(font
@@ -39,9 +32,7 @@
 			(hide yes)
 		)
 	)
-	(property
-		"Datasheet"
-		"~"
+	(property "Datasheet" "~"
 		(at -32.385 -13.97 0)
 		(effects
 			(font
@@ -50,9 +41,7 @@
 			(hide yes)
 		)
 	)
-	(property
-		"Description"
-		"Atmel 6-pin ISP connector"
+	(property "Description" "Atmel 6-pin ISP connector"
 		(at 0 0 0)
 		(effects
 			(font
@@ -61,9 +50,7 @@
 			(hide yes)
 		)
 	)
-	(property
-		"ki_keywords"
-		"AVR ISP Connector"
+	(property "ki_keywords" "AVR ISP Connector"
 		(at 0 0 0)
 		(effects
 			(font
@@ -72,9 +59,7 @@
 			(hide yes)
 		)
 	)
-	(property
-		"ki_fp_filters"
-		"IDC?Header*2x03* Pin?Header*2x03*"
+	(property "ki_fp_filters" "IDC?Header*2x03* Pin?Header*2x03*"
 		(at 0 0 0)
 		(effects
 			(font
@@ -83,8 +68,7 @@
 			(hide yes)
 		)
 	)
-	(symbol
-		"AVR-ISP-6_0_1"
+	(symbol "AVR-ISP-6_0_1"
 		(rectangle
 			(start -2.667 -6.858)
 			(end -2.413 -7.62)
@@ -163,23 +147,18 @@
 			)
 		)
 	)
-	(symbol
-		"AVR-ISP-6_1_1"
-		(pin
-			passive
-			line
+	(symbol "AVR-ISP-6_1_1"
+		(pin passive line
 			(at 10.16 5.08 180)
 			(length 2.54)
-			(name
-				"MISO"
+			(name "MISO"
 				(effects
 					(font
 						(size 1.27 1.27)
 					)
 				)
 			)
-			(number
-				"1"
+			(number "1"
 				(effects
 					(font
 						(size 1.27 1.27)
@@ -187,21 +166,17 @@
 				)
 			)
 		)
-		(pin
-			passive
-			line
+		(pin passive line
 			(at -2.54 12.7 270)
 			(length 2.54)
-			(name
-				"VCC"
+			(name "VCC"
 				(effects
 					(font
 						(size 1.27 1.27)
 					)
 				)
 			)
-			(number
-				"2"
+			(number "2"
 				(effects
 					(font
 						(size 1.27 1.27)
@@ -209,21 +184,17 @@
 				)
 			)
 		)
-		(pin
-			passive
-			line
+		(pin passive line
 			(at 10.16 0 180)
 			(length 2.54)
-			(name
-				"SCK"
+			(name "SCK"
 				(effects
 					(font
 						(size 1.27 1.27)
 					)
 				)
 			)
-			(number
-				"3"
+			(number "3"
 				(effects
 					(font
 						(size 1.27 1.27)
@@ -231,21 +202,17 @@
 				)
 			)
 		)
-		(pin
-			passive
-			line
+		(pin passive line
 			(at 10.16 2.54 180)
 			(length 2.54)
-			(name
-				"MOSI"
+			(name "MOSI"
 				(effects
 					(font
 						(size 1.27 1.27)
 					)
 				)
 			)
-			(number
-				"4"
+			(number "4"
 				(effects
 					(font
 						(size 1.27 1.27)
@@ -253,21 +220,17 @@
 				)
 			)
 		)
-		(pin
-			passive
-			line
+		(pin passive line
 			(at 10.16 -2.54 180)
 			(length 2.54)
-			(name
-				"~{RST}"
+			(name "~{RST}"
 				(effects
 					(font
 						(size 1.27 1.27)
 					)
 				)
 			)
-			(number
-				"5"
+			(number "5"
 				(effects
 					(font
 						(size 1.27 1.27)
@@ -275,21 +238,17 @@
 				)
 			)
 		)
-		(pin
-			passive
-			line
+		(pin passive line
 			(at -2.54 -10.16 90)
 			(length 2.54)
-			(name
-				"GND"
+			(name "GND"
 				(effects
 					(font
 						(size 1.27 1.27)
 					)
 				)
 			)
-			(number
-				"6"
+			(number "6"
 				(effects
 					(font
 						(size 1.27 1.27)

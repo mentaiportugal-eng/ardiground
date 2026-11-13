@@ -1,0 +1,639 @@
+{
+  "slug": "expander-mcp23017",
+  "name": "I/O expander, 16 pins (MCP23017)",
+  "summary": "16 more digital pins over I2C, for relays, LEDs and contact inputs beyond the controller's own. Up to eight on one bus, each at its own address.",
+  "category": "input",
+  "sources": [
+    {
+      "key": "mchp-mcp23017",
+      "title": "MCP23017/MCP23S17 16-Bit I/O Expander with Serial Interface",
+      "publisher": "Microchip Technology",
+      "document": "DS20001952D",
+      "revision": "2022",
+      "url": "https://ww1.microchip.com/downloads/aemDocuments/documents/APID/ProductDocuments/DataSheets/MCP23017-Data-Sheet-DS20001952.pdf"
+    },
+    {
+      "key": "nxp-um10204",
+      "title": "UM10204 I2C-bus specification and user manual",
+      "publisher": "NXP Semiconductors",
+      "document": "UM10204",
+      "revision": "Rev. 7.0",
+      "url": "https://www.nxp.com/docs/en/user-guide/UM10204.pdf"
+    }
+  ],
+  "parameters": [
+    {
+      "name": "address",
+      "label": "I2C address",
+      "default": 32.0,
+      "options": [
+        {
+          "value": 32.0,
+          "label": "0x20"
+        },
+        {
+          "value": 33.0,
+          "label": "0x21"
+        },
+        {
+          "value": 34.0,
+          "label": "0x22"
+        },
+        {
+          "value": 35.0,
+          "label": "0x23"
+        },
+        {
+          "value": 36.0,
+          "label": "0x24"
+        },
+        {
+          "value": 37.0,
+          "label": "0x25"
+        },
+        {
+          "value": 38.0,
+          "label": "0x26"
+        },
+        {
+          "value": 39.0,
+          "label": "0x27"
+        }
+      ],
+      "cite": {
+        "source": "mchp-mcp23017",
+        "where": "Figure 3-4: control byte 0100 A2 A1 A0"
+      }
+    },
+    {
+      "name": "pullups",
+      "label": "I2C pull-up resistors",
+      "default": true,
+      "options": [
+        {
+          "value": true,
+          "label": "On this block"
+        },
+        {
+          "value": false,
+          "label": "Elsewhere on the bus"
+        }
+      ],
+      "cite": {
+        "source": "nxp-um10204",
+        "where": "Section 7.1: one pull-up per bus line"
+      },
+      "note": "A bus needs one pair of pull-ups: keep them on one block only."
+    }
+  ],
+  "parts": [
+    {
+      "ref": "U1",
+      "symbol": "Interface_Expansion:MCP23017_SO",
+      "footprint": "Package_SO:SOIC-28W_7.5x17.9mm_P1.27mm",
+      "value": "MCP23017-E/SO",
+      "mpn": "MCP23017-E/SO",
+      "pins": {
+        "1": "GPB0",
+        "2": "GPB1",
+        "3": "GPB2",
+        "4": "GPB3",
+        "5": "GPB4",
+        "6": "GPB5",
+        "7": "GPB6",
+        "8": "GPB7",
+        "21": "GPA0",
+        "22": "GPA1",
+        "23": "GPA2",
+        "24": "GPA3",
+        "25": "GPA4",
+        "26": "GPA5",
+        "27": "GPA6",
+        "28": "GPA7",
+        "9": "VDD",
+        "10": "GND",
+        "12": "SCL",
+        "13": "SDA",
+        "18": "RESET",
+        "19": "INTB",
+        "20": "INTA",
+        "15": "GND",
+        "16": "GND",
+        "17": "GND"
+      },
+      "when": {
+        "address": 32.0
+      },
+      "cite": {
+        "source": "mchp-mcp23017",
+        "where": "Section 3.3.1: the address is 0100 A2 A1 A0, its pins biased externally; Table 2-1: pins 11 and 14 (SOIC) are not connected"
+      }
+    },
+    {
+      "ref": "U1",
+      "symbol": "Interface_Expansion:MCP23017_SO",
+      "footprint": "Package_SO:SOIC-28W_7.5x17.9mm_P1.27mm",
+      "value": "MCP23017-E/SO",
+      "mpn": "MCP23017-E/SO",
+      "pins": {
+        "1": "GPB0",
+        "2": "GPB1",
+        "3": "GPB2",
+        "4": "GPB3",
+        "5": "GPB4",
+        "6": "GPB5",
+        "7": "GPB6",
+        "8": "GPB7",
+        "21": "GPA0",
+        "22": "GPA1",
+        "23": "GPA2",
+        "24": "GPA3",
+        "25": "GPA4",
+        "26": "GPA5",
+        "27": "GPA6",
+        "28": "GPA7",
+        "9": "VDD",
+        "10": "GND",
+        "12": "SCL",
+        "13": "SDA",
+        "18": "RESET",
+        "19": "INTB",
+        "20": "INTA",
+        "15": "VDD",
+        "16": "GND",
+        "17": "GND"
+      },
+      "when": {
+        "address": 33.0
+      },
+      "cite": {
+        "source": "mchp-mcp23017",
+        "where": "Section 3.3.1: the address is 0100 A2 A1 A0, its pins biased externally; Table 2-1: pins 11 and 14 (SOIC) are not connected"
+      }
+    },
+    {
+      "ref": "U1",
+      "symbol": "Interface_Expansion:MCP23017_SO",
+      "footprint": "Package_SO:SOIC-28W_7.5x17.9mm_P1.27mm",
+      "value": "MCP23017-E/SO",
+      "mpn": "MCP23017-E/SO",
+      "pins": {
+        "1": "GPB0",
+        "2": "GPB1",
+        "3": "GPB2",
+        "4": "GPB3",
+        "5": "GPB4",
+        "6": "GPB5",
+        "7": "GPB6",
+        "8": "GPB7",
+        "21": "GPA0",
+        "22": "GPA1",
+        "23": "GPA2",
+        "24": "GPA3",
+        "25": "GPA4",
+        "26": "GPA5",
+        "27": "GPA6",
+        "28": "GPA7",
+        "9": "VDD",
+        "10": "GND",
+        "12": "SCL",
+        "13": "SDA",
+        "18": "RESET",
+        "19": "INTB",
+        "20": "INTA",
+        "15": "GND",
+        "16": "VDD",
+        "17": "GND"
+      },
+      "when": {
+        "address": 34.0
+      },
+      "cite": {
+        "source": "mchp-mcp23017",
+        "where": "Section 3.3.1: the address is 0100 A2 A1 A0, its pins biased externally; Table 2-1: pins 11 and 14 (SOIC) are not connected"
+      }
+    },
+    {
+      "ref": "U1",
+      "symbol": "Interface_Expansion:MCP23017_SO",
+      "footprint": "Package_SO:SOIC-28W_7.5x17.9mm_P1.27mm",
+      "value": "MCP23017-E/SO",
+      "mpn": "MCP23017-E/SO",
+      "pins": {
+        "1": "GPB0",
+        "2": "GPB1",
+        "3": "GPB2",
+        "4": "GPB3",
+        "5": "GPB4",
+        "6": "GPB5",
+        "7": "GPB6",
+        "8": "GPB7",
+        "21": "GPA0",
+        "22": "GPA1",
+        "23": "GPA2",
+        "24": "GPA3",
+        "25": "GPA4",
+        "26": "GPA5",
+        "27": "GPA6",
+        "28": "GPA7",
+        "9": "VDD",
+        "10": "GND",
+        "12": "SCL",
+        "13": "SDA",
+        "18": "RESET",
+        "19": "INTB",
+        "20": "INTA",
+        "15": "VDD",
+        "16": "VDD",
+        "17": "GND"
+      },
+      "when": {
+        "address": 35.0
+      },
+      "cite": {
+        "source": "mchp-mcp23017",
+        "where": "Section 3.3.1: the address is 0100 A2 A1 A0, its pins biased externally; Table 2-1: pins 11 and 14 (SOIC) are not connected"
+      }
+    },
+    {
+      "ref": "U1",
+      "symbol": "Interface_Expansion:MCP23017_SO",
+      "footprint": "Package_SO:SOIC-28W_7.5x17.9mm_P1.27mm",
+      "value": "MCP23017-E/SO",
+      "mpn": "MCP23017-E/SO",
+      "pins": {
+        "1": "GPB0",
+        "2": "GPB1",
+        "3": "GPB2",
+        "4": "GPB3",
+        "5": "GPB4",
+        "6": "GPB5",
+        "7": "GPB6",
+        "8": "GPB7",
+        "21": "GPA0",
+        "22": "GPA1",
+        "23": "GPA2",
+        "24": "GPA3",
+        "25": "GPA4",
+        "26": "GPA5",
+        "27": "GPA6",
+        "28": "GPA7",
+        "9": "VDD",
+        "10": "GND",
+        "12": "SCL",
+        "13": "SDA",
+        "18": "RESET",
+        "19": "INTB",
+        "20": "INTA",
+        "15": "GND",
+        "16": "GND",
+        "17": "VDD"
+      },
+      "when": {
+        "address": 36.0
+      },
+      "cite": {
+        "source": "mchp-mcp23017",
+        "where": "Section 3.3.1: the address is 0100 A2 A1 A0, its pins biased externally; Table 2-1: pins 11 and 14 (SOIC) are not connected"
+      }
+    },
+    {
+      "ref": "U1",
+      "symbol": "Interface_Expansion:MCP23017_SO",
+      "footprint": "Package_SO:SOIC-28W_7.5x17.9mm_P1.27mm",
+      "value": "MCP23017-E/SO",
+      "mpn": "MCP23017-E/SO",
+      "pins": {
+        "1": "GPB0",
+        "2": "GPB1",
+        "3": "GPB2",
+        "4": "GPB3",
+        "5": "GPB4",
+        "6": "GPB5",
+        "7": "GPB6",
+        "8": "GPB7",
+        "21": "GPA0",
+        "22": "GPA1",
+        "23": "GPA2",
+        "24": "GPA3",
+        "25": "GPA4",
+        "26": "GPA5",
+        "27": "GPA6",
+        "28": "GPA7",
+        "9": "VDD",
+        "10": "GND",
+        "12": "SCL",
+        "13": "SDA",
+        "18": "RESET",
+        "19": "INTB",
+        "20": "INTA",
+        "15": "VDD",
+        "16": "GND",
+        "17": "VDD"
+      },
+      "when": {
+        "address": 37.0
+      },
+      "cite": {
+        "source": "mchp-mcp23017",
+        "where": "Section 3.3.1: the address is 0100 A2 A1 A0, its pins biased externally; Table 2-1: pins 11 and 14 (SOIC) are not connected"
+      }
+    },
+    {
+      "ref": "U1",
+      "symbol": "Interface_Expansion:MCP23017_SO",
+      "footprint": "Package_SO:SOIC-28W_7.5x17.9mm_P1.27mm",
+      "value": "MCP23017-E/SO",
+      "mpn": "MCP23017-E/SO",
+      "pins": {
+        "1": "GPB0",
+        "2": "GPB1",
+        "3": "GPB2",
+        "4": "GPB3",
+        "5": "GPB4",
+        "6": "GPB5",
+        "7": "GPB6",
+        "8": "GPB7",
+        "21": "GPA0",
+        "22": "GPA1",
+        "23": "GPA2",
+        "24": "GPA3",
+        "25": "GPA4",
+        "26": "GPA5",
+        "27": "GPA6",
+        "28": "GPA7",
+        "9": "VDD",
+        "10": "GND",
+        "12": "SCL",
+        "13": "SDA",
+        "18": "RESET",
+        "19": "INTB",
+        "20": "INTA",
+        "15": "GND",
+        "16": "VDD",
+        "17": "VDD"
+      },
+      "when": {
+        "address": 38.0
+      },
+      "cite": {
+        "source": "mchp-mcp23017",
+        "where": "Section 3.3.1: the address is 0100 A2 A1 A0, its pins biased externally; Table 2-1: pins 11 and 14 (SOIC) are not connected"
+      }
+    },
+    {
+      "ref": "U1",
+      "symbol": "Interface_Expansion:MCP23017_SO",
+      "footprint": "Package_SO:SOIC-28W_7.5x17.9mm_P1.27mm",
+      "value": "MCP23017-E/SO",
+      "mpn": "MCP23017-E/SO",
+      "pins": {
+        "1": "GPB0",
+        "2": "GPB1",
+        "3": "GPB2",
+        "4": "GPB3",
+        "5": "GPB4",
+        "6": "GPB5",
+        "7": "GPB6",
+        "8": "GPB7",
+        "21": "GPA0",
+        "22": "GPA1",
+        "23": "GPA2",
+        "24": "GPA3",
+        "25": "GPA4",
+        "26": "GPA5",
+        "27": "GPA6",
+        "28": "GPA7",
+        "9": "VDD",
+        "10": "GND",
+        "12": "SCL",
+        "13": "SDA",
+        "18": "RESET",
+        "19": "INTB",
+        "20": "INTA",
+        "15": "VDD",
+        "16": "VDD",
+        "17": "VDD"
+      },
+      "when": {
+        "address": 39.0
+      },
+      "cite": {
+        "source": "mchp-mcp23017",
+        "where": "Section 3.3.1: the address is 0100 A2 A1 A0, its pins biased externally; Table 2-1: pins 11 and 14 (SOIC) are not connected"
+      }
+    },
+    {
+      "ref": "R1",
+      "symbol": "Device:R",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "value": "10k",
+      "pins": {
+        "1": "VDD",
+        "2": "RESET"
+      },
+      "cite": {
+        "source": "mchp-mcp23017",
+        "where": "Pin descriptions, RESET: hardware reset, must be externally biased"
+      }
+    },
+    {
+      "ref": "C1",
+      "symbol": "Device:C",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "value": "100nF 16V X7R",
+      "pins": {
+        "1": "VDD",
+        "2": "GND"
+      },
+      "cite": {
+        "source": "mchp-mcp23017",
+        "where": "Table 1-1, D001: VDD 1.8–5.5 V"
+      },
+      "note": "Decoupling, as is common practice; the datasheet doesn't specify it."
+    },
+    {
+      "ref": "R2",
+      "symbol": "Device:R",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "value": "4.7k",
+      "pins": {
+        "1": "VDD",
+        "2": "SDA"
+      },
+      "when": {
+        "pullups": true
+      },
+      "cite": {
+        "source": "nxp-um10204",
+        "where": "Section 7.1, pull-up resistor sizing: Rp(min) = (3.3 - 0.4) V / 3 mA = 967 Ω; 4.7 kΩ meets the 1 µs Standard-mode rise time up to 250 pF (0.8473 × RC)"
+      }
+    },
+    {
+      "ref": "R3",
+      "symbol": "Device:R",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "value": "4.7k",
+      "pins": {
+        "1": "VDD",
+        "2": "SCL"
+      },
+      "when": {
+        "pullups": true
+      },
+      "cite": {
+        "source": "nxp-um10204",
+        "where": "Section 7.1, pull-up resistor sizing: Rp(min) = (3.3 - 0.4) V / 3 mA = 967 Ω; 4.7 kΩ meets the 1 µs Standard-mode rise time up to 250 pF (0.8473 × RC)"
+      }
+    }
+  ],
+  "ports": [
+    {
+      "name": "VDD",
+      "kind": "power_in",
+      "net": "VDD",
+      "description": "Supply, normally the controller's 3.3 V so the I2C levels match.",
+      "required": true,
+      "v_min": 1.8,
+      "v_max": 5.5,
+      "draw_a": 0.001,
+      "draw_unknown": "what its pins source, up to 25 mA each and 125 mA in all",
+      "cite": {
+        "source": "mchp-mcp23017",
+        "where": "Table 1-1, D001 VDD 1.8–5.5 V, D004 IDD at most 1 mA; Absolute Maximum Ratings: 25 mA per output pin, 125 mA into VDD"
+      }
+    },
+    {
+      "name": "GND",
+      "kind": "ground",
+      "net": "GND",
+      "description": "Ground.",
+      "required": true
+    },
+    {
+      "name": "SDA",
+      "kind": "digital_io",
+      "net": "SDA",
+      "description": "I2C data, to the controller's SDA (IO21 on an ESP32).",
+      "required": true
+    },
+    {
+      "name": "SCL",
+      "kind": "digital_io",
+      "net": "SCL",
+      "description": "I2C clock, to the controller's SCL (IO22 on an ESP32).",
+      "required": true
+    },
+    {
+      "name": "INTA",
+      "kind": "digital_io",
+      "net": "INTA",
+      "description": "Interrupt for port A."
+    },
+    {
+      "name": "INTB",
+      "kind": "digital_io",
+      "net": "INTB",
+      "description": "Interrupt for port B."
+    },
+    {
+      "name": "GPA0",
+      "kind": "digital_io",
+      "net": "GPA0",
+      "description": "Input or output. 25 mA at most."
+    },
+    {
+      "name": "GPA1",
+      "kind": "digital_io",
+      "net": "GPA1",
+      "description": "Input or output. 25 mA at most."
+    },
+    {
+      "name": "GPA2",
+      "kind": "digital_io",
+      "net": "GPA2",
+      "description": "Input or output. 25 mA at most."
+    },
+    {
+      "name": "GPA3",
+      "kind": "digital_io",
+      "net": "GPA3",
+      "description": "Input or output. 25 mA at most."
+    },
+    {
+      "name": "GPA4",
+      "kind": "digital_io",
+      "net": "GPA4",
+      "description": "Input or output. 25 mA at most."
+    },
+    {
+      "name": "GPA5",
+      "kind": "digital_io",
+      "net": "GPA5",
+      "description": "Input or output. 25 mA at most."
+    },
+    {
+      "name": "GPA6",
+      "kind": "digital_io",
+      "net": "GPA6",
+      "description": "Input or output. 25 mA at most."
+    },
+    {
+      "name": "GPA7",
+      "kind": "digital_io",
+      "net": "GPA7",
+      "description": "Output only (DS20001952D, Features). 25 mA at most."
+    },
+    {
+      "name": "GPB0",
+      "kind": "digital_io",
+      "net": "GPB0",
+      "description": "Input or output. 25 mA at most."
+    },
+    {
+      "name": "GPB1",
+      "kind": "digital_io",
+      "net": "GPB1",
+      "description": "Input or output. 25 mA at most."
+    },
+    {
+      "name": "GPB2",
+      "kind": "digital_io",
+      "net": "GPB2",
+      "description": "Input or output. 25 mA at most."
+    },
+    {
+      "name": "GPB3",
+      "kind": "digital_io",
+      "net": "GPB3",
+      "description": "Input or output. 25 mA at most."
+    },
+    {
+      "name": "GPB4",
+      "kind": "digital_io",
+      "net": "GPB4",
+      "description": "Input or output. 25 mA at most."
+    },
+    {
+      "name": "GPB5",
+      "kind": "digital_io",
+      "net": "GPB5",
+      "description": "Input or output. 25 mA at most."
+    },
+    {
+      "name": "GPB6",
+      "kind": "digital_io",
+      "net": "GPB6",
+      "description": "Input or output. 25 mA at most."
+    },
+    {
+      "name": "GPB7",
+      "kind": "digital_io",
+      "net": "GPB7",
+      "description": "Output only (DS20001952D, Features). 25 mA at most."
+    }
+  ],
+  "layout_notes": [
+    "Place C1 at pins 9 and 10."
+  ]
+}

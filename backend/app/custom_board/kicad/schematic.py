@@ -8,12 +8,14 @@ connector) get a PWR_FLAG, as KiCad's electrical rules check expects.
 
 import re
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from app.custom_board.kicad import GENERATOR, GENERATOR_VERSION, SCHEMATIC_VERSION
 from app.custom_board.kicad.netlist import Component, Netlist, symbol_fields
 from app.custom_board.kicad.parts import symbol
 from app.custom_board.kicad.sexpr import Expr, Sym, child, children, dump, head, num, real
+from app.schemas.project_spec import SchematicPlace
 
 GRID = 2.54
 NAMESPACE = uuid.UUID("6f0c1d55-5a3e-4c5e-9b8e-0a7d1f2c3b4a")
@@ -104,6 +106,11 @@ def _snap(value: float) -> float:
     return round(value / GRID) * GRID
 
 
+def _snap_fine(value: float) -> float:
+    """KiCad's connection grid: pins land on multiples of 1.27 mm."""
+    return round(round(value / 1.27) * 1.27, 4)
+
+
 def _embedded(lib_id: str) -> list[Expr]:
     """The library symbol as a schematic embeds it: named by its library id, with every
     pin visible. Hidden power pins would otherwise join a global net named after the pin."""
@@ -162,27 +169,66 @@ class Placed:
     unit: int = 1
 
 
-def layout(netlist: Netlist) -> list[Placed]:
-    """Columns of symbols, one per block, left to right; each unit of a part placed in turn."""
+def schematic_key(component: Component, unit: int) -> str:
+    return component.key if unit == 1 else f"{component.key}:{unit}"
+
+
+SHEET_WIDTH = 380.0  # mm of blocks across before the next row of blocks
+ROW_OF_SMALL = 6  # small parts side by side before the next row
+
+
+def layout(netlist: Netlist, stored: Mapping[str, SchematicPlace] | None = None) -> list[Placed]:
+    """Each block drawn as a person would: its ICs and connectors in a column, its small parts
+    (resistors, capacitors, diodes) in rows beside them. Blocks flow left to right and wrap,
+    so the sheet stays roughly landscape. Each unit of a part is placed in turn.
+    A symbol the person moved keeps its place (on KiCad's 1.27 mm grid)."""
+    stored = stored or {}
     placed: list[Placed] = []
-    column_x = 30.48
+    block_x, block_y, row_height = 25.4, 30.48, 0.0
     for group in netlist.groups:
         members = [c for c in netlist.components if c.group == group]
         if not members:
             continue
-        widest = 0.0
-        y = 40.64
-        for component in members:
-            for unit in units_of(component.symbol):
-                left, top, right, bottom = extent(component.symbol, unit)
-                x = _snap(column_x - left + 15.24)
-                y = _snap(y - top)
-                # Unit 1 keeps the plain id: the PCB footprint links to it.
-                key = component.ref if unit == 1 else f"{component.ref}:{unit}"
-                placed.append(Placed(component, x, y, stable_uuid("symbol", key), unit))
-                y += bottom + 12.7
-                widest = max(widest, right - left)
-        column_x = _snap(column_x + widest + 60.96)
+        units = [
+            (component, unit, extent(component.symbol, unit))
+            for component in members
+            for unit in units_of(component.symbol)
+        ]
+
+        def small(item: tuple[Component, int, tuple[float, float, float, float]]) -> bool:
+            component, unit, (left, _, right, _) = item
+            return len(pins_of(component.symbol, unit)) <= 3 and right - left <= 10.2
+
+        local: list[tuple[Component, int, float, float]] = []
+        column_width, y = 0.0, 0.0
+        for component, unit, (left, top, right, bottom) in (u for u in units if not small(u)):
+            local.append((component, unit, -left, y - top))
+            y += bottom - top + 10.16
+            column_width = max(column_width, right - left)
+        height = y
+        start_x = column_width + 20.32 if column_width else 0.0
+        x, row_y, tallest, width = start_x, 0.0, 0.0, column_width
+        smalls = [u for u in units if small(u)]
+        for i, (component, unit, (left, top, right, bottom)) in enumerate(smalls):
+            if i and i % ROW_OF_SMALL == 0:
+                x, row_y, tallest = start_x, row_y + tallest, 0.0
+            local.append((component, unit, x - left, row_y - top))
+            x += right - left + 17.78  # room for the reference and value beside it
+            tallest = max(tallest, bottom - top + 12.7)
+            width = max(width, x)
+            height = max(height, row_y + tallest)
+        if block_x > 25.4 and block_x + width > SHEET_WIDTH:
+            block_x, block_y, row_height = 25.4, _snap(block_y + row_height + 25.4), 0.0
+        for component, unit, lx, ly in local:
+            x, y = _snap(block_x + lx), _snap(block_y + ly)
+            # Unit 1 keeps the plain id: the PCB footprint links to it.
+            key = component.ref if unit == 1 else f"{component.ref}:{unit}"
+            chosen = stored.get(schematic_key(component, unit))
+            if chosen is not None:
+                x, y = _snap_fine(chosen.x_mm), _snap_fine(chosen.y_mm)
+            placed.append(Placed(component, x, y, stable_uuid("symbol", key), unit))
+        block_x = _snap(block_x + width + 30.48)
+        row_height = max(row_height, height)
     return placed
 
 
@@ -190,10 +236,12 @@ def pin_point(placed: Placed, pin: Pin) -> tuple[float, float]:
     return round(placed.x + pin.x, 4), round(placed.y - pin.y, 4)
 
 
-def write_schematic(netlist: Netlist, project: str) -> tuple[str, dict[str, str]]:
+def write_schematic(
+    netlist: Netlist, project: str, stored: Mapping[str, SchematicPlace] | None = None
+) -> tuple[str, dict[str, str]]:
     """The .kicad_sch text, and each reference's symbol uuid (the board links to them)."""
     root = stable_uuid("sheet", project)
-    placed = layout(netlist)
+    placed = layout(netlist, stored)
     items: list[Expr] = []
     taken: dict[tuple[float, float], str] = {}
     driven: dict[str, set[str]] = {}

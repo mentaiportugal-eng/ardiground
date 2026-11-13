@@ -80,7 +80,26 @@ def net(document: Board, name: str) -> list[dict[str, str]]:
 
 def test_every_block_loads_and_cites_its_sources() -> None:
     blocks = library()
-    assert set(blocks) == {"power-input-24v", "buck-lmr36510", "ldo-tlv75533", "mcu-atmega328p"}
+    assert set(blocks) == {
+        "power-input-24v",
+        "buck-lmr36510",
+        "ldo-tlv75533",
+        "mcu-atmega328p",
+        "mcu-esp32-devkitc",
+        "relay-g5le",
+        "input-dht22",
+        "input-hcsr04",
+        "input-contact",
+        "input-mq2",
+        "input-sct013",
+        "indicator-led",
+        "expander-mcp23017",
+        "i2c-header",
+        "buck-lmr36520",
+        "gsm-sim800l",
+        "ethernet-enc28j60",
+        "battery-backup-12v",
+    }
     for block in blocks.values():
         assert all(str(s.url).startswith("https://") for s in block.sources)
         assert all(part.cite.where for part in block.parts)
@@ -106,7 +125,9 @@ def test_a_correct_board_has_no_errors() -> None:
     # The protected rail is the supply less the diode's 0.79 V at most.
     assert rails["+24V"].voltage_min == pytest.approx(20.4 - 0.79)
     assert rails["+24V"].voltage_max == 28.8
-    assert rails["+3V3"].status == "pass"
+    # The header passes 3.3 V on to whatever is plugged in, whose current isn't known.
+    assert rails["+3V3"].status == "unknown"
+    assert any("J2" in item for item in rails["+3V3"].unquantified)
     # The MCU's 200 mA worst case is known; the regulator's ground current isn't.
     assert rails["+5V"].demand_a == pytest.approx(0.2)
     assert rails["+5V"].status == "unknown"

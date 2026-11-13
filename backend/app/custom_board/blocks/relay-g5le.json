@@ -1,0 +1,164 @@
+{
+  "slug": "relay-g5le",
+  "name": "Relay output, 10 A (G5LE)",
+  "summary": "An Omron G5LE-1 relay with a 5 V coil, switched by a transistor from one controller pin, with a flyback diode and NO/COM/NC screw terminals.",
+  "category": "output",
+  "sources": [
+    {
+      "key": "omron-g5le",
+      "title": "G5LE PCB Power Relay",
+      "publisher": "Omron",
+      "document": "Cat. No. K100-E1-07",
+      "revision": "K100-E1-07",
+      "url": "https://www.farnell.com/datasheets/2364166.pdf"
+    },
+    {
+      "key": "onsemi-mmbt2222a",
+      "title": "MMBT2222L, MMBT2222AL General Purpose Transistors",
+      "publisher": "onsemi",
+      "document": "MMBT2222LT1/D",
+      "revision": "Rev. 13",
+      "url": "https://www.onsemi.com/pdf/datasheet/mmbt2222lt1-d.pdf"
+    },
+    {
+      "key": "diodes-1n4148w",
+      "title": "1N4148W Surface Mount Fast Switching Diode",
+      "publisher": "Diodes Incorporated",
+      "document": "DS30086",
+      "revision": "Rev. 32-2",
+      "url": "https://www.diodes.com/assets/Datasheets/ds30086.pdf"
+    }
+  ],
+  "parts": [
+    {
+      "ref": "K1",
+      "symbol": "Relay:G5LE-1",
+      "footprint": "Relay_THT:Relay_SPDT_Omron-G5LE-1",
+      "value": "G5LE-1 DC5",
+      "mpn": "G5LE-1 DC5",
+      "pins": {
+        "1": "COM",
+        "2": "VCOIL",
+        "3": "NO",
+        "4": "NC",
+        "5": "COIL"
+      },
+      "cite": {
+        "source": "omron-g5le",
+        "where": "Terminal Arrangement (bottom view): coil between 2 and 5, 1 common, 3 normally open, 4 normally closed; contacts 10 A at 120 VAC, 8 A at 30 VDC"
+      },
+      "note": "Switching mains needs creepage and clearance designed for it; the checks don't cover that."
+    },
+    {
+      "ref": "Q1",
+      "symbol": "Transistor_BJT:MMBT2222A",
+      "footprint": "Package_TO_SOT_SMD:SOT-23",
+      "value": "MMBT2222A",
+      "mpn": "MMBT2222ALT1G",
+      "pins": {
+        "1": "BASE",
+        "2": "GND",
+        "3": "COIL"
+      },
+      "cite": {
+        "source": "onsemi-mmbt2222a",
+        "where": "Maximum Ratings: IC 600 mA, VCEO 40 V; VCE(sat) at most 0.3 V at IC 150 mA with IB 15 mA, so 79.4 mA of coil current needs about 8 mA of base current"
+      }
+    },
+    {
+      "ref": "R1",
+      "symbol": "Device:R",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "value": "220",
+      "pins": {
+        "1": "IN",
+        "2": "BASE"
+      },
+      "cite": {
+        "source": "onsemi-mmbt2222a",
+        "where": "VBE(sat) at most 1.2 V: (3.3 - 1.2) V / 220 Ω = 9.5 mA, above IC / 10"
+      }
+    },
+    {
+      "ref": "R2",
+      "symbol": "Device:R",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "value": "10k",
+      "pins": {
+        "1": "BASE",
+        "2": "GND"
+      },
+      "cite": {
+        "source": "onsemi-mmbt2222a",
+        "where": "holds the transistor off while the pin floats"
+      },
+      "note": "Keeps the relay off while the controller resets."
+    },
+    {
+      "ref": "D1",
+      "symbol": "Diode:1N4148W",
+      "footprint": "Diode_SMD:D_SOD-123",
+      "value": "1N4148W",
+      "mpn": "1N4148W-7-F",
+      "pins": {
+        "1": "VCOIL",
+        "2": "COIL"
+      },
+      "cite": {
+        "source": "diodes-1n4148w",
+        "where": "Maximum Ratings: IFM 300 mA, above the coil's 79.4 mA, which it carries when the transistor turns off"
+      },
+      "note": "Cathode (pin 1) to the coil's supply."
+    },
+    {
+      "ref": "J1",
+      "symbol": "Connector:Screw_Terminal_01x03",
+      "footprint": "TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-3-5.08_1x03_P5.08mm_Horizontal",
+      "value": "NO COM NC",
+      "pins": {
+        "1": "NO",
+        "2": "COM",
+        "3": "NC"
+      },
+      "cite": {
+        "source": "omron-g5le",
+        "where": "Ratings: rated carry current 10 A"
+      },
+      "to_choose": "A 3-way screw terminal rated for the current and voltage you switch, up to the relay's 10 A."
+    }
+  ],
+  "ports": [
+    {
+      "name": "VCOIL",
+      "kind": "power_in",
+      "net": "VCOIL",
+      "description": "5 V for the relay coil.",
+      "required": true,
+      "v_min": 3.75,
+      "v_max": 8.5,
+      "draw_a": 0.0794,
+      "cite": {
+        "source": "omron-g5le",
+        "where": "Ratings, Coil: 5 VDC, rated current 79.4 mA, must operate at 75 % of the rated voltage at most, maximum voltage 170 %"
+      }
+    },
+    {
+      "name": "GND",
+      "kind": "ground",
+      "net": "GND",
+      "description": "Ground.",
+      "required": true
+    },
+    {
+      "name": "IN",
+      "kind": "digital_io",
+      "net": "IN",
+      "description": "From a controller pin: high turns the relay on.",
+      "required": true
+    }
+  ],
+  "layout_notes": [
+    "Keep the contact tracks (NO, COM, NC) wide and away from the low-voltage circuit.",
+    "Put D1 right at the coil pins."
+  ]
+}

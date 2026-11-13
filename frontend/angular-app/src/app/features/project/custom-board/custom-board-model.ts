@@ -1,3 +1,4 @@
+import type { MonitoringCode, ProjectSpec } from '../../../core/api';
 import { BlockDef, CustomBoard, PartDef } from '../../../core/api';
 
 /** One connectable end: a block's port, or a connector's pin. */
@@ -167,5 +168,18 @@ export function setParameter(board: CustomBoard, id: string, name: string, value
   return {
     ...board,
     blocks: (board.blocks ?? []).map((b) => (b.instance_id === id ? { ...b, parameters: { ...(b.parameters ?? {}), [name]: value } } : b)),
+  };
+}
+
+/** The project's code replaced by generated monitoring code, keeping libraries it doesn't name. */
+export function withMonitoringCode(spec: ProjectSpec, made: MonitoringCode): ProjectSpec {
+  const names = new Set(made.libraries.map((l) => l.name.toLowerCase()));
+  return {
+    ...spec,
+    firmware: {
+      ...spec.firmware,
+      files: made.files,
+      libraries: [...made.libraries, ...(spec.firmware?.libraries ?? []).filter((l) => !names.has(l.name.toLowerCase()))],
+    },
   };
 }

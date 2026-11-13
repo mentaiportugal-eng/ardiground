@@ -1,0 +1,106 @@
+{
+  "slug": "input-dht22",
+  "name": "Temperature and humidity input (DHT22)",
+  "summary": "A 3-way screw terminal for a wired AM2302 (DHT22) sensor, with its data pull-up and supply capacitor from the datasheet.",
+  "category": "input",
+  "sources": [
+    {
+      "key": "aosong-am2302",
+      "title": "Digital relative humidity & temperature sensor AM2302/DHT22",
+      "publisher": "Aosong Electronics",
+      "document": "AM2302 datasheet (Adafruit-hosted copy)",
+      "revision": "undated",
+      "url": "https://cdn-shop.adafruit.com/datasheets/Digital+humidity+and+temperature+sensor+AM2302.pdf"
+    },
+    {
+      "key": "espressif-wroom-32e",
+      "title": "ESP32-WROOM-32E & ESP32-WROOM-32UE Datasheet",
+      "publisher": "Espressif Systems",
+      "document": "esp32-wroom-32e_esp32-wroom-32ue_datasheet_en",
+      "revision": "v2.1",
+      "url": "https://www.espressif.com/sites/default/files/documentation/esp32-wroom-32e_esp32-wroom-32ue_datasheet_en.pdf"
+    }
+  ],
+  "parts": [
+    {
+      "ref": "J1",
+      "symbol": "Connector:Screw_Terminal_01x03",
+      "footprint": "TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-3-5.08_1x03_P5.08mm_Horizontal",
+      "value": "VDD DATA GND",
+      "pins": {
+        "1": "VDD",
+        "2": "DATA",
+        "3": "GND"
+      },
+      "cite": {
+        "source": "aosong-am2302",
+        "where": "Section 4: red wire power supply, yellow wire data, black wire ground"
+      }
+    },
+    {
+      "ref": "R1",
+      "symbol": "Device:R",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "value": "1k",
+      "pins": {
+        "1": "VDD",
+        "2": "DATA"
+      },
+      "cite": {
+        "source": "aosong-am2302",
+        "where": "Section 5, connection diagram: 1 kΩ from VDD to DATA"
+      }
+    },
+    {
+      "ref": "C1",
+      "symbol": "Device:C",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "value": "100nF 16V X7R",
+      "pins": {
+        "1": "VDD",
+        "2": "GND"
+      },
+      "cite": {
+        "source": "aosong-am2302",
+        "where": "Section 6 (1): a 100 nF capacitor between VDD and GND for filtering"
+      }
+    }
+  ],
+  "ports": [
+    {
+      "name": "VDD",
+      "kind": "power_in",
+      "net": "VDD",
+      "description": "Sensor supply. With a 3.3 V controller, use 3.3 V: DATA is pulled up to this voltage.",
+      "required": true,
+      "v_min": 3.3,
+      "v_max": 5.5,
+      "draw_unknown": "the AM2302 datasheet gives no supply current",
+      "cite": {
+        "source": "aosong-am2302",
+        "where": "Section 3: power supply 3.3–5.5 V DC"
+      }
+    },
+    {
+      "name": "GND",
+      "kind": "ground",
+      "net": "GND",
+      "description": "Ground.",
+      "required": true
+    },
+    {
+      "name": "DATA",
+      "kind": "digital_io",
+      "net": "DATA",
+      "description": "The sensor's 1-wire data line (not Dallas 1-Wire), to a controller pin. Read it no more often than every 2 s (Section 6 (2)).",
+      "required": true,
+      "cite": {
+        "source": "espressif-wroom-32e",
+        "where": "Table 15: VIH 0.75 × VDD to VDD + 0.3 V, VIL up to 0.25 × VDD, with VDD 3.3 V"
+      }
+    }
+  ],
+  "layout_notes": [
+    "Place C1 at the terminal."
+  ]
+}

@@ -52,7 +52,10 @@
         "23": "PC0", "24": "PC1", "25": "PC2", "26": "PC3", "27": "PC4", "28": "PC5",
         "29": "RESET", "30": "PD0", "31": "PD1", "32": "PD2"
       },
-      "cite": { "source": "mchp-atmega328p", "where": "Section 1, pin configurations (32-pin TQFP)" }
+      "cite": { "source": "mchp-atmega328p", "where": "Section 1, pin configurations (32-pin TQFP)" },
+      "ratings": [
+        {"kind": "input_voltage", "port": "VCC", "limit": 6.0, "recommended_max": 5.5, "cite": {"source": "mchp-atmega328p", "where": "Section 29.1: maximum operating voltage 6.0 V (absolute maximum ratings)"}}
+      ]
     },
     {
       "ref": "Y1",

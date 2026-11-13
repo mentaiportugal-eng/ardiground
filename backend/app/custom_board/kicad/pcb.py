@@ -16,6 +16,8 @@ from app.custom_board.kicad.netlist import Netlist, symbol_fields, unconnected_n
 from app.custom_board.kicad.parts import MOUNTING_HOLES, footprint
 from app.custom_board.kicad.schematic import stable_uuid
 from app.custom_board.kicad.sexpr import Expr, Sym, children, dump, head, num, real
+from app.custom_board.outline import box_inside, hole_positions, outline_polygon
+from app.custom_board.polygon import point_inside
 from app.schemas.project_spec import BoardOutline, PartPlacement
 
 ORIGIN = (100.0, 100.0)
@@ -128,15 +130,6 @@ class Placed:
 Box = tuple[float, float, float, float]
 
 
-def hole_positions(outline: BoardOutline) -> list[tuple[float, float]]:
-    """Mounting hole centres from the board's top-left corner."""
-    if outline.mounting_hole_mm is None:
-        return []
-    inset = max(4.0, outline.corner_radius_mm, outline.mounting_hole_mm)
-    w, h = outline.width_mm, outline.height_mm
-    return [(inset, inset), (w - inset, inset), (w - inset, h - inset), (inset, h - inset)]
-
-
 def _overlap(a: Box, b: Box) -> bool:
     return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
 
@@ -162,6 +155,7 @@ def place_parts(
             (chosen.x_mm + left, chosen.y_mm + top, chosen.x_mm + right, chosen.y_mm + bottom)
         )
     margin = 3.0  # room for tracks between the edge and the first parts
+    shape = outline_polygon(outline)
     x, y, row = margin, margin, 0.0
     for group in netlist.groups:
         for c in netlist.components:
@@ -169,19 +163,42 @@ def place_parts(
                 continue
             left, top, right, bottom = bounds(c.footprint)
             width, height = right - left, bottom - top
-            for _ in range(5000):
+            for _ in range(20000):
                 if x + width > outline.width_mm - margin and x > margin:
                     x, y, row = margin, y + row + GAP, 0.0
-                clash = next((t for t in taken if _overlap((x, y, x + width, y + height), t)), None)
-                if clash is None:
+                    if y > outline.height_mm:  # no room left: place it below the board
+                        break
+                box = (x, y, x + width, y + height)
+                clash = next((t for t in taken if _overlap(box, t)), None)
+                if clash is not None:
+                    x = clash[2] + GAP
+                elif not box_inside(box, shape, margin=1.0):
+                    x += 1.0  # outside a round or shaped board here: try further along
+                else:
                     break
-                x = clash[2] + GAP
             placed[c.ref] = Placed(x - left, y - top, 0, False)
             taken.append((x, y, x + width, y + height))
             x += width + GAP
             row = max(row, height)
         x += GROUP_GAP
     return placed
+
+
+def parts_off_board(
+    netlist: Netlist, outline: BoardOutline, stored: Mapping[str, PartPlacement]
+) -> list[str]:
+    """Parts whose centre lies off the board: automatic placement puts them below it when the
+    board is full. A part only overhanging the edge (an antenna, a connector) isn't one."""
+    places = place_parts(netlist, outline, stored)
+    shape = outline_polygon(outline)
+    off = []
+    for c in netlist.components:
+        at = places[c.ref]
+        left, top, right, bottom = turned_bounds(c.footprint, at.rotation)
+        centre = (at.x + (left + right) / 2, at.y + (top + bottom) / 2)
+        if not point_inside(centre, shape):
+            off.append(c.ref)
+    return off
 
 
 def _place(
@@ -262,6 +279,31 @@ def _place(
 
 def _outline(outline: BoardOutline) -> list[Expr]:
     ox, oy = ORIGIN
+    if outline.shape == "circle":
+        r = outline.width_mm / 2
+        return [
+            [
+                Sym("gr_circle"),
+                [Sym("center"), num(ox + r), num(oy + r)],
+                [Sym("end"), num(ox + 2 * r), num(oy + r)],
+                EDGE,
+                [Sym("fill"), Sym("none")],
+                [Sym("layer"), "Edge.Cuts"],
+                [Sym("uuid"), stable_uuid("edge", "circle")],
+            ]
+        ]
+    if outline.shape == "polygon":
+        vertices: list[Expr] = [[Sym("xy"), num(ox + x), num(oy + y)] for x, y in outline.points]
+        return [
+            [
+                Sym("gr_poly"),
+                [Sym("pts"), *vertices],
+                EDGE,
+                [Sym("fill"), Sym("none")],
+                [Sym("layer"), "Edge.Cuts"],
+                [Sym("uuid"), stable_uuid("edge", "polygon")],
+            ]
+        ]
     w, h, r = outline.width_mm, outline.height_mm, outline.corner_radius_mm
     items: list[Expr] = []
 
@@ -419,6 +461,7 @@ def write_pcb(
 MIN_TRACK_MM = 0.15
 CLEARANCE_MM = 0.2
 EDGE_CLEARANCE_MM = 0.5  # copper to board edge, KiCad's default and common makers' minimum
+POWER_TRACK_MM = 0.5  # supply nets' tracks, the widest
 NET_CLASSES = [
     {
         "name": "Default",
@@ -431,7 +474,7 @@ NET_CLASSES = [
     {
         "name": "Power",
         "clearance": CLEARANCE_MM,
-        "track_width": 0.5,
+        "track_width": POWER_TRACK_MM,
         "via_diameter": 0.8,
         "via_drill": 0.4,
         "priority": 0,

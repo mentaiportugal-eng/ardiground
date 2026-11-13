@@ -9,6 +9,7 @@ from collections.abc import Mapping
 
 from app.circuit.schemas.pin_assignment import PinAssignment
 from app.circuit.services.schematic_generator import pin_assignments
+from app.custom_board.firmware import catalogue_parts
 from app.firmware.schemas.firmware import FirmwareCheck, FirmwareReport, FirmwareStatus
 from app.firmware.services.dependency_resolver import (
     check_includes,
@@ -188,7 +189,7 @@ def validate_firmware(
                 f"{assignment.signal} is wired, but the code never uses it.",
             )
 
-    slugs = {c.slug for c in spec.components}
+    slugs = {c.slug for c in spec.components} | catalogue_parts(spec.custom_board)
     locals_set = {f.path for f in files}
     board_slug = spec.board_slug(board_id) or ""
     added = firmware.added_libraries()

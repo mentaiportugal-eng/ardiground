@@ -124,12 +124,25 @@ class _Designators:
         return f"{prefix}{self.counts[prefix]}"
 
 
+def _local(instance_id: str, internal: str, board_names: set[str], label: str) -> str:
+    """A block's internal net, named after its instance and kept apart from every board net
+    (board_names, lowercase)."""
+    name = f"{instance_id}_{internal}"
+    if name.lower() in board_names:
+        name = f"{instance_id}__{internal}"
+    if name.lower() in board_names:
+        raise ExportError(f"Net {name} clashes with a net inside {label}.")
+    return name
+
+
 def expand(board: CustomBoard) -> Netlist:
     blocks = library()
     netlist = Netlist()
     designators = _Designators()
     board_net = {(m.instance_id, m.port): n.name for n in board.nets for m in n.members}
-    board_names = {n.name for n in board.nets}
+    # Compared without case: the autorouter's Specctra files treat ALARM_LED and alarm_LED
+    # as one net, so a block's internal net must differ from every board net in more than case.
+    board_names = {n.name.lower() for n in board.nets}
 
     for instance in board.blocks:
         definition = blocks.get(instance.block)
@@ -162,15 +175,15 @@ def expand(board: CustomBoard) -> Netlist:
             # Inside a converter or input stage, every net carries the supply current.
             for part in definition.parts_for(values):
                 netlist.power_nets.update(
-                    names.get(n) or f"{instance.instance_id}_{n}" for n in part.pins.values()
+                    names.get(n) or _local(instance.instance_id, n, board_names, label)
+                    for n in part.pins.values()
                 )
         for part in definition.parts_for(values):
             pins: dict[str, str] = {}
             for number, internal in part.pins.items():
-                name = names.get(internal) or f"{instance.instance_id}_{internal}"
-                if name not in names.values() and name in board_names:
-                    raise ExportError(f"Net {name} clashes with a net inside {label}.")
-                pins[number] = name
+                pins[number] = names.get(internal) or _local(
+                    instance.instance_id, internal, board_names, label
+                )
             prefix = re.match(r"[A-Z]+", part.ref)
             source = sources[part.cite.source]
             netlist.components.append(

@@ -14,7 +14,6 @@ nothing of theirs is linked into Ardiground. See docs/INTEGRATIONS.md.
 import hashlib
 import io
 import json
-import math
 import os
 import shutil
 import subprocess
@@ -27,14 +26,22 @@ from typing import Any
 from app.core.config import Settings
 from app.custom_board.kicad import LIBRARY_TAG
 from app.custom_board.kicad.export import NAME, project_files
-from app.custom_board.kicad.netlist import ExportError
-from app.custom_board.kicad.pcb import CLEARANCE_MM, EDGE_CLEARANCE_MM, ORIGIN
+from app.custom_board.kicad.netlist import ExportError, expand
+from app.custom_board.kicad.pcb import (
+    CLEARANCE_MM,
+    EDGE_CLEARANCE_MM,
+    MIN_TRACK_MM,
+    ORIGIN,
+    parts_off_board,
+)
+from app.custom_board.outline import inset, outline_polygon
 from app.schemas.project_spec import BoardOutline, CustomBoard
 
 BACKEND = Path(__file__).resolve().parents[3]
 GERBER_LAYERS = (
     "F.Cu,B.Cu,In1.Cu,In2.Cu,F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,F.Mask,B.Mask,Edge.Cuts"
 )
+JAVA_HEAP_MB = 512  # plenty for boards of a few hundred parts
 ROUTING_PASSES = 30
 PREVIEW_LAYERS = "F.Cu,B.Cu,Edge.Cuts,F.Silkscreen"
 
@@ -49,10 +56,15 @@ if not pcbnew.ExportSpecctraDSN(board, sys.argv[2]):
 # Arguments: board, SES path, ground net names separated by commas (may be empty).
 FROM_SES = """
 import sys, pcbnew
-path, session, grounds = sys.argv[1], sys.argv[2], sys.argv[3]
+path, session, grounds, narrowest = sys.argv[1], sys.argv[2], sys.argv[3], float(sys.argv[4])
 board = pcbnew.LoadBoard(path)
 if not pcbnew.ImportSpecctraSES(board, session):
     sys.exit("KiCad couldn't read the autorouter's result.")
+# The autorouter narrows a track to squeeze it between pins ("neck down"), sometimes below the
+# board's minimum width. Widen those pieces back; the rules check below catches any clash.
+for track in board.GetTracks():
+    if track.GetClass() == "PCB_TRACK" and track.GetWidth() < pcbnew.FromMM(narrowest):
+        track.SetWidth(pcbnew.FromMM(narrowest))
 box = board.GetBoardEdgesBoundingBox()
 corners = ((box.GetLeft(), box.GetTop()), (box.GetRight(), box.GetTop()),
            (box.GetRight(), box.GetBottom()), (box.GetLeft(), box.GetBottom()))
@@ -85,23 +97,10 @@ class FabricationError(ValueError):
 def keep_off_edge(dsn: Path, outline: BoardOutline) -> None:
     """Freerouting keeps only the track clearance from the board outline, but KiCad's rules
     want EDGE_CLEARANCE_MM. So the outline the router sees is moved in by the difference:
-    the same rounded rectangle, smaller. KiCad still checks against the real edge."""
-    inset = EDGE_CLEARANCE_MM - CLEARANCE_MM
+    the same shape, smaller. KiCad still checks against the real edge."""
     ox, oy = ORIGIN
-    left, top = ox + inset, oy + inset
-    right, bottom = ox + outline.width_mm - inset, oy + outline.height_mm - inset
-    r = max(outline.corner_radius_mm - inset, 0.0)
-    points: list[tuple[float, float]] = []
-    corners = (
-        (right - r, top + r, 90),
-        (left + r, top + r, 180),
-        (left + r, bottom - r, 270),
-        (right - r, bottom - r, 0),
-    )
-    for cx, cy, start in corners:
-        for step in range(9 if r else 1):
-            a = math.radians(start + step * 10) if r else 0.0
-            points.append((cx + r * math.cos(a), cy - r * math.sin(a)))
+    inner = inset(outline_polygon(outline), EDGE_CLEARANCE_MM - CLEARANCE_MM)
+    points = [(ox + x, oy + y) for x, y in inner]
     points.append(points[0])
     # Specctra here: micrometres, y up.
     path = "  ".join(f"{round(x * 1000)} {round(-y * 1000)}" for x, y in points)
@@ -191,7 +190,7 @@ class Fabrication:
 
 
 # Bump when routing changes, so boards routed before are routed again.
-ROUTING_VERSION = "1"
+ROUTING_VERSION = "7"
 
 
 def routes_dir() -> Path:
@@ -241,6 +240,18 @@ def route_board(board: CustomBoard, settings: Settings) -> Routed:
     tools = find_tools(settings)
     if isinstance(tools, str):
         raise FabricationError(tools)
+    # Before the cache: a board routed with parts off it must not be handed back.
+    try:
+        netlist = expand(board)
+    except ExportError as exc:
+        raise FabricationError(str(exc)) from exc
+    off = parts_off_board(netlist, board.outline, board.placement)
+    if off:
+        shown = ", ".join(off[:6]) + (" and more" if len(off) > 6 else "")
+        raise FabricationError(
+            f"{len(off)} parts don't fit on the board ({shown}). Make the board larger, or "
+            "place parts by hand in the Board view: only parts on the board can be routed."
+        )
     key = board_key(board)
     folder = routes_dir() / key
     report_path = folder / "drc.json"
@@ -255,6 +266,7 @@ def route_board(board: CustomBoard, settings: Settings) -> Routed:
     work = Path(tempfile.mkdtemp(prefix=f"{key}-", dir=routes_dir()))
     try:
         for name, text in project.files.items():
+            (work / name).parent.mkdir(parents=True, exist_ok=True)
             (work / name).write_text(text, encoding="utf-8", newline="\n")
         pcb, dsn, ses = work / f"{NAME}.kicad_pcb", work / f"{NAME}.dsn", work / f"{NAME}.ses"
         (work / "to_dsn.py").write_text(TO_DSN, encoding="utf-8")
@@ -262,7 +274,9 @@ def route_board(board: CustomBoard, settings: Settings) -> Routed:
         _run([tools.kicad_python, "to_dsn.py", pcb, dsn], work, timeout, "Preparing for routing")
         keep_off_edge(dsn, board.outline)
         _run(
-            [tools.java, "-jar", tools.freerouting, "-de", dsn, "-do", ses,
+            # A fixed heap: Java otherwise reserves a quarter of the memory, which fails
+            # on a machine whose page file can't grow.
+            [tools.java, f"-Xmx{JAVA_HEAP_MB}m", "-jar", tools.freerouting, "-de", dsn, "-do", ses,
              "-mp", str(ROUTING_PASSES), "--gui.enabled=false"],
             work, timeout, "Autorouting",
         )  # fmt: skip
@@ -270,7 +284,7 @@ def route_board(board: CustomBoard, settings: Settings) -> Routed:
             raise FabricationError("The autorouter finished without a result.")
         grounds = ",".join(sorted(project.netlist.ground_nets))
         _run(
-            [tools.kicad_python, "from_ses.py", pcb, ses, grounds],
+            [tools.kicad_python, "from_ses.py", pcb, ses, grounds, str(MIN_TRACK_MM)],
             work,
             timeout,
             "Importing routes",
@@ -313,6 +327,7 @@ def fabricate(board: CustomBoard, settings: Settings) -> Fabrication:
         shutil.copy(routed.pcb, pcb)
         for name, text in project.files.items():
             if name != f"{NAME}.kicad_pcb":
+                (work / name).parent.mkdir(parents=True, exist_ok=True)
                 (work / name).write_text(text, encoding="utf-8", newline="\n")
         fab = work / "fabrication"
         fab.mkdir()

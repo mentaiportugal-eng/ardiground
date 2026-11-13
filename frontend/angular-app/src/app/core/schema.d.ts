@@ -598,6 +598,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/custom-board/monitoring-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Monitoring Code
+         * @description ESP32 code made from the board: sensors, alarms, relays, MQTT, SMS and USB readings.
+         */
+        post: operations["monitoring_code_api_v1_custom_board_monitoring_code_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/custom-board/outline/dxf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Outline Dxf
+         * @description A board outline read from a DXF drawing: its largest closed shape, in millimetres.
+         */
+        post: operations["outline_dxf_api_v1_custom_board_outline_dxf_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/custom-board/route": {
         parameters: {
             query?: never;
@@ -619,6 +659,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/custom-board/schematic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Schematic
+         * @description The circuit as a schematic: every symbol's drawing and pins, laid out as in KiCad.
+         */
+        post: operations["schematic_api_v1_custom_board_schematic_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/custom-board/starter": {
         parameters: {
             query?: never;
@@ -628,7 +688,8 @@ export interface paths {
         };
         /**
          * Starter
-         * @description A working board to start a custom-board project from.
+         * @description A working board to start from: an industrial controller (ATmega328P, 24 V), or a
+         *     monitoring and alarm controller (ESP32, battery backup, sensors, relays, GSM).
          */
         get: operations["starter_api_v1_custom_board_starter_get"];
         put?: never;
@@ -2229,7 +2290,7 @@ export interface components {
              * Category
              * @enum {string}
              */
-            category: "mcu" | "power" | "protection";
+            category: "mcu" | "power" | "protection" | "input" | "output";
             /** Layout Notes */
             layout_notes?: string[];
             mcu?: components["schemas"]["McuInfo"] | null;
@@ -2269,12 +2330,22 @@ export interface components {
         };
         /** BoardCheck */
         BoardCheck: {
+            /**
+             * Ambient Max C
+             * @default 60
+             */
+            ambient_max_c: number;
             /** Findings */
             findings: components["schemas"]["Finding"][];
             /** Ok */
             ok: boolean;
             /** Rails */
             rails: components["schemas"]["Rail"][];
+            /**
+             * Stresses
+             * @default []
+             */
+            stresses: components["schemas"]["Stress"][];
         };
         /**
          * BoardMechanical
@@ -2313,7 +2384,12 @@ export interface components {
             /** Port */
             port: string;
         };
-        /** BoardOutline */
+        /**
+         * BoardOutline
+         * @description The board's shape. A rectangle (with rounded corners), a circle (width is the
+         *     diameter), or a polygon: any outline, its points in mm from the top-left corner of the
+         *     box width x height that holds it.
+         */
         BoardOutline: {
             /**
              * Copper Layers
@@ -2336,6 +2412,17 @@ export interface components {
              * @default 3.2
              */
             mounting_hole_mm: number | null;
+            /** Points */
+            points?: [
+                number,
+                number
+            ][];
+            /**
+             * Shape
+             * @default rectangle
+             * @enum {string}
+             */
+            shape: "rectangle" | "circle" | "polygon";
             /**
              * Width Mm
              * @default 100
@@ -2396,10 +2483,17 @@ export interface components {
             height: number;
             /** Holes */
             holes: components["schemas"]["HoleView"][];
+            /** Outline */
+            outline: [
+                number,
+                number
+            ][];
             /** Parts */
             parts: components["schemas"]["PartView"][];
             /** Power Nets */
             power_nets: string[];
+            /** Shape */
+            shape: string;
             /** Width */
             width: number;
         };
@@ -2423,6 +2517,11 @@ export interface components {
         };
         /** Body_open_project_file_api_v1_projects_open_file_post */
         Body_open_project_file_api_v1_projects_open_file_post: {
+            /** File */
+            file: string;
+        };
+        /** Body_outline_dxf_api_v1_custom_board_outline_dxf_post */
+        Body_outline_dxf_api_v1_custom_board_outline_dxf_post: {
             /** File */
             file: string;
         };
@@ -3023,6 +3122,11 @@ export interface components {
          * @description The board's design. The project's `firmware` runs on the block named by `mcu`.
          */
         CustomBoard: {
+            /**
+             * Ambient Max C
+             * @default 60
+             */
+            ambient_max_c: number;
             /** Blocks */
             blocks?: components["schemas"]["BlockInstance"][];
             /** Mcu */
@@ -3035,6 +3139,10 @@ export interface components {
             /** Placement */
             placement?: {
                 [key: string]: components["schemas"]["PartPlacement"];
+            };
+            /** Schematic */
+            schematic?: {
+                [key: string]: components["schemas"]["SchematicPlace"];
             };
         };
         /** CustomLimits */
@@ -3358,7 +3466,7 @@ export interface components {
              * Severity
              * @enum {string}
              */
-            severity: "error" | "unknown" | "pass";
+            severity: "error" | "warning" | "unknown" | "pass";
         };
         /** Firmware */
         Firmware: {
@@ -3932,6 +4040,15 @@ export interface components {
              */
             note: string;
         };
+        /** MonitoringCode */
+        MonitoringCode: {
+            /** Files */
+            files: components["schemas"]["SourceFile"][];
+            /** Libraries */
+            libraries: components["schemas"]["LibraryDependency"][];
+            /** Notes */
+            notes: string[];
+        };
         /** Net */
         Net: {
             /** Color */
@@ -4076,6 +4193,9 @@ export interface components {
         };
         /** PartDef */
         PartDef: {
+            across_cite?: components["schemas"]["Cite"] | null;
+            /** Across V Max */
+            across_v_max?: number | null;
             cite: components["schemas"]["Cite"];
             /** Footprint */
             footprint: string;
@@ -4087,6 +4207,8 @@ export interface components {
             pins: {
                 [key: string]: string;
             };
+            /** Ratings */
+            ratings?: components["schemas"]["Rating"][];
             /** Ref */
             ref: string;
             /** Symbol */
@@ -4306,6 +4428,8 @@ export interface components {
         PortDef: {
             /** Above Output */
             above_output?: string | null;
+            /** Backup Min V */
+            backup_min_v?: number | null;
             cite?: components["schemas"]["Cite"] | null;
             /** Description */
             description: string;
@@ -4613,13 +4737,51 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "error" | "unknown" | "pass";
+            status: "error" | "warning" | "unknown" | "pass";
             /** Unquantified */
             unquantified: string[];
             /** Voltage Max */
             voltage_max: number;
             /** Voltage Min */
             voltage_min: number;
+        };
+        /**
+         * Rating
+         * @description A datasheet limit of a part, and the block port whose voltage or current stresses it.
+         *
+         *     input_voltage: the voltage reaching `port` (a power_in), against the part's maximum.
+         *     output_current: the current drawn from `port` (a power_out), against its rating.
+         *     linear_junction: a linear regulator's junction temperature, from its loss
+         *         (input `port` voltage - `output_port` voltage) x output current and `theta_ja`.
+         *     reverse_voltage: the supply on `port` reversed across a diode (reverse polarity).
+         *     standoff_voltage: the voltage on `port` across a TVS diode, against its working voltage.
+         *     dissipation_junction: a junction temperature from a worst-case loss worked out inside the
+         *         block (`dissipation_w`, cited) and `theta_ja`, at the hottest air around the board.
+         */
+        Rating: {
+            cite: components["schemas"]["Cite"];
+            /** Dissipation W */
+            dissipation_w?: number | null;
+            /**
+             * Internal Load A
+             * @default 0
+             */
+            internal_load_a: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "input_voltage" | "output_current" | "linear_junction" | "dissipation_junction" | "reverse_voltage" | "standoff_voltage";
+            /** Limit */
+            limit: number;
+            /** Output Port */
+            output_port?: string | null;
+            /** Port */
+            port: string;
+            /** Recommended Max */
+            recommended_max?: number | null;
+            /** Theta Ja */
+            theta_ja?: number | null;
         };
         /** RecommendRequest */
         RecommendRequest: {
@@ -4690,6 +4852,99 @@ export interface components {
             warnings: string[];
             /** Zones */
             zones: components["schemas"]["ZoneView"][];
+        };
+        /** SchGraphic */
+        SchGraphic: {
+            /**
+             * Fill
+             * @default none
+             * @enum {string}
+             */
+            fill: "none" | "outline" | "background";
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "polyline" | "rect" | "circle" | "arc";
+            /** Points */
+            points: [
+                number,
+                number
+            ][];
+            /** Radius */
+            radius?: number | null;
+        };
+        /** SchPin */
+        SchPin: {
+            /** Body X */
+            body_x: number;
+            /** Body Y */
+            body_y: number;
+            /** Name */
+            name: string;
+            /** Net */
+            net?: string | null;
+            /** Number */
+            number: string;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
+        /** SchSymbol */
+        SchSymbol: {
+            /** Box */
+            box: [
+                number,
+                number,
+                number,
+                number
+            ];
+            /** Chosen */
+            chosen: boolean;
+            /** Graphics */
+            graphics: components["schemas"]["SchGraphic"][];
+            /** Group */
+            group: string;
+            /** Group Label */
+            group_label: string;
+            /** Key */
+            key: string;
+            /** Pins */
+            pins: components["schemas"]["SchPin"][];
+            /** Ref */
+            ref: string;
+            /** Unit */
+            unit: number;
+            /** Units */
+            units: number;
+            /** Value */
+            value: string;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
+        /**
+         * SchematicPlace
+         * @description Where the person put a symbol on the schematic, in mm from the sheet's top-left.
+         */
+        SchematicPlace: {
+            /** X Mm */
+            x_mm: number;
+            /** Y Mm */
+            y_mm: number;
+        };
+        /** SchematicView */
+        SchematicView: {
+            /** Ground Nets */
+            ground_nets: string[];
+            /** Named Nets */
+            named_nets: string[];
+            /** Power Nets */
+            power_nets: string[];
+            /** Symbols */
+            symbols: components["schemas"]["SchSymbol"][];
         };
         /** SelectedBoardOut */
         SelectedBoardOut: {
@@ -4856,6 +5111,42 @@ export interface components {
             unit: string | null;
             /** Value */
             value: string;
+        };
+        /** Stress */
+        Stress: {
+            /** At Least */
+            at_least: boolean;
+            /** Derated Limit */
+            derated_limit: number | null;
+            /** Instance Id */
+            instance_id: string;
+            /** Kind */
+            kind: ("input_voltage" | "output_current" | "linear_junction" | "dissipation_junction" | "reverse_voltage" | "standoff_voltage") | "capacitor_voltage";
+            /** Limit */
+            limit: number | null;
+            /** Load */
+            load: number | null;
+            /** Message */
+            message: string;
+            /** Part */
+            part: string;
+            /** Quantity */
+            quantity: string;
+            /** Ref */
+            ref: string;
+            /** Rule */
+            rule: string;
+            /** Source */
+            source: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "error" | "warning" | "unknown" | "pass";
+            /** Unit */
+            unit: string;
+            /** Value */
+            value: number | null;
         };
         /** SubmissionIn */
         SubmissionIn: {
@@ -6248,6 +6539,76 @@ export interface operations {
             };
         };
     };
+    monitoring_code_api_v1_custom_board_monitoring_code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                ardiground_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomBoard"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonitoringCode"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    outline_dxf_api_v1_custom_board_outline_dxf_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                ardiground_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_outline_dxf_api_v1_custom_board_outline_dxf_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardOutline"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     route_api_v1_custom_board_route_post: {
         parameters: {
             query?: never;
@@ -6283,9 +6644,46 @@ export interface operations {
             };
         };
     };
-    starter_api_v1_custom_board_starter_get: {
+    schematic_api_v1_custom_board_schematic_post: {
         parameters: {
             query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                ardiground_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomBoard"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchematicView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    starter_api_v1_custom_board_starter_get: {
+        parameters: {
+            query?: {
+                kind?: "industrial" | "monitoring";
+            };
             header?: never;
             path?: never;
             cookie?: {

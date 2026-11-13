@@ -1,5 +1,4 @@
-(symbol
-	"Fuse"
+(symbol "Fuse"
 	(pin_numbers hide)
 	(pin_names
 		(offset 0)
@@ -7,9 +6,7 @@
 	(exclude_from_sim no)
 	(in_bom yes)
 	(on_board yes)
-	(property
-		"Reference"
-		"F"
+	(property "Reference" "F"
 		(at 2.032 0 90)
 		(effects
 			(font
@@ -17,9 +14,7 @@
 			)
 		)
 	)
-	(property
-		"Value"
-		"Fuse"
+	(property "Value" "Fuse"
 		(at -1.905 0 90)
 		(effects
 			(font
@@ -27,9 +22,7 @@
 			)
 		)
 	)
-	(property
-		"Footprint"
-		""
+	(property "Footprint" ""
 		(at -1.778 0 90)
 		(effects
 			(font
@@ -38,9 +31,7 @@
 			(hide yes)
 		)
 	)
-	(property
-		"Datasheet"
-		"~"
+	(property "Datasheet" "~"
 		(at 0 0 0)
 		(effects
 			(font
@@ -49,9 +40,7 @@
 			(hide yes)
 		)
 	)
-	(property
-		"Description"
-		"Fuse"
+	(property "Description" "Fuse"
 		(at 0 0 0)
 		(effects
 			(font
@@ -60,9 +49,7 @@
 			(hide yes)
 		)
 	)
-	(property
-		"ki_keywords"
-		"fuse"
+	(property "ki_keywords" "fuse"
 		(at 0 0 0)
 		(effects
 			(font
@@ -71,9 +58,7 @@
 			(hide yes)
 		)
 	)
-	(property
-		"ki_fp_filters"
-		"*Fuse*"
+	(property "ki_fp_filters" "*Fuse*"
 		(at 0 0 0)
 		(effects
 			(font
@@ -82,8 +67,7 @@
 			(hide yes)
 		)
 	)
-	(symbol
-		"Fuse_0_1"
+	(symbol "Fuse_0_1"
 		(rectangle
 			(start -0.762 -2.54)
 			(end 0.762 2.54)
@@ -109,23 +93,18 @@
 			)
 		)
 	)
-	(symbol
-		"Fuse_1_1"
-		(pin
-			passive
-			line
+	(symbol "Fuse_1_1"
+		(pin passive line
 			(at 0 3.81 270)
 			(length 1.27)
-			(name
-				"~"
+			(name "~"
 				(effects
 					(font
 						(size 1.27 1.27)
 					)
 				)
 			)
-			(number
-				"1"
+			(number "1"
 				(effects
 					(font
 						(size 1.27 1.27)
@@ -133,21 +112,17 @@
 				)
 			)
 		)
-		(pin
-			passive
-			line
+		(pin passive line
 			(at 0 -3.81 90)
 			(length 1.27)
-			(name
-				"~"
+			(name "~"
 				(effects
 					(font
 						(size 1.27 1.27)
 					)
 				)
 			)
-			(number
-				"2"
+			(number "2"
 				(effects
 					(font
 						(size 1.27 1.27)

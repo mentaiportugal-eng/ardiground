@@ -1,0 +1,63 @@
+{
+  "slug": "indicator-led",
+  "name": "Indicator LED (red)",
+  "summary": "A red SMD LED with its resistor, lit by a controller pin: an alarm or status light.",
+  "category": "output",
+  "sources": [
+    {
+      "key": "kingbright-apt2012surck",
+      "title": "APT2012SURCK 2.0 x 1.25 mm SMD Chip LED Lamp",
+      "publisher": "Kingbright",
+      "document": "APT2012SURCK",
+      "revision": "V.21A",
+      "url": "https://www.kingbrightusa.com/images/catalog/SPEC/APT2012SURCK.pdf"
+    }
+  ],
+  "parts": [
+    {
+      "ref": "D1",
+      "symbol": "Device:LED",
+      "footprint": "LED_SMD:LED_0805_2012Metric",
+      "value": "APT2012SURCK",
+      "mpn": "APT2012SURCK",
+      "pins": {
+        "1": "GND",
+        "2": "LED"
+      },
+      "cite": {
+        "source": "kingbright-apt2012surck",
+        "where": "Electrical / Optical Characteristics: VF 1.95 V typical, 2.5 V maximum at 20 mA; Absolute Maximum Ratings: IF 30 mA"
+      }
+    },
+    {
+      "ref": "R1",
+      "symbol": "Device:R",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "value": "330",
+      "pins": {
+        "1": "IN",
+        "2": "LED"
+      },
+      "cite": {
+        "source": "kingbright-apt2012surck",
+        "where": "(3.3 - 1.95) V / 330 Ω = 4.1 mA from a 3.3 V pin, well below IF 30 mA"
+      }
+    }
+  ],
+  "ports": [
+    {
+      "name": "IN",
+      "kind": "digital_io",
+      "net": "IN",
+      "description": "From a controller pin: high lights the LED.",
+      "required": true
+    },
+    {
+      "name": "GND",
+      "kind": "ground",
+      "net": "GND",
+      "description": "Ground.",
+      "required": true
+    }
+  ]
+}

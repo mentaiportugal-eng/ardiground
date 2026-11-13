@@ -1,0 +1,562 @@
+{
+  "slug": "battery-backup-12v",
+  "name": "Battery backup, 12 V lead-acid",
+  "summary": "Keeps the board running from a 12 V sealed lead-acid battery when the supply fails, and float-charges it at 13.65 V: a 17 V converter feeds an LM317 charger (TI's Battery-Charger Circuit), and Schottky diodes pick whichever is higher. Two dividers let the controller see the supply and the battery, for mains-lost and battery-low alarms.",
+  "category": "power",
+  "sources": [
+    {
+      "key": "ti-lmr36520",
+      "title": "LMR36520 SIMPLE SWITCHER 4.2V to 65V, 2A Synchronous Step-Down Converter",
+      "publisher": "Texas Instruments",
+      "document": "SNVSBF0C",
+      "revision": "November 2025",
+      "url": "https://www.ti.com/lit/ds/symlink/lmr36520.pdf"
+    },
+    {
+      "key": "ti-lm317",
+      "title": "LM317 3-Pin Adjustable Regulator",
+      "publisher": "Texas Instruments",
+      "document": "SLVS044Z",
+      "revision": "April 2025",
+      "url": "https://www.ti.com/lit/ds/symlink/lm317.pdf"
+    },
+    {
+      "key": "yuasa-np7-12",
+      "title": "NP7-12 12V 7Ah Valve Regulated Lead Acid Battery",
+      "publisher": "Yuasa (EnerSys)",
+      "document": "NP7-12 datasheet",
+      "revision": "Issue V.3",
+      "url": "https://www.plaisance-pratique.com/IMG/pdf/NP7-12_UK.pdf"
+    },
+    {
+      "key": "onsemi-mbrs3100",
+      "title": "MBRS3100T3G Surface Mount Schottky Power Rectifier",
+      "publisher": "onsemi",
+      "document": "MBRS3100T3/D",
+      "revision": "Rev. 8, July 2023",
+      "url": "https://www.onsemi.com/pdf/datasheet/mbrs3100t3-d.pdf"
+    },
+    {
+      "key": "bourns-sf1206f",
+      "title": "SF-1206F Series SinglFuse SMD Fuse",
+      "publisher": "Bourns",
+      "document": "SF-1206F",
+      "revision": "REV. J 04/21",
+      "url": "https://www.bourns.com/docs/Product-Datasheets/SF-1206F.pdf"
+    },
+    {
+      "key": "espressif-esp32",
+      "title": "ESP32 Series Datasheet",
+      "publisher": "Espressif Systems",
+      "document": "esp32_datasheet_en",
+      "revision": "Version 5.3",
+      "url": "https://www.espressif.com/sites/default/files/documentation/esp32_datasheet_en.pdf"
+    }
+  ],
+  "parts": [
+    {
+      "ref": "U1",
+      "symbol": "Regulator_Switching:LMR36510ADDA",
+      "footprint": "Package_SO:Texas_HTSOP-8-1EP_3.9x4.9mm_P1.27mm_EP2.95x4.9mm_Mask2.4x3.1mm_ThermalVias",
+      "value": "LMR36520ADDA",
+      "mpn": "LMR36520ADDAR",
+      "pins": {
+        "1": "GND",
+        "2": "VIN",
+        "3": "VIN",
+        "4": "PG",
+        "5": "FB",
+        "6": "VCC",
+        "7": "BOOT",
+        "8": "SW",
+        "9": "GND"
+      },
+      "cite": {
+        "source": "ti-lmr36520",
+        "where": "Table 5-1: same pins as the LMR36510, whose KiCad symbol is used"
+      },
+      "ratings": [
+        {
+          "kind": "input_voltage",
+          "port": "VIN",
+          "limit": 70,
+          "recommended_max": 65,
+          "cite": {
+            "source": "ti-lmr36520",
+            "where": "Section 6.1: VIN at most 70 V; Section 6.3: recommended up to 65 V"
+          }
+        }
+      ]
+    },
+    {
+      "ref": "C1",
+      "symbol": "Device:C",
+      "footprint": "Capacitor_SMD:C_1210_3225Metric",
+      "value": "4.7µF 100V X7R",
+      "pins": {
+        "1": "VIN",
+        "2": "GND"
+      },
+      "cite": {
+        "source": "ti-lmr36520",
+        "where": "Section 8.2.1.2.5: 2 × 4.7 µF, 100 V X7R"
+      }
+    },
+    {
+      "ref": "C2",
+      "symbol": "Device:C",
+      "footprint": "Capacitor_SMD:C_1210_3225Metric",
+      "value": "4.7µF 100V X7R",
+      "pins": {
+        "1": "VIN",
+        "2": "GND"
+      },
+      "cite": {
+        "source": "ti-lmr36520",
+        "where": "Section 8.2.1.2.5: 2 × 4.7 µF, 100 V X7R"
+      }
+    },
+    {
+      "ref": "C3",
+      "symbol": "Device:C",
+      "footprint": "Capacitor_SMD:C_0805_2012Metric",
+      "value": "220nF 100V X7R",
+      "pins": {
+        "1": "VIN",
+        "2": "GND"
+      },
+      "cite": {
+        "source": "ti-lmr36520",
+        "where": "Section 8.2.1.2.5: a 220 nF, 100 V X7R, close to the regulator"
+      }
+    },
+    {
+      "ref": "C4",
+      "symbol": "Device:C",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "value": "1µF 16V X7R",
+      "pins": {
+        "1": "VCC",
+        "2": "GND"
+      },
+      "cite": {
+        "source": "ti-lmr36520",
+        "where": "Table 5-1, VCC: 1 µF to PGND"
+      },
+      "across_v_max": 5.5,
+      "across_cite": {
+        "source": "ti-lmr36520",
+        "where": "Section 6.1: VCC to PGND at most 5.5 V"
+      }
+    },
+    {
+      "ref": "C5",
+      "symbol": "Device:C",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "value": "100nF 16V X7R",
+      "pins": {
+        "1": "BOOT",
+        "2": "SW"
+      },
+      "cite": {
+        "source": "ti-lmr36520",
+        "where": "Section 8.2.1.2.6: 100 nF bootstrap capacitor"
+      },
+      "across_v_max": 5.5,
+      "across_cite": {
+        "source": "ti-lmr36520",
+        "where": "Section 6.1: CBOOT to SW at most 5.5 V"
+      }
+    },
+    {
+      "ref": "R1",
+      "symbol": "Device:R",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "value": "100k 1%",
+      "pins": {
+        "1": "V17",
+        "2": "FB"
+      },
+      "cite": {
+        "source": "ti-lmr36520",
+        "where": "Section 8.2.1.2.2: RFBT 100 kΩ"
+      }
+    },
+    {
+      "ref": "R2",
+      "symbol": "Device:R",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "value": "6.19k 1%",
+      "pins": {
+        "1": "FB",
+        "2": "GND"
+      },
+      "cite": {
+        "source": "ti-lmr36520",
+        "where": "Equation 3: 100 kΩ / (17.16 - 1) = 6.19 kΩ, for 17.16 V: the charger's 13.65 V plus the LM317's recommended 3 V headroom and D1"
+      }
+    },
+    {
+      "ref": "L1",
+      "symbol": "Device:L",
+      "footprint": "Inductor_SMD:L_12x12mm_H8mm",
+      "value": "22µH",
+      "pins": {
+        "1": "SW",
+        "2": "V17"
+      },
+      "cite": {
+        "source": "ti-lmr36520",
+        "where": "Equation 4: 22 µH gives a ripple of 28–39 % of 2 A from 24 to 28.8 V in, within the 20–40 % of Section 8.2.1.2.3"
+      },
+      "to_choose": "A 22 µH power inductor whose saturation current is at least 3.6 A (Section 6.5, ISC)."
+    },
+    {
+      "ref": "C6",
+      "symbol": "Device:C",
+      "footprint": "Capacitor_SMD:C_1210_3225Metric",
+      "value": "10µF 50V X7R",
+      "pins": {
+        "1": "V17",
+        "2": "GND"
+      },
+      "cite": {
+        "source": "ti-lmr36520",
+        "where": "Table 8-1, 12 V row (the highest): 4 × 10 µF; 50 V rated for 17.16 V"
+      }
+    },
+    {
+      "ref": "C7",
+      "symbol": "Device:C",
+      "footprint": "Capacitor_SMD:C_1210_3225Metric",
+      "value": "10µF 50V X7R",
+      "pins": {
+        "1": "V17",
+        "2": "GND"
+      },
+      "cite": {
+        "source": "ti-lmr36520",
+        "where": "Table 8-1, 12 V row (the highest): 4 × 10 µF; 50 V rated for 17.16 V"
+      }
+    },
+    {
+      "ref": "C8",
+      "symbol": "Device:C",
+      "footprint": "Capacitor_SMD:C_1210_3225Metric",
+      "value": "10µF 50V X7R",
+      "pins": {
+        "1": "V17",
+        "2": "GND"
+      },
+      "cite": {
+        "source": "ti-lmr36520",
+        "where": "Table 8-1, 12 V row (the highest): 4 × 10 µF; 50 V rated for 17.16 V"
+      }
+    },
+    {
+      "ref": "C9",
+      "symbol": "Device:C",
+      "footprint": "Capacitor_SMD:C_1210_3225Metric",
+      "value": "10µF 50V X7R",
+      "pins": {
+        "1": "V17",
+        "2": "GND"
+      },
+      "cite": {
+        "source": "ti-lmr36520",
+        "where": "Table 8-1, 12 V row (the highest): 4 × 10 µF; 50 V rated for 17.16 V"
+      }
+    },
+    {
+      "symbol": "Device:D_Schottky",
+      "footprint": "Diode_SMD:D_SMB",
+      "value": "MBRS3100T3G",
+      "mpn": "MBRS3100T3G",
+      "ref": "D1",
+      "pins": {
+        "1": "VCH",
+        "2": "V17"
+      },
+      "cite": {
+        "source": "onsemi-mbrs3100",
+        "where": "Maximum Ratings: VRRM 100 V, IF(AV) 3 A"
+      },
+      "note": "Cathode (pin 1) to the LM317's input."
+    },
+    {
+      "ref": "U2",
+      "symbol": "Regulator_Linear:LM317_TO-263",
+      "footprint": "Package_TO_SOT_SMD:TO-263-2",
+      "value": "LM317KTTR",
+      "mpn": "LM317KTTR",
+      "pins": {
+        "1": "ADJ",
+        "2": "VOC",
+        "3": "VCH"
+      },
+      "cite": {
+        "source": "ti-lm317",
+        "where": "Section 8.3.6, Battery-Charger Circuit: RS from OUTPUT to the battery, R1 from the battery to ADJUST, R2 from ADJUST to ground"
+      },
+      "ratings": [
+        {
+          "kind": "dissipation_junction",
+          "port": "VIN",
+          "limit": 150,
+          "recommended_max": 125,
+          "theta_ja": 41.0,
+          "dissipation_w": 0.93,
+          "cite": {
+            "source": "ti-lm317",
+            "where": "Section 6.5: RθJA 41.0 °C/W (KTT, TO-263); Section 6.1: TJ at most 150 °C; Section 6.3: recommended up to 125 °C. Loss 0.93 W charging a flat battery: (16.71 - 10.81) V × 0.157 A"
+          }
+        }
+      ]
+    },
+    {
+      "ref": "C10",
+      "symbol": "Device:C",
+      "footprint": "Capacitor_SMD:C_0805_2012Metric",
+      "value": "100nF 50V X7R",
+      "pins": {
+        "1": "VCH",
+        "2": "GND"
+      },
+      "cite": {
+        "source": "ti-lm317",
+        "where": "Section 8.2, Typical Application: 0.1 µF at the input"
+      }
+    },
+    {
+      "ref": "R3",
+      "symbol": "Device:R",
+      "footprint": "Resistor_SMD:R_1206_3216Metric",
+      "value": "2 1%",
+      "pins": {
+        "1": "VOC",
+        "2": "BATT"
+      },
+      "cite": {
+        "source": "ti-lm317",
+        "where": "Section 8.3.6, RS: the series resistor limits the current; output impedance RS × (1 + R2 / R1) = 22 Ω (Equation 8), so at most 0.157 A into a flat battery, below the NP7-12's 1.75 A charge limit"
+      }
+    },
+    {
+      "ref": "R4",
+      "symbol": "Device:R",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "value": "240 1%",
+      "pins": {
+        "1": "BATT",
+        "2": "ADJ"
+      },
+      "cite": {
+        "source": "ti-lm317",
+        "where": "Section 8.3.6: R1 240 Ω"
+      }
+    },
+    {
+      "ref": "R5",
+      "symbol": "Device:R",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "value": "2.2k 1%",
+      "pins": {
+        "1": "TRIM",
+        "2": "GND"
+      },
+      "cite": {
+        "source": "ti-lm317",
+        "where": "Equation 6, VOUT = 1.25 V × (1 + R2 / R1): with R5 and the trimmer R2 spans 2.2–2.7 kΩ, which reaches 13.65 V for any VREF in 1.2–1.3 V (Section 6.6)"
+      }
+    },
+    {
+      "ref": "RV1",
+      "symbol": "Device:R_Potentiometer_Trim",
+      "footprint": "Potentiometer_SMD:Potentiometer_Bourns_3314J_Vertical",
+      "value": "500",
+      "pins": {
+        "1": "ADJ",
+        "2": "TRIM",
+        "3": "TRIM"
+      },
+      "cite": {
+        "source": "yuasa-np7-12",
+        "where": "Float charge voltage 13.65 V ± 1 % at 20 °C (2.275 V/cell): set with the battery disconnected, at 20 °C"
+      },
+      "to_choose": "A 500 Ω single-turn SMD trimmer (Bourns 3314J or equal).",
+      "note": "Set the float voltage to 13.65 V at the battery terminal before connecting a battery: the LM317's reference varies by ±4 %."
+    },
+    {
+      "ref": "J1",
+      "symbol": "Connector:Screw_Terminal_01x02",
+      "footprint": "TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal",
+      "value": "BAT+ BAT-",
+      "pins": {
+        "1": "BATTERY",
+        "2": "GND"
+      },
+      "cite": {
+        "source": "yuasa-np7-12",
+        "where": "12 V, 7 Ah valve regulated lead acid"
+      }
+    },
+    {
+      "ref": "F1",
+      "symbol": "Device:Fuse",
+      "footprint": "Fuse:Fuse_1206_3216Metric",
+      "value": "3A 32V",
+      "mpn": "SF-1206F300-2",
+      "pins": {
+        "1": "BATTERY",
+        "2": "BATT"
+      },
+      "cite": {
+        "source": "bourns-sf1206f",
+        "where": "Electrical Characteristics: SF-1206F300-2, 3 A, rated 32 VDC"
+      },
+      "note": "A battery short would otherwise deliver hundreds of amps (NP7-12: 210 A for 1 s)."
+    },
+    {
+      "symbol": "Device:D_Schottky",
+      "footprint": "Diode_SMD:D_SMB",
+      "value": "MBRS3100T3G",
+      "mpn": "MBRS3100T3G",
+      "ref": "D2",
+      "pins": {
+        "1": "VOUT",
+        "2": "VIN"
+      },
+      "cite": {
+        "source": "onsemi-mbrs3100",
+        "where": "VF at most 0.79 V at 3 A"
+      }
+    },
+    {
+      "symbol": "Device:D_Schottky",
+      "footprint": "Diode_SMD:D_SMB",
+      "value": "MBRS3100T3G",
+      "mpn": "MBRS3100T3G",
+      "ref": "D3",
+      "pins": {
+        "1": "VOUT",
+        "2": "BATT"
+      },
+      "cite": {
+        "source": "onsemi-mbrs3100",
+        "where": "VF at most 0.79 V at 3 A"
+      }
+    },
+    {
+      "ref": "R6",
+      "symbol": "Device:R",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "value": "150k 1%",
+      "pins": {
+        "1": "VIN",
+        "2": "SUPPLY_SENSE"
+      },
+      "cite": {
+        "source": "espressif-esp32",
+        "where": "Table 4-3: 150–2450 mV; divides by 16, so 33 V reads 2.06 V"
+      }
+    },
+    {
+      "ref": "R7",
+      "symbol": "Device:R",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "value": "10k 1%",
+      "pins": {
+        "1": "SUPPLY_SENSE",
+        "2": "GND"
+      },
+      "cite": {
+        "source": "espressif-esp32",
+        "where": "Table 4-3: 150–2450 mV"
+      }
+    },
+    {
+      "ref": "R8",
+      "symbol": "Device:R",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "value": "150k 1%",
+      "pins": {
+        "1": "BATT",
+        "2": "BATTERY_SENSE"
+      },
+      "cite": {
+        "source": "espressif-esp32",
+        "where": "Table 4-3: 150–2450 mV; divides by 16"
+      }
+    },
+    {
+      "ref": "R9",
+      "symbol": "Device:R",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "value": "10k 1%",
+      "pins": {
+        "1": "BATTERY_SENSE",
+        "2": "GND"
+      },
+      "cite": {
+        "source": "espressif-esp32",
+        "where": "Table 4-3: 150–2450 mV"
+      }
+    }
+  ],
+  "ports": [
+    {
+      "name": "VIN",
+      "kind": "power_in",
+      "net": "VIN",
+      "description": "The protected supply, 18 V or more (a 24 V supply).",
+      "required": true,
+      "v_min": 18.0,
+      "v_max": 65.0,
+      "draw_through": "VOUT",
+      "draw_unknown": "the charger's converter, whose efficiency the data sheet gives only as curves (up to 0.16 A at 17 V into the charger)",
+      "cite": {
+        "source": "ti-lmr36520",
+        "where": "Section 6.5: DMAX 98 %, so 17.16 V needs 17.5 V in at least; 18 V allows for the converter's losses. VIN at most 65 V (Section 6.3)"
+      }
+    },
+    {
+      "name": "VOUT",
+      "kind": "power_out",
+      "net": "VOUT",
+      "description": "The board's supply: from VIN while there is one, else from the battery.",
+      "voltage_from": "VIN",
+      "drop_max_v": 0.79,
+      "backup_min_v": 9.71,
+      "i_max_a": 3.0,
+      "cite": {
+        "source": "onsemi-mbrs3100",
+        "where": "D2 and D3: VF at most 0.79 V at 3 A, IF(AV) 3 A. On battery it sags to 10.5 V (NP7-12 end of discharge, 1.75 V/cell) less 0.79 V"
+      }
+    },
+    {
+      "name": "GND",
+      "kind": "ground",
+      "net": "GND",
+      "description": "Ground.",
+      "required": true
+    },
+    {
+      "name": "SUPPLY_SENSE",
+      "kind": "analog_in",
+      "net": "SUPPLY_SENSE",
+      "description": "The supply voltage ÷ 16, to an analog pin: near 0 when it fails."
+    },
+    {
+      "name": "BATTERY_SENSE",
+      "kind": "analog_in",
+      "net": "BATTERY_SENSE",
+      "description": "The battery voltage ÷ 16, to an analog pin."
+    }
+  ],
+  "layout_notes": [
+    "Give U2 (LM317, TO-263) a copper area under its tab: its 41 °C/W assumes one.",
+    "Keep the battery tracks (BAT+, F1, D3, R3) wide.",
+    "TI's charger values (R1 240 Ω) load the LM317 with about 5 mA plus the battery's float current; Section 6.3 asks for 10 mA. At float the LM317 has 3.06 V across it, just above the 3 V minimum of Section 6.3.",
+    "Charging is a slow float charge (at most 0.16 A): about two days for a flat 7 Ah battery, and nothing stops a long outage from draining it below 10.5 V."
+  ]
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BoardView, PartView } from '../../../core/api';
-import { boxAt, problems, ratsnest, rotate, snap } from './board-geometry';
+import { boxAt, boxInside, isSimple, Point, problems, ratsnest, rotate, snap } from './board-geometry';
 
 function part(key: string, x: number, y: number, pads: [string, number, number, string | null][]): PartView {
   return {
@@ -20,7 +20,7 @@ function part(key: string, x: number, y: number, pads: [string, number, number, 
 }
 
 function view(parts: PartView[]): BoardView {
-  return { width: 20, height: 20, corner_radius: 1, holes: [], parts, power_nets: [], ground_nets: ['GND'] } as BoardView;
+  return { width: 20, height: 20, corner_radius: 1, shape: 'rectangle', outline: [], holes: [], parts, power_nets: [], ground_nets: ['GND'] } as unknown as BoardView;
 }
 
 describe('board geometry', () => {
@@ -58,5 +58,14 @@ describe('board geometry', () => {
   it('snaps to a quarter millimetre', () => {
     expect(snap(10.13)).toBe(10.25);
     expect(snap(10.1)).toBe(10);
+  });
+
+  it('keeps parts inside a shaped board', () => {
+    const l: Point[] = [[0, 0], [70, 0], [70, 40], [120, 40], [120, 100], [0, 100]];
+    expect(boxInside([10, 10, 30, 30], l)).toBe(true);
+    expect(boxInside([80, 10, 100, 30], l)).toBe(false); // the cut-away corner
+    expect(boxInside([60, 30, 80, 50], l)).toBe(false); // across the step
+    expect(isSimple(l)).toBe(true);
+    expect(isSimple([[0, 0], [10, 10], [10, 0], [0, 10]])).toBe(false);
   });
 });

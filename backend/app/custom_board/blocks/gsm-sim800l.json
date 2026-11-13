@@ -1,0 +1,210 @@
+{
+  "slug": "gsm-sim800l",
+  "name": "GSM module socket (SIM800L)",
+  "summary": "A socket for a SIM800L GSM board (2G: SMS, calls and GPRS data), with the supply capacitor and surge Zener SIMCom recommends, and level shifting both ways between its 2.8 V serial port and a 3.3 V controller.",
+  "category": "output",
+  "sources": [
+    {
+      "key": "simcom-sim800l",
+      "title": "SIM800H&SIM800L Hardware Design",
+      "publisher": "SIMCom Wireless Solutions",
+      "document": "SIM800H&SIM800L_Hardware Design",
+      "revision": "V2.02",
+      "url": "https://www.electrokit.com/upload/product/41018/41018214/SIM800L-SIMCom.pdf"
+    },
+    {
+      "key": "ti-sn74lvc1g17",
+      "title": "SN74LVC1G17 Single Schmitt-Trigger Buffer",
+      "publisher": "Texas Instruments",
+      "document": "SCES351Y",
+      "revision": "October 2025",
+      "url": "https://www.ti.com/lit/ds/symlink/sn74lvc1g17.pdf"
+    }
+  ],
+  "parts": [
+    {
+      "ref": "J1",
+      "symbol": "Connector_Generic:Conn_01x06",
+      "footprint": "Connector_PinSocket_2.54mm:PinSocket_1x06_P2.54mm_Vertical",
+      "value": "NET VCC RST RXD TXD GND",
+      "pins": {
+        "1": "NET",
+        "2": "VBAT",
+        "3": "RST",
+        "4": "SIM_RX",
+        "5": "SIM_TX",
+        "6": "GND"
+      },
+      "cite": {
+        "source": "simcom-sim800l",
+        "where": "Section 4.1: power supply; Table 10: serial port"
+      },
+      "to_choose": "A 6-pin socket matching your SIM800L board's NET VCC RST RXD TXD GND row: boards differ, so check the order before ordering."
+    },
+    {
+      "ref": "C1",
+      "symbol": "Device:C_Polarized",
+      "footprint": "Capacitor_Tantalum_SMD:CP_EIA-7343-31_Kemet-D",
+      "value": "100µF 10V tantalum low ESR",
+      "pins": {
+        "1": "VBAT",
+        "2": "GND"
+      },
+      "cite": {
+        "source": "simcom-sim800l",
+        "where": "Section 4.1: a low-ESR bypass capacitor such as 100 µF is strongly recommended on VBAT (Figure 5: 100 µF tantalum, ESR 0.7 Ω)"
+      }
+    },
+    {
+      "ref": "D1",
+      "symbol": "Device:D_Zener",
+      "footprint": "Diode_SMD:D_SOD-123",
+      "value": "MMSZ5231BT1G",
+      "mpn": "MMSZ5231BT1G",
+      "pins": {
+        "1": "VBAT",
+        "2": "GND"
+      },
+      "cite": {
+        "source": "simcom-sim800l",
+        "where": "Section 4.1 and Table 6: a 5.1 V / 500 mW Zener is strongly recommended against surges; On Semi MMSZ5231BT1G is listed"
+      },
+      "note": "Cathode (pin 1) to VBAT."
+    },
+    {
+      "ref": "R1",
+      "symbol": "Device:R",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "value": "1k",
+      "pins": {
+        "1": "TX",
+        "2": "SIM_RX"
+      },
+      "cite": {
+        "source": "simcom-sim800l",
+        "where": "Table 10: VIH 2.1–3.1 V; with R2, 3.3 V × 10 / 11 = 3.0 V"
+      }
+    },
+    {
+      "ref": "R2",
+      "symbol": "Device:R",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "value": "10k",
+      "pins": {
+        "1": "SIM_RX",
+        "2": "GND"
+      },
+      "cite": {
+        "source": "simcom-sim800l",
+        "where": "Table 10: VIH at most 3.1 V"
+      }
+    },
+    {
+      "ref": "U1",
+      "symbol": "74xGxx:74LVC1G17",
+      "footprint": "Package_TO_SOT_SMD:SOT-23-5",
+      "value": "SN74LVC1G17DBVR",
+      "mpn": "SN74LVC1G17DBVR",
+      "pins": {
+        "2": "SIM_TX",
+        "3": "GND",
+        "4": "RX",
+        "5": "V3V3"
+      },
+      "cite": {
+        "source": "ti-sn74lvc1g17",
+        "where": "Section 5.5: VT+ at most 1.92 V at VCC 3 V and 2.74 V at 4.5 V, below the SIM800L's 2.4 V VOH (Table 10); the ESP32 needs 0.75 × 3.3 = 2.475 V, which 2.4 V doesn't guarantee"
+      },
+      "note": "Buffers the module's 2.8 V TXD up to 3.3 V for the controller."
+    },
+    {
+      "ref": "C2",
+      "symbol": "Device:C",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "value": "100nF 16V X7R",
+      "pins": {
+        "1": "V3V3",
+        "2": "GND"
+      },
+      "cite": {
+        "source": "ti-sn74lvc1g17",
+        "where": "Section 8.3: a 0.1 µF bypass capacitor"
+      }
+    },
+    {
+      "ref": "R3",
+      "symbol": "Device:R",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "value": "1k",
+      "pins": {
+        "1": "RESET",
+        "2": "RST"
+      },
+      "cite": {
+        "source": "simcom-sim800l",
+        "where": "Section 4.2.3: a 3 V or 3.3 V controller pin may drive RESET directly; a small series resistor improves ESD, too large and RESET may not reach its level (Table 7: VIH at least 2.4 V, VIL at most 0.6 V)"
+      }
+    }
+  ],
+  "ports": [
+    {
+      "name": "VBAT",
+      "kind": "power_in",
+      "net": "VBAT",
+      "description": "The module's supply: 4.0 V from a 2 A converter.",
+      "required": true,
+      "v_min": 3.4,
+      "v_max": 4.4,
+      "draw_a": 2.0,
+      "cite": {
+        "source": "simcom-sim800l",
+        "where": "Section 4.1 and Table 43: 3.4–4.4 V, 4.0 V recommended; transmit bursts need up to 2 A"
+      }
+    },
+    {
+      "name": "V3V3",
+      "kind": "power_in",
+      "net": "V3V3",
+      "description": "3.3 V for the level buffer: the controller's supply.",
+      "required": true,
+      "v_min": 1.65,
+      "v_max": 5.5,
+      "draw_a": 1e-05,
+      "cite": {
+        "source": "ti-sn74lvc1g17",
+        "where": "Section 5.3: VCC 1.65–5.5 V; ICC at most 10 µA"
+      }
+    },
+    {
+      "name": "GND",
+      "kind": "ground",
+      "net": "GND",
+      "description": "Ground.",
+      "required": true
+    },
+    {
+      "name": "TX",
+      "kind": "digital_io",
+      "net": "TX",
+      "description": "From the controller's serial TX (UART2 TX, IO17 on an ESP32).",
+      "required": true
+    },
+    {
+      "name": "RX",
+      "kind": "digital_io",
+      "net": "RX",
+      "description": "To the controller's serial RX (UART2 RX, IO16 on an ESP32).",
+      "required": true
+    },
+    {
+      "name": "RESET",
+      "kind": "digital_io",
+      "net": "RESET",
+      "description": "From a controller pin: held low for at least 105 ms, it resets the module (Table 7)."
+    }
+  ],
+  "layout_notes": [
+    "Put C1 and D1 at the socket's VCC pin, and make the VBAT track wide: it carries the 2 A bursts.",
+    "Keep the module's antenna away from the ESP32's."
+  ]
+}

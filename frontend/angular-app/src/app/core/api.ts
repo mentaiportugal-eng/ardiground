@@ -24,6 +24,9 @@ export type ParameterDef = Schemas['ParameterDef'];
 export type PartDef = Schemas['PartDef'];
 export type BoardCheck = Schemas['BoardCheck'];
 export type BoardFinding = Schemas['Finding'];
+export type BoardStress = Schemas['Stress'];
+export type MonitoringCode = Schemas['MonitoringCode'];
+export type StarterKind = 'industrial' | 'monitoring';
 export type BoardRail = Schemas['Rail'];
 export type BoardView = Schemas['BoardView'];
 export type PartView = Schemas['PartView'];
@@ -33,6 +36,10 @@ export type LibrarySymbol = Schemas['LibrarySymbol'];
 export type LibraryFootprint = Schemas['LibraryFootprint'];
 export type LibraryPin = Schemas['LibraryPin'];
 export type RoutedView = Schemas['RoutedView'];
+export type BoardOutline = Schemas['BoardOutline'];
+export type SchematicView = Schemas['SchematicView'];
+export type SchSymbol = Schemas['SchSymbol'];
+export type SchGraphic = Schemas['SchGraphic'];
 export type Firmware = Schemas['Firmware'];
 export type BoardValidation = Schemas['BoardValidation'];
 
@@ -586,9 +593,9 @@ export class CustomBoardApi {
     return this.http.get<LibraryPin[]>(`${this.base}/library/pins`, { params: { symbol } });
   }
 
-  /** A working board to start from. */
-  starter(): Observable<CustomBoard> {
-    return this.http.get<CustomBoard>(`${this.base}/starter`);
+  /** A working board to start from: an industrial controller, or a monitoring one. */
+  starter(kind: StarterKind = 'industrial'): Observable<CustomBoard> {
+    return this.http.get<CustomBoard>(`${this.base}/starter`, { params: { kind } });
   }
 
   /** The board as the builder draws it: every part's place, pads and silkscreen. */
@@ -609,6 +616,23 @@ export class CustomBoardApi {
    * its tracks, vias and ground plane, with KiCad's check of the result. */
   route(board: CustomBoard): Observable<RoutedView> {
     return this.http.post<RoutedView>(`${this.base}/route`, board);
+  }
+
+  /** ESP32 code made from the board: sensors, alarms, relays, MQTT, SMS and USB readings. */
+  monitoringCode(board: CustomBoard): Observable<MonitoringCode> {
+    return this.http.post<MonitoringCode>(`${this.base}/monitoring-code`, board);
+  }
+
+  /** The circuit as a schematic: every symbol's drawing and pins, laid out as in KiCad. */
+  schematic(board: CustomBoard): Observable<SchematicView> {
+    return this.http.post<SchematicView>(`${this.base}/schematic`, board);
+  }
+
+  /** A board outline read from a DXF drawing: its largest closed shape. */
+  outlineFromDxf(file: File): Observable<BoardOutline> {
+    const body = new FormData();
+    body.append('file', file, file.name);
+    return this.http.post<BoardOutline>(`${this.base}/outline/dxf`, body);
   }
 
   /** Routes the board and returns the factory files (a zip). Takes about a minute. */

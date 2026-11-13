@@ -1,5 +1,4 @@
-(symbol
-	"PWR_FLAG"
+(symbol "PWR_FLAG"
 	(power)
 	(pin_numbers hide)
 	(pin_names
@@ -9,9 +8,7 @@
 	(exclude_from_sim no)
 	(in_bom yes)
 	(on_board yes)
-	(property
-		"Reference"
-		"#FLG"
+	(property "Reference" "#FLG"
 		(at 0 1.905 0)
 		(effects
 			(font
@@ -20,9 +17,7 @@
 			(hide yes)
 		)
 	)
-	(property
-		"Value"
-		"PWR_FLAG"
+	(property "Value" "PWR_FLAG"
 		(at 0 3.81 0)
 		(effects
 			(font
@@ -30,9 +25,7 @@
 			)
 		)
 	)
-	(property
-		"Footprint"
-		""
+	(property "Footprint" ""
 		(at 0 0 0)
 		(effects
 			(font
@@ -41,9 +34,7 @@
 			(hide yes)
 		)
 	)
-	(property
-		"Datasheet"
-		"~"
+	(property "Datasheet" "~"
 		(at 0 0 0)
 		(effects
 			(font
@@ -52,9 +43,7 @@
 			(hide yes)
 		)
 	)
-	(property
-		"Description"
-		"Special symbol for telling ERC where power comes from"
+	(property "Description" "Special symbol for telling ERC where power comes from"
 		(at 0 0 0)
 		(effects
 			(font
@@ -63,9 +52,7 @@
 			(hide yes)
 		)
 	)
-	(property
-		"ki_keywords"
-		"flag power"
+	(property "ki_keywords" "flag power"
 		(at 0 0 0)
 		(effects
 			(font
@@ -74,23 +61,18 @@
 			(hide yes)
 		)
 	)
-	(symbol
-		"PWR_FLAG_0_0"
-		(pin
-			power_out
-			line
+	(symbol "PWR_FLAG_0_0"
+		(pin power_out line
 			(at 0 0 90)
 			(length 0)
-			(name
-				"~"
+			(name "~"
 				(effects
 					(font
 						(size 1.27 1.27)
 					)
 				)
 			)
-			(number
-				"1"
+			(number "1"
 				(effects
 					(font
 						(size 1.27 1.27)
@@ -99,8 +81,7 @@
 			)
 		)
 	)
-	(symbol
-		"PWR_FLAG_0_1"
+	(symbol "PWR_FLAG_0_1"
 		(polyline
 			(pts
 				(xy 0 0)

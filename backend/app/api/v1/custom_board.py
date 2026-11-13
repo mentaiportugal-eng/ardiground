@@ -1,22 +1,25 @@
 """The block library for custom boards, and the checks for a board's design."""
 
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Query, Response, status
+from fastapi import APIRouter, Query, Response, UploadFile, status
 from pydantic import BaseModel
 
 from app.api.deps import AppSettings, CurrentUser
 from app.core.errors import AppError
 from app.custom_board.checks import BoardCheck, check_board
+from app.custom_board.dxf import DxfError, outline_from_dxf
 from app.custom_board.kicad import parts as kicad_parts
 from app.custom_board.kicad.export import export_kicad
 from app.custom_board.kicad.fabricate import FabricationError, fabricate, route_board
 from app.custom_board.kicad.layout import BoardView, board_view
 from app.custom_board.kicad.netlist import ExportError
 from app.custom_board.kicad.routed import RoutedView, routed_view
+from app.custom_board.kicad.schematic_view import SchematicView, schematic_view
 from app.custom_board.library import BlockDef, library
-from app.custom_board.starter import starter_board
-from app.schemas.project_spec import CustomBoard
+from app.custom_board.monitor_firmware import NotMonitorable, monitoring_firmware
+from app.custom_board.starter import STARTERS
+from app.schemas.project_spec import BoardOutline, CustomBoard, LibraryDependency, SourceFile
 
 router = APIRouter(prefix="/custom-board", tags=["custom-board"])
 
@@ -94,10 +97,28 @@ def symbol_pins(_: CurrentUser, symbol: Annotated[str, Query(max_length=200)]) -
         ) from exc
 
 
+MAX_DXF_BYTES = 5 * 1024 * 1024
+
+
+@router.post("/outline/dxf", response_model=BoardOutline)
+async def outline_dxf(file: UploadFile, _: CurrentUser) -> BoardOutline:
+    """A board outline read from a DXF drawing: its largest closed shape, in millimetres."""
+    data = await file.read(MAX_DXF_BYTES + 1)
+    if len(data) > MAX_DXF_BYTES:
+        raise AppError(status.HTTP_413_CONTENT_TOO_LARGE, "too_large", "The drawing is over 5 MB.")
+    try:
+        return outline_from_dxf(data.decode("utf-8", errors="replace"))
+    except DxfError as exc:
+        raise AppError(status.HTTP_422_UNPROCESSABLE_CONTENT, "bad_drawing", str(exc)) from exc
+
+
 @router.get("/starter", response_model=CustomBoard)
-def starter(_: CurrentUser) -> CustomBoard:
-    """A working board to start a custom-board project from."""
-    return starter_board()
+def starter(
+    _: CurrentUser, kind: Literal["industrial", "monitoring"] = "industrial"
+) -> CustomBoard:
+    """A working board to start from: an industrial controller (ATmega328P, 24 V), or a
+    monitoring and alarm controller (ESP32, battery backup, sensors, relays, GSM)."""
+    return STARTERS[kind]()
 
 
 @router.post("/layout", response_model=BoardView)
@@ -109,6 +130,37 @@ def layout(board: CustomBoard, _: CurrentUser) -> BoardView:
         raise AppError(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "board_not_drawable", str(exc)
         ) from exc
+
+
+@router.post("/schematic", response_model=SchematicView)
+def schematic(board: CustomBoard, _: CurrentUser) -> SchematicView:
+    """The circuit as a schematic: every symbol's drawing and pins, laid out as in KiCad."""
+    try:
+        return schematic_view(board)
+    except (ExportError, ValueError) as exc:
+        raise AppError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "board_not_drawable", str(exc)
+        ) from exc
+
+
+class MonitoringCode(BaseModel):
+    files: list[SourceFile]
+    libraries: list[LibraryDependency]
+    notes: list[str]
+
+
+@router.post("/monitoring-code", response_model=MonitoringCode)
+def monitoring_code(board: CustomBoard, _: CurrentUser) -> MonitoringCode:
+    """ESP32 code made from the board: sensors, alarms, relays, MQTT, SMS and USB readings."""
+    try:
+        made = monitoring_firmware(board)
+    except NotMonitorable as exc:
+        raise AppError(status.HTTP_422_UNPROCESSABLE_CONTENT, "not_monitorable", str(exc)) from exc
+    except (ExportError, ValueError) as exc:
+        raise AppError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "board_not_drawable", str(exc)
+        ) from exc
+    return MonitoringCode(files=made.files, libraries=made.libraries, notes=made.notes)
 
 
 @router.post("/check", response_model=BoardCheck)

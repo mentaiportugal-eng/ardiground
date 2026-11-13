@@ -106,6 +106,7 @@
     },
     "BoardOutline": {
       "additionalProperties": false,
+      "description": "The board's shape. A rectangle (with rounded corners), a circle (width is the\ndiameter), or a polygon: any outline, its points in mm from the top-left corner of the\nbox width x height that holds it.",
       "properties": {
         "copper_layers": {
           "default": 2,
@@ -143,6 +144,34 @@
           ],
           "default": 3.2,
           "title": "Mounting Hole Mm"
+        },
+        "points": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "maxItems": 500,
+          "title": "Points",
+          "type": "array"
+        },
+        "shape": {
+          "default": "rectangle",
+          "enum": [
+            "rectangle",
+            "circle",
+            "polygon"
+          ],
+          "title": "Shape",
+          "type": "string"
         },
         "width_mm": {
           "default": 100.0,
@@ -584,6 +613,13 @@
       "additionalProperties": false,
       "description": "The board's design. The project's `firmware` runs on the block named by `mcu`.",
       "properties": {
+        "ambient_max_c": {
+          "default": 60.0,
+          "maximum": 125,
+          "minimum": -40,
+          "title": "Ambient Max C",
+          "type": "number"
+        },
         "blocks": {
           "items": {
             "$ref": "#/$defs/BlockInstance"
@@ -632,6 +668,16 @@
             }
           },
           "title": "Placement",
+          "type": "object"
+        },
+        "schematic": {
+          "maxProperties": 4000,
+          "patternProperties": {
+            "^[a-zA-Z][a-zA-Z0-9_-]{0,39}(/[A-Z]{1,3}[0-9]{1,3})?(:[0-9]{1,2})?$": {
+              "$ref": "#/$defs/SchematicPlace"
+            }
+          },
+          "title": "Schematic",
           "type": "object"
         }
       },
@@ -1529,6 +1575,30 @@
         }
       },
       "title": "Requirements",
+      "type": "object"
+    },
+    "SchematicPlace": {
+      "additionalProperties": false,
+      "description": "Where the person put a symbol on the schematic, in mm from the sheet's top-left.",
+      "properties": {
+        "x_mm": {
+          "maximum": 4000,
+          "minimum": -2000,
+          "title": "X Mm",
+          "type": "number"
+        },
+        "y_mm": {
+          "maximum": 4000,
+          "minimum": -2000,
+          "title": "Y Mm",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x_mm",
+        "y_mm"
+      ],
+      "title": "SchematicPlace",
       "type": "object"
     },
     "SourceFile": {

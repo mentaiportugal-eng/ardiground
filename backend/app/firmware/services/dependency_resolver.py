@@ -33,7 +33,14 @@ PINNED_LIBRARIES: dict[str, str] = {
 }
 # Headers that ship with an Arduino core, by core family.
 _CORE_HEADERS = {"Arduino.h", "Wire.h", "SPI.h", "EEPROM.h", "Stream.h"}
-_ESP32_HEADERS = {"WiFi.h", "WiFiClient.h", "HTTPClient.h", "WiFiClientSecure.h", "Preferences.h"}
+_ESP32_HEADERS = {
+    "WiFi.h",
+    "WiFiClient.h",
+    "HTTPClient.h",
+    "WiFiClientSecure.h",
+    "Preferences.h",
+    "esp_system.h",
+}
 _AVR_HEADERS = {"avr/pgmspace.h", "avr/interrupt.h", "avr/io.h", "util/delay.h"}
 _REQUIRED_HEADER = {
     "adafruit-oled-128x64-326": "Adafruit_SSD1306.h",

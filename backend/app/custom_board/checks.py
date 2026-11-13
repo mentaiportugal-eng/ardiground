@@ -12,9 +12,10 @@ from typing import Literal
 from pydantic import BaseModel
 
 from app.custom_board.library import BlockDef, PortDef, library
+from app.custom_board.stress import Stress, part_stresses
 from app.schemas.project_spec import CustomBoard, ParameterValue
 
-Severity = Literal["error", "unknown", "pass"]
+Severity = Literal["error", "warning", "unknown", "pass"]
 End = tuple[str, str]  # (instance_id, port)
 
 
@@ -44,6 +45,9 @@ class BoardCheck(BaseModel):
     ok: bool
     findings: list[Finding]
     rails: list[Rail]
+    # Every rated part's stress, the part closest to failing first (app/custom_board/stress.py).
+    stresses: list[Stress] = []
+    ambient_max_c: float = 60.0
 
 
 Range = tuple[float, float]
@@ -106,6 +110,8 @@ class _Board:
             upstream = self.input_range((end[0], port.voltage_from))
             if upstream is not None:
                 result = (max(0.0, upstream[0] - port.drop_max_v), upstream[1])
+                if port.backup_min_v is not None:
+                    result = (min(result[0], port.backup_min_v), result[1])
         self._ranges[end] = result
         return result
 
@@ -126,7 +132,13 @@ class _Board:
         self._demands[source] = (0.0, [f"{self.name(source)} feeds itself"])
         known, unknown = 0.0, list[str]()
         net = self.net_of.get(source)
+        loose = {p.instance_id for p in self.board.parts}
         for end in self.members.get(net, []) if net else []:
+            if end[0] in loose:
+                # A part outside the blocks (a header, a terminal) passes on or draws a
+                # current nothing here records.
+                unknown.append(f"{end[0]} pin {end[1]}: its current isn't recorded")
+                continue
             port = self.port(end)
             if port is None or port.kind != "power_in":
                 continue
@@ -137,14 +149,15 @@ class _Board:
         return known, unknown
 
     def draw(self, end: End, port: PortDef) -> Amps:
-        if port.draw_a is not None:
+        if port.draw_a is not None and port.draw_through is None:
             return port.draw_a, []
-        known, unknown = 0.0, list[str]()
+        known, unknown = port.draw_a or 0.0, list[str]()
         if port.draw_through is not None:
-            known, unknown = self.demand((end[0], port.draw_through))
+            passed, unknown = self.demand((end[0], port.draw_through))
+            known += passed
         if port.draw_unknown is not None:
             unknown = [*unknown, f"{self.name(end)}: {port.draw_unknown}"]
-        if port.draw_through is None and port.draw_unknown is None:
+        if port.draw_a is None and port.draw_through is None and port.draw_unknown is None:
             unknown = [f"{self.name(end)}: no current is recorded"]
         return known, unknown
 
@@ -336,5 +349,18 @@ def check_board(board: CustomBoard) -> BoardCheck:
             ),
         )
 
+    stresses = part_stresses(b, board.ambient_max_c)
+    for stress in stresses:
+        if stress.status == "error":
+            b.add("error", "overstressed", stress.message, instance_id=stress.instance_id)
+        elif stress.status == "warning":
+            b.add("warning", "derating", stress.message, instance_id=stress.instance_id)
+
     ok = not any(f.severity == "error" for f in b.findings)
-    return BoardCheck(ok=ok, findings=b.findings, rails=rails)
+    return BoardCheck(
+        ok=ok,
+        findings=b.findings,
+        rails=rails,
+        stresses=stresses,
+        ambient_max_c=board.ambient_max_c,
+    )

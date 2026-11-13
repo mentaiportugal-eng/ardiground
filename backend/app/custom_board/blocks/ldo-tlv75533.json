@@ -21,7 +21,12 @@
       "value": "TLV75533PDBV",
       "mpn": "TLV75533PDBVR",
       "pins": { "1": "VIN", "2": "GND", "3": "VIN", "5": "VOUT" },
-      "cite": { "source": "ti-tlv755p", "where": "Table 4-1 (DBV pins); Section 6.3.2: if shutdown isn't required, connect EN to IN" }
+      "cite": { "source": "ti-tlv755p", "where": "Table 4-1 (DBV pins); Section 6.3.2: if shutdown isn't required, connect EN to IN" },
+      "ratings": [
+        {"kind": "input_voltage", "port": "VIN", "limit": 6.0, "recommended_max": 5.5, "cite": {"source": "ti-tlv755p", "where": "Section 5.1: VIN at most 6.0 V; Section 5.3: recommended up to 5.5 V"}},
+        {"kind": "output_current", "port": "VOUT", "limit": 0.5, "cite": {"source": "ti-tlv755p", "where": "Section 5.3: IOUT 0–500 mA"}},
+        {"kind": "linear_junction", "port": "VIN", "output_port": "VOUT", "limit": 150, "recommended_max": 125, "theta_ja": 231.1, "cite": {"source": "ti-tlv755p", "where": "Section 5.1: TJ at most 150 °C; Section 5.3: recommended up to 125 °C; Section 5.4: RθJA 231.1 °C/W, DBV (SOT-23-5) on a JEDEC board"}}
+      ]
     },
     { "ref": "C1", "symbol": "Device:C", "footprint": "Capacitor_SMD:C_0603_1608Metric", "value": "1µF X7R", "pins": { "1": "VIN", "2": "GND" }, "cite": { "source": "ti-tlv755p", "where": "Table 4-1, IN pin, and Figure 7-4: 1 µF or larger" }, "note": "Rate it above 6 V, the input's absolute maximum (Section 5.1)." },
     { "ref": "C2", "symbol": "Device:C", "footprint": "Capacitor_SMD:C_0603_1608Metric", "value": "1µF X7R", "pins": { "1": "VOUT", "2": "GND" }, "cite": { "source": "ti-tlv755p", "where": "Table 4-1, OUT pin, and Figure 7-4: 1 µF or larger" } }

@@ -1541,7 +1541,9 @@
             "enum": [
               "mcu",
               "power",
-              "protection"
+              "protection",
+              "input",
+              "output"
             ],
             "title": "Category",
             "type": "string"
@@ -1678,6 +1680,11 @@
       },
       "BoardCheck": {
         "properties": {
+          "ambient_max_c": {
+            "default": 60.0,
+            "title": "Ambient Max C",
+            "type": "number"
+          },
           "findings": {
             "items": {
               "$ref": "#/components/schemas/Finding"
@@ -1694,6 +1701,14 @@
               "$ref": "#/components/schemas/Rail"
             },
             "title": "Rails",
+            "type": "array"
+          },
+          "stresses": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Stress"
+            },
+            "title": "Stresses",
             "type": "array"
           }
         },
@@ -1789,6 +1804,7 @@
       },
       "BoardOutline": {
         "additionalProperties": false,
+        "description": "The board's shape. A rectangle (with rounded corners), a circle (width is the\ndiameter), or a polygon: any outline, its points in mm from the top-left corner of the\nbox width x height that holds it.",
         "properties": {
           "copper_layers": {
             "default": 2,
@@ -1826,6 +1842,34 @@
             ],
             "default": 3.2,
             "title": "Mounting Hole Mm"
+          },
+          "points": {
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            "maxItems": 500,
+            "title": "Points",
+            "type": "array"
+          },
+          "shape": {
+            "default": "rectangle",
+            "enum": [
+              "rectangle",
+              "circle",
+              "polygon"
+            ],
+            "title": "Shape",
+            "type": "string"
           },
           "width_mm": {
             "default": 100.0,
@@ -1993,6 +2037,23 @@
             "title": "Holes",
             "type": "array"
           },
+          "outline": {
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Outline",
+            "type": "array"
+          },
           "parts": {
             "items": {
               "$ref": "#/components/schemas/PartView"
@@ -2007,6 +2068,10 @@
             "title": "Power Nets",
             "type": "array"
           },
+          "shape": {
+            "title": "Shape",
+            "type": "string"
+          },
           "width": {
             "title": "Width",
             "type": "number"
@@ -2016,6 +2081,8 @@
           "width",
           "height",
           "corner_radius",
+          "shape",
+          "outline",
           "holes",
           "parts",
           "power_nets",
@@ -2066,6 +2133,20 @@
           "file"
         ],
         "title": "Body_open_project_file_api_v1_projects_open_file_post",
+        "type": "object"
+      },
+      "Body_outline_dxf_api_v1_custom_board_outline_dxf_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_outline_dxf_api_v1_custom_board_outline_dxf_post",
         "type": "object"
       },
       "BuildOut": {
@@ -3921,6 +4002,13 @@
         "additionalProperties": false,
         "description": "The board's design. The project's `firmware` runs on the block named by `mcu`.",
         "properties": {
+          "ambient_max_c": {
+            "default": 60.0,
+            "maximum": 125.0,
+            "minimum": -40.0,
+            "title": "Ambient Max C",
+            "type": "number"
+          },
           "blocks": {
             "items": {
               "$ref": "#/components/schemas/BlockInstance"
@@ -3968,6 +4056,16 @@
               }
             },
             "title": "Placement",
+            "type": "object"
+          },
+          "schematic": {
+            "maxProperties": 4000,
+            "patternProperties": {
+              "^[a-zA-Z][a-zA-Z0-9_-]{0,39}(/[A-Z]{1,3}[0-9]{1,3})?(:[0-9]{1,2})?$": {
+                "$ref": "#/components/schemas/SchematicPlace"
+              }
+            },
+            "title": "Schematic",
             "type": "object"
           }
         },
@@ -4818,6 +4916,7 @@
           "severity": {
             "enum": [
               "error",
+              "warning",
               "unknown",
               "pass"
             ],
@@ -6269,6 +6368,38 @@
         "title": "ModelSave",
         "type": "object"
       },
+      "MonitoringCode": {
+        "properties": {
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/SourceFile"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "libraries": {
+            "items": {
+              "$ref": "#/components/schemas/LibraryDependency"
+            },
+            "title": "Libraries",
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "files",
+          "libraries",
+          "notes"
+        ],
+        "title": "MonitoringCode",
+        "type": "object"
+      },
       "Net": {
         "properties": {
           "color": {
@@ -6793,6 +6924,27 @@
       "PartDef": {
         "additionalProperties": false,
         "properties": {
+          "across_cite": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Cite"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "across_v_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Across V Max"
+          },
           "cite": {
             "$ref": "#/components/schemas/Cite"
           },
@@ -6829,6 +6981,13 @@
             },
             "title": "Pins",
             "type": "object"
+          },
+          "ratings": {
+            "items": {
+              "$ref": "#/components/schemas/Rating"
+            },
+            "title": "Ratings",
+            "type": "array"
           },
           "ref": {
             "pattern": "^[A-Z]{1,3}[0-9]{1,3}$",
@@ -7476,6 +7635,17 @@
               }
             ],
             "title": "Above Output"
+          },
+          "backup_min_v": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backup Min V"
           },
           "cite": {
             "anyOf": [
@@ -8388,6 +8558,7 @@
           "status": {
             "enum": [
               "error",
+              "warning",
               "unknown",
               "pass"
             ],
@@ -8421,6 +8592,94 @@
           "status"
         ],
         "title": "Rail",
+        "type": "object"
+      },
+      "Rating": {
+        "additionalProperties": false,
+        "description": "A datasheet limit of a part, and the block port whose voltage or current stresses it.\n\ninput_voltage: the voltage reaching `port` (a power_in), against the part's maximum.\noutput_current: the current drawn from `port` (a power_out), against its rating.\nlinear_junction: a linear regulator's junction temperature, from its loss\n    (input `port` voltage - `output_port` voltage) x output current and `theta_ja`.\nreverse_voltage: the supply on `port` reversed across a diode (reverse polarity).\nstandoff_voltage: the voltage on `port` across a TVS diode, against its working voltage.\ndissipation_junction: a junction temperature from a worst-case loss worked out inside the\n    block (`dissipation_w`, cited) and `theta_ja`, at the hottest air around the board.",
+        "properties": {
+          "cite": {
+            "$ref": "#/components/schemas/Cite"
+          },
+          "dissipation_w": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dissipation W"
+          },
+          "internal_load_a": {
+            "default": 0.0,
+            "title": "Internal Load A",
+            "type": "number"
+          },
+          "kind": {
+            "enum": [
+              "input_voltage",
+              "output_current",
+              "linear_junction",
+              "dissipation_junction",
+              "reverse_voltage",
+              "standoff_voltage"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "number"
+          },
+          "output_port": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_+./~#-]{1,40}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Port"
+          },
+          "port": {
+            "pattern": "^[A-Za-z0-9_+./~#-]{1,40}$",
+            "title": "Port",
+            "type": "string"
+          },
+          "recommended_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommended Max"
+          },
+          "theta_ja": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Theta Ja"
+          }
+        },
+        "required": [
+          "kind",
+          "port",
+          "limit",
+          "cite"
+        ],
+        "title": "Rating",
         "type": "object"
       },
       "RecommendRequest": {
@@ -8620,6 +8879,272 @@
           "ok"
         ],
         "title": "RoutedView",
+        "type": "object"
+      },
+      "SchGraphic": {
+        "properties": {
+          "fill": {
+            "default": "none",
+            "enum": [
+              "none",
+              "outline",
+              "background"
+            ],
+            "title": "Fill",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "polyline",
+              "rect",
+              "circle",
+              "arc"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "points": {
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "radius": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Radius"
+          }
+        },
+        "required": [
+          "kind",
+          "points"
+        ],
+        "title": "SchGraphic",
+        "type": "object"
+      },
+      "SchPin": {
+        "properties": {
+          "body_x": {
+            "title": "Body X",
+            "type": "number"
+          },
+          "body_y": {
+            "title": "Body Y",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "net": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "x": {
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "number",
+          "name",
+          "x",
+          "y",
+          "body_x",
+          "body_y"
+        ],
+        "title": "SchPin",
+        "type": "object"
+      },
+      "SchSymbol": {
+        "properties": {
+          "box": {
+            "maxItems": 4,
+            "minItems": 4,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Box",
+            "type": "array"
+          },
+          "chosen": {
+            "title": "Chosen",
+            "type": "boolean"
+          },
+          "graphics": {
+            "items": {
+              "$ref": "#/components/schemas/SchGraphic"
+            },
+            "title": "Graphics",
+            "type": "array"
+          },
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "group_label": {
+            "title": "Group Label",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "pins": {
+            "items": {
+              "$ref": "#/components/schemas/SchPin"
+            },
+            "title": "Pins",
+            "type": "array"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "integer"
+          },
+          "units": {
+            "title": "Units",
+            "type": "integer"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          },
+          "x": {
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "key",
+          "ref",
+          "value",
+          "group",
+          "group_label",
+          "unit",
+          "units",
+          "x",
+          "y",
+          "chosen",
+          "box",
+          "graphics",
+          "pins"
+        ],
+        "title": "SchSymbol",
+        "type": "object"
+      },
+      "SchematicPlace": {
+        "additionalProperties": false,
+        "description": "Where the person put a symbol on the schematic, in mm from the sheet's top-left.",
+        "properties": {
+          "x_mm": {
+            "maximum": 4000.0,
+            "minimum": -2000.0,
+            "title": "X Mm",
+            "type": "number"
+          },
+          "y_mm": {
+            "maximum": 4000.0,
+            "minimum": -2000.0,
+            "title": "Y Mm",
+            "type": "number"
+          }
+        },
+        "required": [
+          "x_mm",
+          "y_mm"
+        ],
+        "title": "SchematicPlace",
+        "type": "object"
+      },
+      "SchematicView": {
+        "properties": {
+          "ground_nets": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Ground Nets",
+            "type": "array"
+          },
+          "named_nets": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Named Nets",
+            "type": "array"
+          },
+          "power_nets": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Power Nets",
+            "type": "array"
+          },
+          "symbols": {
+            "items": {
+              "$ref": "#/components/schemas/SchSymbol"
+            },
+            "title": "Symbols",
+            "type": "array"
+          }
+        },
+        "required": [
+          "symbols",
+          "named_nets",
+          "ground_nets",
+          "power_nets"
+        ],
+        "title": "SchematicView",
         "type": "object"
       },
       "SelectedBoardOut": {
@@ -9136,6 +9661,139 @@
           "source_key"
         ],
         "title": "SpecificationOut",
+        "type": "object"
+      },
+      "Stress": {
+        "properties": {
+          "at_least": {
+            "title": "At Least",
+            "type": "boolean"
+          },
+          "derated_limit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Derated Limit"
+          },
+          "instance_id": {
+            "title": "Instance Id",
+            "type": "string"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "input_voltage",
+                  "output_current",
+                  "linear_junction",
+                  "dissipation_junction",
+                  "reverse_voltage",
+                  "standoff_voltage"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "capacitor_voltage",
+                "type": "string"
+              }
+            ],
+            "title": "Kind"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit"
+          },
+          "load": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Load"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "part": {
+            "title": "Part",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "string"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "error",
+              "warning",
+              "unknown",
+              "pass"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "instance_id",
+          "ref",
+          "part",
+          "kind",
+          "quantity",
+          "unit",
+          "value",
+          "at_least",
+          "derated_limit",
+          "limit",
+          "load",
+          "status",
+          "message",
+          "rule",
+          "source"
+        ],
+        "title": "Stress",
         "type": "object"
       },
       "SubmissionIn": {
@@ -11870,6 +12528,126 @@
         ]
       }
     },
+    "/api/v1/custom-board/monitoring-code": {
+      "post": {
+        "description": "ESP32 code made from the board: sensors, alarms, relays, MQTT, SMS and USB readings.",
+        "operationId": "monitoring_code_api_v1_custom_board_monitoring_code_post",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomBoard"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonitoringCode"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Monitoring Code",
+        "tags": [
+          "custom-board"
+        ]
+      }
+    },
+    "/api/v1/custom-board/outline/dxf": {
+      "post": {
+        "description": "A board outline read from a DXF drawing: its largest closed shape, in millimetres.",
+        "operationId": "outline_dxf_api_v1_custom_board_outline_dxf_post",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_outline_dxf_api_v1_custom_board_outline_dxf_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardOutline"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Outline Dxf",
+        "tags": [
+          "custom-board"
+        ]
+      }
+    },
     "/api/v1/custom-board/route": {
       "post": {
         "description": "Routes the board (about a minute; the same design is routed once) and returns its\ntracks, vias and ground plane, with KiCad's check of the result.",
@@ -11930,11 +12708,85 @@
         ]
       }
     },
+    "/api/v1/custom-board/schematic": {
+      "post": {
+        "description": "The circuit as a schematic: every symbol's drawing and pins, laid out as in KiCad.",
+        "operationId": "schematic_api_v1_custom_board_schematic_post",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomBoard"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchematicView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Schematic",
+        "tags": [
+          "custom-board"
+        ]
+      }
+    },
     "/api/v1/custom-board/starter": {
       "get": {
-        "description": "A working board to start a custom-board project from.",
+        "description": "A working board to start from: an industrial controller (ATmega328P, 24 V), or a\nmonitoring and alarm controller (ESP32, battery backup, sensors, relays, GSM).",
         "operationId": "starter_api_v1_custom_board_starter_get",
         "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "default": "industrial",
+              "enum": [
+                "industrial",
+                "monitoring"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
           {
             "in": "cookie",
             "name": "ardiground_session",

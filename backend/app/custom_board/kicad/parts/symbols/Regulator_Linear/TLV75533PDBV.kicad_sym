@@ -1,14 +1,11 @@
-(symbol
-	"TLV75533PDBV"
+(symbol "TLV75533PDBV"
 	(pin_names
 		(offset 0.254)
 	)
 	(exclude_from_sim no)
 	(in_bom yes)
 	(on_board yes)
-	(property
-		"Reference"
-		"U"
+	(property "Reference" "U"
 		(at -3.81 5.715 0)
 		(effects
 			(font
@@ -16,9 +13,7 @@
 			)
 		)
 	)
-	(property
-		"Value"
-		"TLV75533PDBV"
+	(property "Value" "TLV75533PDBV"
 		(at 0 5.715 0)
 		(effects
 			(font
@@ -27,9 +22,7 @@
 			(justify left)
 		)
 	)
-	(property
-		"Footprint"
-		"Package_TO_SOT_SMD:SOT-23-5"
+	(property "Footprint" "Package_TO_SOT_SMD:SOT-23-5"
 		(at 0 8.255 0)
 		(effects
 			(font
@@ -39,9 +32,7 @@
 			(hide yes)
 		)
 	)
-	(property
-		"Datasheet"
-		"http://www.ti.com/lit/ds/symlink/tlv755p.pdf"
+	(property "Datasheet" "http://www.ti.com/lit/ds/symlink/tlv755p.pdf"
 		(at 0 1.27 0)
 		(effects
 			(font
@@ -50,9 +41,7 @@
 			(hide yes)
 		)
 	)
-	(property
-		"Description"
-		"500mA Low Dropout Voltage Regulator, Fixed Output 3.3V, SOT-23-5"
+	(property "Description" "500mA Low Dropout Voltage Regulator, Fixed Output 3.3V, SOT-23-5"
 		(at 0 0 0)
 		(effects
 			(font
@@ -61,9 +50,7 @@
 			(hide yes)
 		)
 	)
-	(property
-		"ki_keywords"
-		"LDO Regulator Fixed Positive"
+	(property "ki_keywords" "LDO Regulator Fixed Positive"
 		(at 0 0 0)
 		(effects
 			(font
@@ -72,9 +59,7 @@
 			(hide yes)
 		)
 	)
-	(property
-		"ki_fp_filters"
-		"SOT?23*"
+	(property "ki_fp_filters" "SOT?23*"
 		(at 0 0 0)
 		(effects
 			(font
@@ -83,8 +68,7 @@
 			(hide yes)
 		)
 	)
-	(symbol
-		"TLV75533PDBV_0_1"
+	(symbol "TLV75533PDBV_0_1"
 		(rectangle
 			(start -5.08 4.445)
 			(end 5.08 -5.08)
@@ -97,23 +81,18 @@
 			)
 		)
 	)
-	(symbol
-		"TLV75533PDBV_1_1"
-		(pin
-			power_in
-			line
+	(symbol "TLV75533PDBV_1_1"
+		(pin power_in line
 			(at -7.62 2.54 0)
 			(length 2.54)
-			(name
-				"IN"
+			(name "IN"
 				(effects
 					(font
 						(size 1.27 1.27)
 					)
 				)
 			)
-			(number
-				"1"
+			(number "1"
 				(effects
 					(font
 						(size 1.27 1.27)
@@ -121,21 +100,17 @@
 				)
 			)
 		)
-		(pin
-			power_in
-			line
+		(pin power_in line
 			(at 0 -7.62 90)
 			(length 2.54)
-			(name
-				"GND"
+			(name "GND"
 				(effects
 					(font
 						(size 1.27 1.27)
 					)
 				)
 			)
-			(number
-				"2"
+			(number "2"
 				(effects
 					(font
 						(size 1.27 1.27)
@@ -143,21 +118,17 @@
 				)
 			)
 		)
-		(pin
-			input
-			line
+		(pin input line
 			(at -7.62 0 0)
 			(length 2.54)
-			(name
-				"EN"
+			(name "EN"
 				(effects
 					(font
 						(size 1.27 1.27)
 					)
 				)
 			)
-			(number
-				"3"
+			(number "3"
 				(effects
 					(font
 						(size 1.27 1.27)
@@ -165,22 +136,18 @@
 				)
 			)
 		)
-		(pin
-			no_connect
-			line
+		(pin no_connect line
 			(at 5.08 0 180)
 			(length 2.54)
 			hide
-			(name
-				"NC"
+			(name "NC"
 				(effects
 					(font
 						(size 1.27 1.27)
 					)
 				)
 			)
-			(number
-				"4"
+			(number "4"
 				(effects
 					(font
 						(size 1.27 1.27)
@@ -188,21 +155,17 @@
 				)
 			)
 		)
-		(pin
-			power_out
-			line
+		(pin power_out line
 			(at 7.62 2.54 180)
 			(length 2.54)
-			(name
-				"OUT"
+			(name "OUT"
 				(effects
 					(font
 						(size 1.27 1.27)
 					)
 				)
 			)
-			(number
-				"5"
+			(number "5"
 				(effects
 					(font
 						(size 1.27 1.27)

@@ -2,14 +2,16 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, debounceTime, firstValueFrom, of, Subject, switchMap } from 'rxjs';
-import { apiErrorMessage, BlockDef, BoardCheck, BoardFinding, BoardView, CustomBoard, CustomBoardApi, ParameterDef, RoutedView } from '../../../core/api';
+import { apiErrorMessage, BlockDef, BoardCheck, BoardFinding, BoardStress, BoardView, CustomBoard, CustomBoardApi, ParameterDef, RoutedView, SchematicView } from '../../../core/api';
 import { saveBlob } from '../../../core/files';
 import { TranslatePipe } from '../../../core/i18n';
+import { ConfirmDialog } from '../../../shared/confirm-dialog';
 import { Icon } from '../../../shared/icon';
 import { Spinner } from '../../../shared/loading';
 import { ProjectStore } from '../project-store';
-import { BoardCanvas, CopperLayers, Moved } from './board-canvas';
+import { BoardCanvas, CopperLayers, Moved, Reshaped } from './board-canvas';
 import { PartPicker, PickedPart } from './part-picker';
+import { SchematicCanvas, SchematicMoved } from './schematic-canvas';
 import {
   addBlock,
   addConnector,
@@ -27,19 +29,37 @@ import {
   renameNet,
   setParameter,
   valuesOf,
+  withMonitoringCode,
 } from './custom-board-model';
 
-const SEVERITY_ORDER: Record<string, number> = { error: 0, unknown: 1, pass: 2 };
-const SEVERITY_BADGE: Record<string, string> = { error: 'badge badge-error', unknown: 'badge badge-warn', pass: 'badge badge-ok' };
-const SEVERITY_LABEL: Record<string, string> = { error: 'Error', unknown: 'To confirm', pass: 'OK' };
+const SEVERITY_ORDER: Record<string, number> = { error: 0, warning: 1, unknown: 2, pass: 3 };
+const SEVERITY_BADGE: Record<string, string> = {
+  error: 'badge badge-error', warning: 'badge badge-accent', unknown: 'badge badge-warn', pass: 'badge badge-ok',
+};
+const SEVERITY_LABEL: Record<string, string> = { error: 'Error', warning: 'Wears out', unknown: 'To confirm', pass: 'OK' };
+/** Stresses shown before "Show all". */
+const RISKS_SHOWN = 6;
 const HOLES = [null, 2.2, 2.7, 3.2, 4.3];
 // The server's defaults (BoardOutline in project_spec.py), for fields a stored board leaves out.
-const OUTLINE: CustomBoard['outline'] = { width_mm: 100, height_mm: 80, corner_radius_mm: 1, mounting_hole_mm: 3.2, copper_layers: 2 };
+const OUTLINE: CustomBoard['outline'] = { shape: 'rectangle', width_mm: 100, height_mm: 80, corner_radius_mm: 1, points: [], mounting_hole_mm: 3.2, copper_layers: 2 };
+type Outline = NonNullable<CustomBoard['outline']>;
+type ShapeKind = 'rectangle' | 'circle' | 'l-shape' | 'cut-corner' | 'custom';
+/** Common board sizes, width x height in mm. */
+const SIZES = [
+  { label: 'Half Eurocard, 100 × 80', w: 100, h: 80 },
+  { label: 'Eurocard, 160 × 100', w: 160, h: 100 },
+  { label: '100 × 100', w: 100, h: 100 },
+  { label: 'Credit card, 85.6 × 54', w: 85.6, h: 54 },
+  { label: 'Arduino UNO size, 68.6 × 53.3', w: 68.6, h: 53.3 },
+  { label: 'Raspberry Pi HAT, 65 × 56.5', w: 65, h: 56.5 },
+  { label: '50 × 50', w: 50, h: 50 },
+];
+const half = (v: number) => Math.round(v * 2) / 2;
 
 /** The Circuit tab of a project whose board is designed for it: blocks, connections, checks and the KiCad export. */
 @Component({
   selector: 'app-custom-board-tab',
-  imports: [BoardCanvas, Icon, PartPicker, Spinner, TranslatePipe],
+  imports: [BoardCanvas, ConfirmDialog, Icon, PartPicker, SchematicCanvas, Spinner, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (board(); as b) {
@@ -57,6 +77,12 @@ const OUTLINE: CustomBoard['outline'] = { width_mm: 100, height_mm: 80, corner_r
                 {{ (c.ok ? 'No errors' : '{count} errors') | t: { count: errorCount() } }}
               </span>
             }
+            @if (owner() && isEsp32()) {
+              <button class="btn" type="button" data-testid="make-code" [disabled]="coding()" (click)="askForCode()">
+                @if (coding()) { <app-spinner [size]="14" /> } @else { <app-icon name="code" [size]="15" /> }
+                {{ 'Make monitoring code' | t }}
+              </button>
+            }
             <button class="btn" type="button" data-testid="kicad-download" [disabled]="!check()?.ok || exporting()" (click)="download()">
               @if (exporting()) { <app-spinner [size]="14" /> } @else { <app-icon name="download" [size]="15" /> }
               {{ 'Download KiCad project' | t }}
@@ -70,11 +96,13 @@ const OUTLINE: CustomBoard['outline'] = { width_mm: 100, height_mm: 80, corner_r
         @if (fabrication(); as f) {
           @if (!f.available) { <p class="small faint">{{ 'Factory files aren’t available on this server: ' | t }}{{ f.reason ?? '' | t }}</p> }
         }
-        @if (message(); as m) { <p class="banner" data-testid="cb-message" [class.banner-error]="m.error" [class.banner-info]="!m.error" role="status">{{ m.text | t }}</p> }
+        @if (message(); as m) { <p class="banner" data-testid="cb-message" [class.banner-error]="m.error" [class.banner-info]="!m.error" role="status">{{ m.text | t: m.params }}</p> }
 
         <div class="modes" role="tablist" [attr.aria-label]="'Custom board view' | t">
           <button type="button" role="tab" data-testid="mode-board" [class.on]="mode() === 'board'" [attr.aria-selected]="mode() === 'board'" (click)="mode.set('board')">
             <app-icon name="chip" [size]="14" /> {{ 'Board' | t }}</button>
+          <button type="button" role="tab" data-testid="mode-schematic" [class.on]="mode() === 'schematic'" [attr.aria-selected]="mode() === 'schematic'" (click)="mode.set('schematic')">
+            <app-icon name="circuit" [size]="14" /> {{ 'Schematic' | t }}</button>
           <button type="button" role="tab" data-testid="mode-design" [class.on]="mode() === 'design'" [attr.aria-selected]="mode() === 'design'" (click)="mode.set('design')">
             <app-icon name="doc" [size]="14" /> {{ 'Design' | t }}</button>
         </div>
@@ -100,6 +128,42 @@ const OUTLINE: CustomBoard['outline'] = { width_mm: 100, height_mm: 80, corner_r
                   </div>
                 }
               </div>
+              @if (owner()) {
+                <div class="shape-bar" data-testid="board-shape">
+                  @let o = outlineOf(b);
+                  <label class="field"><span>{{ 'Shape' | t }}</span>
+                    <select data-testid="shape-kind" (change)="setShape($any($event.target).value)">
+                      @for (k of shapeKinds; track k.id) { <option [value]="k.id" [selected]="shapeKind(o) === k.id">{{ k.label | t }}</option> }
+                    </select></label>
+                  <label class="field"><span>{{ 'Standard size' | t }}</span>
+                    <select data-testid="size-preset" (change)="usePreset($any($event.target))">
+                      <option value="">{{ 'Choose…' | t }}</option>
+                      @for (z of sizes; track z.label) { <option [value]="$index">{{ z.label | t }}</option> }
+                    </select></label>
+                  <label class="field small-field"><span>{{ (o.shape === 'circle' ? 'Diameter (mm)' : 'Width (mm)') | t }}</span>
+                    <input type="number" data-testid="board-width" min="10" max="1000" step="0.5" [value]="o.width_mm" (change)="resize($any($event.target).valueAsNumber, null)" /></label>
+                  @if (o.shape !== 'circle') {
+                    <label class="field small-field"><span>{{ 'Height (mm)' | t }}</span>
+                      <input type="number" data-testid="board-height" min="10" max="1000" step="0.5" [value]="o.height_mm" (change)="resize(null, $any($event.target).valueAsNumber)" /></label>
+                  }
+                  @if (o.shape === 'rectangle') {
+                    <label class="field small-field"><span>{{ 'Corner radius (mm)' | t }}</span>
+                      <input type="number" min="0" max="50" step="0.5" [value]="o.corner_radius_mm" (change)="setOutline('corner_radius_mm', $any($event.target).valueAsNumber)" /></label>
+                  }
+                  <div class="tools shape-tools">
+                    <button class="btn" type="button" data-testid="edit-outline" [class.on]="shaping()" (click)="shaping.set(!shaping())">
+                      <app-icon name="vertex" [size]="14" /> {{ (shaping() ? 'Done' : 'Edit outline') | t }}</button>
+                    <button class="btn" type="button" data-testid="draw-outline" (click)="drawOutline()">
+                      <app-icon name="pencil" [size]="14" /> {{ 'Draw outline' | t }}</button>
+                    <label class="btn" data-testid="import-dxf">
+                      <input class="visually-hidden" type="file" accept=".dxf,application/dxf,image/vnd.dxf" (change)="importDxf($any($event.target))" />
+                      <app-icon name="upload" [size]="14" /> {{ 'Import DXF' | t }}</label>
+                  </div>
+                </div>
+                @if (canvas()?.drawing()) {
+                  <p class="small banner banner-info">{{ 'Click to place each corner of the new outline. Double-click or press Enter to finish; Esc cancels.' | t }}</p>
+                }
+              }
               <div class="panel-body">
                 @if (layout(); as v) {
                   @if (routedNow(); as r) {
@@ -119,7 +183,8 @@ const OUTLINE: CustomBoard['outline'] = { width_mm: 100, height_mm: 80, corner_r
                   } @else if (routed()) {
                     <p class="small banner banner-info" data-testid="route-outdated">{{ 'The design changed since it was routed. Route again to see the tracks.' | t }}</p>
                   }
-                  <app-board-canvas [view]="v" [routed]="routedNow()" [layers]="copper()" (moved)="place($event)" />
+                  <app-board-canvas [view]="v" [routed]="routedNow()" [layers]="copper()" [shaping]="shaping() && owner()"
+                    (moved)="place($event)" (reshaped)="reshaped($event)" />
                   <p class="small faint legend">
                     {{ 'Drag parts to place them. Select one, then R turns it and the arrow keys nudge it (Shift for bigger steps). Dashed lines are connections still to route; yellow ones carry supply current. Red marks parts that overlap or leave the board.' | t }}
                   </p>
@@ -128,6 +193,40 @@ const OUTLINE: CustomBoard['outline'] = { width_mm: 100, height_mm: 80, corner_r
                   <p class="small">{{ e | t }}</p>
                 } @else {
                   <p class="small muted"><app-spinner [size]="14" /> {{ 'Drawing the board…' | t }}</p>
+                }
+              </div>
+            </section>
+          } @else if (mode() === 'schematic') {
+            <section class="panel builder" data-testid="cb-schematic">
+              <div class="panel-title">
+                <h3>{{ 'Schematic' | t }}</h3>
+                <div class="tools">
+                  <button class="btn" type="button" data-testid="schematic-zoom-out" [attr.aria-label]="'Zoom out' | t" (click)="sheet()?.zoomBy(1 / 1.25)">
+                    <app-icon name="minus" [size]="14" /></button>
+                  <button class="btn" type="button" data-testid="schematic-fit" (click)="sheet()?.zoom.set(1)">
+                    <app-icon name="fit" [size]="14" /> {{ 'Fit' | t }}</button>
+                  <button class="btn" type="button" data-testid="schematic-zoom-in" [attr.aria-label]="'Zoom in' | t" (click)="sheet()?.zoomBy(1.25)">
+                    <app-icon name="plus" [size]="14" /></button>
+                  @if (owner()) {
+                    <button class="btn" type="button" data-testid="unpin-symbol" [disabled]="!isSymbolMoved(sheet()?.selected())" (click)="unpinSymbol(sheet()?.selected())">
+                      {{ 'Place automatically' | t }}</button>
+                    <button class="btn" type="button" data-testid="reset-schematic" [disabled]="!movedSymbols()" (click)="resetSchematic()">
+                      {{ 'Reset schematic' | t }}</button>
+                  }
+                </div>
+              </div>
+              <div class="panel-body">
+                @if (schematic(); as v) {
+                  @if (schematicError(); as e) { <p class="small banner banner-error" data-testid="schematic-error">{{ e | t }}</p> }
+                  <app-schematic-canvas [view]="v" [movable]="owner()" (moved)="placeSymbol($event)" />
+                  <p class="small faint legend">
+                    {{ 'Drag symbols to arrange the drawing; arrow keys nudge the selected one. Dots mark where wires join. Connections between blocks are shown as labels with the net’s name: pins with the same label are connected. Change connections in Design.' | t }}
+                  </p>
+                  <p class="small muted">{{ 'The KiCad schematic in the export follows this arrangement.' | t }}</p>
+                } @else if (schematicError(); as e) {
+                  <p class="small" data-testid="schematic-error">{{ e | t }}</p>
+                } @else {
+                  <p class="small muted"><app-spinner [size]="14" /> {{ 'Drawing the schematic…' | t }}</p>
                 }
               </div>
             </section>
@@ -303,13 +402,40 @@ const OUTLINE: CustomBoard['outline'] = { width_mm: 100, height_mm: 80, corner_r
                         @for (r of c.rails; track r.net) {
                           <tr><td class="mono">{{ r.net }}</td>
                             <td class="mono">{{ r.voltage_min === r.voltage_max ? r.voltage_min + ' V' : r.voltage_min.toFixed(2) + '–' + r.voltage_max + ' V' }}</td>
-                            <td class="mono">{{ r.demand_a }} A{{ r.unquantified.length ? '+' : '' }}</td>
+                            <td class="mono">{{ amps(r.demand_a) }} A{{ r.unquantified.length ? '+' : '' }}</td>
                             <td class="mono">{{ r.limit_a === null || r.limit_a === undefined ? '?' : r.limit_a + ' A' }}</td></tr>
                         }
                       </tbody>
                     </table>
                     <p class="small faint">{{ 'A + means part of the load isn’t given by the sources, so the rail can’t be confirmed.' | t }}</p>
                   }
+                  <h4>{{ 'What fails first' | t }}</h4>
+                  <label class="field ambient"><span>{{ 'Hottest air around the board (°C)' | t }}</span>
+                    <input type="number" data-testid="ambient" min="-40" max="125" step="1" [value]="c.ambient_max_c" [readOnly]="!owner()"
+                      (change)="setAmbient($any($event.target).valueAsNumber)" /></label>
+                  <div class="risks" data-testid="cb-risks">
+                    @for (s of shownRisks(); track $index) {
+                      <div class="risk" [attr.data-status]="s.status" [attr.title]="s.rule + ' · ' + s.source">
+                        <div class="risk-head">
+                          <span [class]="stressBadge(s)">{{ stressLabel(s) | t }}</span>
+                          <span class="risk-part">{{ s.part }}</span>
+                          <span class="faint">{{ s.quantity | t }}</span>
+                          <span class="mono risk-value">{{ stressValue(s) }}</span>
+                        </div>
+                        @if (s.load !== null && s.load !== undefined) {
+                          <div class="bar" role="img" [attr.aria-label]="('{p} % of the derated limit' | t: { p: percent(s) })">
+                            <span [class]="'fill ' + s.status" [style.width.%]="barWidth(s)"></span><i class="mark"></i>
+                          </div>
+                        }
+                        @if (s.status !== 'pass') { <p class="small risk-note">{{ s.message | t }}</p> }
+                      </div>
+                    } @empty { <p class="small faint">{{ 'No rated parts on the board yet.' | t }}</p> }
+                  </div>
+                  @if (c.stresses.length > risksShown) {
+                    <button class="btn link" type="button" data-testid="all-risks" (click)="allRisks.set(!allRisks())">
+                      {{ allRisks() ? ('Show fewer' | t) : ('Show all {n}' | t: { n: c.stresses.length }) }}</button>
+                  }
+                  <p class="small faint">{{ 'Each part against its datasheet maximum and the derated limit of ECSS-Q-ST-30-11C, the European space derating standard. The line marks the derated limit; parts past it are the ones that wear out first. Hover a part for its sources.' | t }}</p>
                 } @else if (checkError(); as e) {
                   <p class="small">{{ e | t }}</p>
                 } @else {
@@ -322,6 +448,9 @@ const OUTLINE: CustomBoard['outline'] = { width_mm: 100, height_mm: 80, corner_r
         </div>
       </div>
     }
+    <app-confirm-dialog [open]="replacingCode()" title="Replace this project's code?"
+      message="The monitoring code replaces the sketch in the Code tab. Undo it with the project's history."
+      confirmLabel="Replace" (confirmed)="makeCode()" (cancelled)="replacingCode.set(false)" />
   `,
   styles: `
     :host { display: block; height: 100%; overflow: auto; }
@@ -334,6 +463,11 @@ const OUTLINE: CustomBoard['outline'] = { width_mm: 100, height_mm: 80, corner_r
     .tools { display: flex; flex-wrap: wrap; gap: 6px; }
     .tools .btn { min-height: 30px; padding: 4px 10px; }
     .legend { margin: 10px 0 4px; }
+    .shape-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; padding: 10px 16px 0; }
+    .shape-bar .field { min-width: 150px; }
+    .shape-bar .small-field { min-width: 0; width: 110px; }
+    .shape-tools { align-items: flex-end; }
+    .shape-tools .btn.on { border-color: var(--tangerine); color: var(--tangerine); }
     .routed { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 10px; }
     .layers { display: inline-flex; gap: 12px; margin-left: auto; }
     .layers label { display: inline-flex; gap: 4px; align-items: center; font-size: 13px; }
@@ -345,6 +479,20 @@ const OUTLINE: CustomBoard['outline'] = { width_mm: 100, height_mm: 80, corner_r
     h3 { margin: 0; font-size: 15px; }
     h4 { margin: 14px 0 6px; font-size: 13px; }
     .row { display: flex; flex-wrap: wrap; gap: 12px; }
+    .ambient { width: 100%; margin-bottom: 8px; }
+    .risks { display: flex; flex-direction: column; gap: 8px; }
+    .risk { padding: 6px 0; border-bottom: 1px solid var(--border); }
+    .risk-head { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; font-size: 13px; }
+    .risk-part { font-weight: 600; }
+    .risk-value { margin-left: auto; }
+    .risk-note { margin: 4px 0 0; }
+    .bar { position: relative; height: 6px; margin-top: 5px; border-radius: 3px; background: var(--surface-2, rgba(255, 255, 255, 0.08)); }
+    .bar .fill { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--success); }
+    .bar .fill.warning { background: var(--tangerine); }
+    .bar .fill.error { background: var(--error); }
+    .bar .fill.unknown { background: var(--sunflower); }
+    .bar .mark { position: absolute; top: -3px; bottom: -3px; left: 80%; width: 2px; background: var(--text-2); }
+    .btn.link { border: 0; background: none; padding: 4px 0; color: var(--tangerine); cursor: pointer; }
     .row .field { width: 130px; }
     .add, .plug { max-width: 240px; }
     .blocks { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
@@ -391,8 +539,8 @@ export class CustomBoardTab {
   protected readonly exporting = signal(false);
   protected readonly fabricating = signal(false);
   protected readonly fabrication = computed(() => this.store.capabilities()?.fabrication ?? null);
-  protected readonly message = signal<{ text: string; error: boolean } | null>(null);
-  protected readonly mode = signal<'board' | 'design'>('board');
+  protected readonly message = signal<{ text: string; error: boolean; params?: Record<string, string> } | null>(null);
+  protected readonly mode = signal<'board' | 'schematic' | 'design'>('board');
   protected readonly picking = signal(false);
   /** Pins of the parts on the board, by symbol, loaded once each. */
   protected readonly pinMap = signal<PinMap>({});
@@ -400,6 +548,10 @@ export class CustomBoardTab {
   protected readonly layout = signal<BoardView | null>(null);
   protected readonly layoutError = signal<string | null>(null);
   protected readonly canvas = viewChild(BoardCanvas);
+  protected readonly schematic = signal<SchematicView | null>(null);
+  protected readonly schematicError = signal<string | null>(null);
+  protected readonly sheet = viewChild(SchematicCanvas);
+  protected readonly movedSymbols = computed(() => Object.keys(this.board()?.schematic ?? {}).length);
   protected readonly pinnedCount = computed(() => Object.keys(this.board()?.placement ?? {}).length);
   protected readonly routing = signal(false);
   /** The last routing, and the design it was made from. */
@@ -411,10 +563,31 @@ export class CustomBoardTab {
     return r && board && r.design === JSON.stringify(board) ? r.view : null;
   });
   protected readonly copper = signal<CopperLayers>({ top: true, bottom: true, plane: true });
+  protected readonly shaping = signal(false);
+  protected readonly sizes = SIZES;
+  protected readonly shapeKinds: { id: ShapeKind; label: string }[] = [
+    { id: 'rectangle', label: 'Rectangle' },
+    { id: 'circle', label: 'Round' },
+    { id: 'l-shape', label: 'L-shape' },
+    { id: 'cut-corner', label: 'Cut corner' },
+    { id: 'custom', label: 'Your own outline' },
+  ];
 
   protected readonly free = computed<End[]>(() => {
     const board = this.board();
     return board ? freeEnds(board, this.defs(), this.pinMap()) : [];
+  });
+  protected readonly coding = signal(false);
+  protected readonly replacingCode = signal(false);
+  protected readonly isEsp32 = computed(() => {
+    const board = this.board();
+    return !!board?.mcu && board.blocks?.some((b) => b.instance_id === board.mcu && b.block === 'mcu-esp32-devkitc');
+  });
+  protected readonly allRisks = signal(false);
+  protected readonly risksShown = RISKS_SHOWN;
+  protected readonly shownRisks = computed(() => {
+    const all = this.check()?.stresses ?? [];
+    return this.allRisks() ? all : all.slice(0, RISKS_SHOWN);
   });
   protected readonly errorCount = computed(() => this.check()?.findings.filter((f) => f.severity === 'error').length ?? 0);
   protected readonly findings = computed(() =>
@@ -449,6 +622,7 @@ export class CustomBoardTab {
 
   private readonly changed$ = new Subject<CustomBoard>();
   private readonly redraw$ = new Subject<CustomBoard>();
+  private readonly redrawSchematic$ = new Subject<CustomBoard>();
 
   constructor() {
     firstValueFrom(this.api.blocks()).then(
@@ -489,6 +663,26 @@ export class CustomBoardTab {
           this.canvas()?.settle();
         }
       });
+    this.redrawSchematic$
+      .pipe(
+        debounceTime(150),
+        switchMap((board) => this.api.schematic(board).pipe(catchError((error) => of(apiErrorMessage(error))))),
+        takeUntilDestroyed(inject(DestroyRef)),
+      )
+      .subscribe((result) => {
+        if (typeof result === 'string') {
+          this.schematicError.set(result);
+        } else {
+          this.schematicError.set(null);
+          this.schematic.set(result);
+          this.sheet()?.settle();
+        }
+      });
+    // The schematic is drawn only while it is shown, and again when the design changes.
+    effect(() => {
+      const board = this.board();
+      if (board && this.mode() === 'schematic') this.redrawSchematic$.next(board);
+    });
     effect(() => {
       const board = this.board();
       if (!board) return;
@@ -510,6 +704,92 @@ export class CustomBoardTab {
       (pins) => this.pinMap.update((m) => ({ ...m, [symbol]: pins })),
       () => this.loadingPins.delete(symbol),
     );
+  }
+
+  // ---- Board shape
+
+  protected outlineOf(board: CustomBoard): Outline {
+    return { ...OUTLINE, ...board.outline } as Outline;
+  }
+
+  protected shapeKind(o: Outline): ShapeKind {
+    return o.shape === 'polygon' ? 'custom' : o.shape;
+  }
+
+  private setOutlineTo(change: (o: Outline) => Outline): void {
+    this.edit((b) => ({ ...b, outline: change(this.outlineOf(b)) }));
+  }
+
+  protected setShape(kind: ShapeKind): void {
+    this.setOutlineTo((o) => {
+      const w = o.width_mm;
+      const h = o.shape === 'circle' ? o.width_mm : o.height_mm;
+      const base = { ...o, points: [] as [number, number][] };
+      if (kind === 'rectangle') return { ...base, shape: 'rectangle', height_mm: h, corner_radius_mm: Math.min(o.corner_radius_mm || 1, Math.min(w, h) / 2 - 0.5) };
+      if (kind === 'circle') return { ...base, shape: 'circle', width_mm: Math.max(w, h), height_mm: Math.max(w, h) };
+      if (kind === 'l-shape') {
+        const points: [number, number][] = [[0, 0], [half(w * 0.6), 0], [half(w * 0.6), half(h * 0.4)], [w, half(h * 0.4)], [w, h], [0, h]];
+        return { ...base, shape: 'polygon', width_mm: w, height_mm: h, points };
+      }
+      if (kind === 'cut-corner') {
+        const c = half(Math.min(w, h) * 0.25);
+        return { ...base, shape: 'polygon', width_mm: w, height_mm: h, points: [[0, 0], [w - c, 0], [w, c], [w, h], [0, h]] };
+      }
+      // Your own outline: start from the current shape's corners, ready to move.
+      if (o.shape === 'polygon') return o;
+      return { ...base, shape: 'polygon', width_mm: w, height_mm: h, points: [[0, 0], [w, 0], [w, h], [0, h]] };
+    });
+    if (kind === 'custom') this.shaping.set(true);
+  }
+
+  /** A new size; a shaped outline is stretched to fit, a round one keeps width = height. */
+  protected resize(width: number | null, height: number | null): void {
+    if ((width !== null && !(width >= 10)) || (height !== null && !(height >= 10))) return;
+    this.setOutlineTo((o) => {
+      const w = half(width ?? o.width_mm);
+      const h = half(o.shape === 'circle' ? w : (height ?? o.height_mm));
+      if (o.shape === 'polygon') {
+        const sx = w / o.width_mm, sy = h / o.height_mm;
+        const points = (o.points ?? []).map(([x, y]) => [Math.round(x * sx * 100) / 100, Math.round(y * sy * 100) / 100] as [number, number]);
+        return { ...o, width_mm: w, height_mm: h, points };
+      }
+      const radius = o.shape === 'rectangle' ? Math.min(o.corner_radius_mm, Math.min(w, h) / 2 - 0.5) : o.corner_radius_mm;
+      return { ...o, width_mm: w, height_mm: h, corner_radius_mm: Math.max(0, radius) };
+    });
+  }
+
+  protected usePreset(select: HTMLSelectElement): void {
+    const size = SIZES[Number(select.value)];
+    select.value = '';
+    if (size) this.resize(size.w, size.h);
+  }
+
+  protected reshaped(change: Reshaped): void {
+    if (change.points) {
+      const points = change.points;
+      this.setOutlineTo((o) => ({ ...o, shape: 'polygon', width_mm: change.width, height_mm: change.height, points }));
+    } else {
+      this.resize(change.width, change.height);
+    }
+  }
+
+  protected drawOutline(): void {
+    this.shaping.set(true);
+    this.canvas()?.startDrawing();
+  }
+
+  protected async importDxf(input: HTMLInputElement): Promise<void> {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    this.message.set(null);
+    try {
+      const outline = await firstValueFrom(this.api.outlineFromDxf(file));
+      this.setOutlineTo((o) => ({ ...outline, copper_layers: o.copper_layers }));
+      this.message.set({ text: 'Outline imported from {name}.', params: { name: file.name }, error: false });
+    } catch (error) {
+      this.message.set({ text: apiErrorMessage(error), error: true });
+    }
   }
 
   // ---- Routing
@@ -554,6 +834,29 @@ export class CustomBoardTab {
     });
   }
 
+  // ---- Schematic
+
+  protected placeSymbol(moved: SchematicMoved): void {
+    this.edit((b) => ({ ...b, schematic: { ...(b.schematic ?? {}), [moved.key]: { x_mm: moved.x, y_mm: moved.y } } }));
+  }
+
+  protected isSymbolMoved(key: string | null | undefined): boolean {
+    return !!key && !!this.board()?.schematic?.[key];
+  }
+
+  protected unpinSymbol(key: string | null | undefined): void {
+    if (!key) return;
+    this.edit((b) => {
+      const schematic = { ...(b.schematic ?? {}) };
+      delete schematic[key];
+      return { ...b, schematic };
+    });
+  }
+
+  protected resetSchematic(): void {
+    this.edit((b) => ({ ...b, schematic: {} }));
+  }
+
   protected resetLayout(): void {
     this.edit((b) => ({ ...b, placement: {} }));
   }
@@ -588,6 +891,41 @@ export class CustomBoardTab {
     this.edit((b) => addLibraryPart(b, part));
   }
 
+  // ---- What fails first
+
+  protected setAmbient(value: number): void {
+    if (!Number.isFinite(value)) return;
+    this.edit((b) => ({ ...b, ambient_max_c: Math.min(125, Math.max(-40, value)) }));
+  }
+
+  protected stressBadge(s: BoardStress): string {
+    return SEVERITY_BADGE[s.status];
+  }
+
+  protected stressLabel(s: BoardStress): string {
+    return SEVERITY_LABEL[s.status];
+  }
+
+  /** A current as people write it: 0.674, not 0.6741300000000001. */
+  protected amps(value: number): string {
+    return `${+value.toPrecision(3)}`;
+  }
+
+  protected stressValue(s: BoardStress): string {
+    if (s.value === null || s.value === undefined) return '?';
+    const value = `${+s.value.toPrecision(3)} ${s.unit}`;
+    return s.at_least ? `≥ ${value}` : value;
+  }
+
+  protected percent(s: BoardStress): number {
+    return Math.round((s.load ?? 0) * 100);
+  }
+
+  /** The derated limit sits at 80 % of the bar, so room above it shows too. */
+  protected barWidth(s: BoardStress): number {
+    return Math.min(100, (s.load ?? 0) * 80);
+  }
+
   protected badgeOf(f: BoardFinding): string {
     return SEVERITY_BADGE[f.severity];
   }
@@ -596,8 +934,12 @@ export class CustomBoardTab {
     return SEVERITY_LABEL[f.severity];
   }
 
-  protected setOutline(field: 'width_mm' | 'height_mm' | 'copper_layers', value: number): void {
-    if (!Number.isFinite(value) || value <= 0) return;
+  protected setOutline(field: 'width_mm' | 'height_mm' | 'copper_layers' | 'corner_radius_mm', value: number): void {
+    if (!Number.isFinite(value) || value < 0) return;
+    if (field === 'width_mm' || field === 'height_mm') {
+      this.resize(field === 'width_mm' ? value : null, field === 'height_mm' ? value : null);
+      return;
+    }
     this.edit((b) => ({ ...b, outline: { ...OUTLINE, ...b.outline, [field]: value } as CustomBoard['outline'] }));
   }
 
@@ -704,6 +1046,35 @@ export class CustomBoardTab {
       this.message.set({ text: await blobErrorMessage(error), error: true });
     } finally {
       this.fabricating.set(false);
+    }
+  }
+
+  // ---- Monitoring code
+
+  protected askForCode(): void {
+    const files = this.store.spec()?.firmware?.files ?? [];
+    if (files.some((f) => f.path !== 'ardiground_pins.h' && f.content.trim())) this.replacingCode.set(true);
+    else void this.makeCode();
+  }
+
+  protected async makeCode(): Promise<void> {
+    this.replacingCode.set(false);
+    const board = this.board();
+    if (!board) return;
+    this.coding.set(true);
+    this.message.set(null);
+    try {
+      const made = await firstValueFrom(this.api.monitoringCode(board));
+      this.store.patchSpec((spec) => withMonitoringCode(spec, made));
+      this.message.set({
+        text: 'Monitoring code is in the Code tab. Fill in your network, MQTT broker and phone numbers in config.h, then build it. {notes}',
+        error: false,
+        params: { notes: made.notes.join(' ') },
+      });
+    } catch (error) {
+      this.message.set({ text: apiErrorMessage(error), error: true });
+    } finally {
+      this.coding.set(false);
     }
   }
 

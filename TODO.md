@@ -43,6 +43,21 @@
 - [x] Board builder stage 2: any KiCad part (search, place, connect pins; fetched and cached on first use) (2026-11-13)
 - [ ] Library parts in production need network access to GitLab, or a pre-filled cache; decide which
 - [x] Board builder stage 3: show the routed tracks and ground plane in the board view; routing cached per design (2026-11-13)
+- [x] Board shape and size: rectangle, round, L-shape, cut corner, free outline (drag corners, draw, DXF import), standard sizes (2026-11-13)
+- [x] Schematic view: textbook-style drawing (US zigzag resistors, wires, junction dots, ground and rail symbols, net labels), draggable symbols saved and used by the KiCad export (2026-11-13)
+- [x] Alarms, stage 1: what fails first — every rated part against its datasheet maximum and ECSS-Q-ST-30-11C derating, at the hottest air around the board (2026-11-13)
+- [x] Monitoring boards, stage 1: ESP32-DevKitC socket (own footprint, shipped with the export), relay output, DHT22, HC-SR04 and contact inputs (2026-11-13)
+- [x] Monitoring boards, stage 2: MQ-2 gas, SCT-013 current, indicator LED, MCP23017 expander, I2C header; internal net names apart from board nets in any case; boards too small for their parts refused before routing (2026-11-13)
+- [x] Monitoring boards, stage 3: 2 A LMR36520 (5 V, 4.0 V, 3.3 V), SIM800L and ENC28J60 sockets, Make monitoring code (MQTT over Wi-Fi/Ethernet/GSM, SMS alarms, USB readings) (2026-11-13)
+- [ ] Compile the monitoring code in CI with the ESP32 core (this machine's toolchain has none; C: is full)
+- [x] Monitoring boards, stage 4: 12 V lead-acid battery backup with float charging (17 V converter + LM317), supply and battery sensing, mains-lost and battery-low alarms (2026-11-13)
+- [ ] Battery: low-voltage disconnect below 10.5 V, faster (switching) charging for cyclic use
+- [x] Monitoring boards, stage 5: the Monitoring controller starter, from My Projects and the Circuit tab, with its code (2026-11-13)
+- [ ] Live readings, Windows notifications and an alarm log in the desktop app (alarm stage 3), from the code's `ARDIGROUND {...}` lines
+- [ ] Alarms, stage 2: monitoring blocks (voltage, current, temperature, brown-out, watchdog) and alarm outputs (buzzer, LED, relay), with firmware that raises the alarm
+- [ ] Alarms, stage 3: live readings, Windows notifications and an alarm log in the desktop app
+- [ ] Alarms, stage 4: fault injection in the Playground
+- [ ] Holes and slots inside the outline (cut-outs), and DXF files with several outlines
 - [ ] Clear old routes from the route cache (ARDIGROUND_ROUTE_CACHE grows with every design routed)
 - [ ] Automatic placement that follows each block's layout notes (switching regulator loop, decoupling at pins, connectors on the edge)
 - [ ] Import a board routed by hand in KiCad, check it against the spec, and make factory files from it
@@ -51,7 +66,7 @@
 - [ ] AI firmware generation for custom boards (the generator's prompt reads catalogue boards)
 - [x] Circuit tab for custom boards: blocks, connectors, nets, checks, parts list, KiCad download (2026-11-13)
 - [ ] AI creator and Ask Ardiground for custom boards (pick and connect blocks from a prompt)
-- [ ] Custom boards in the Overview, 3D Model, Playground and Documentation tabs; schematic preview
+- [ ] Custom boards in the Overview, 3D Model, Playground and Documentation tabs
 - [ ] Remaining blocks: RP2040, ESP32-S3 and STM32 cores; RS-485, CAN; stepper, MOSFET, relay, fan; opto inputs, LoRa, RTC, 7-segment
 
 ## AI project creation gaps

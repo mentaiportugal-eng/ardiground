@@ -12,6 +12,18 @@ from app.circuit.schemas.pin_assignment import PinAssignment
 from app.custom_board.library import BlockDef, library
 from app.schemas.project_spec import CustomBoard
 
+# Blocks that hold a part from the hardware catalogue, so code may use that part's library.
+CATALOGUE_EQUIVALENTS = {"input-dht22": "aosong-am2302-dht22"}
+
+
+def catalogue_parts(board: CustomBoard | None) -> set[str]:
+    """The catalogue parts a custom board's blocks hold (a DHT22 input holds an AM2302)."""
+    if board is None:
+        return set()
+    return {
+        CATALOGUE_EQUIVALENTS[b.block] for b in board.blocks if b.block in CATALOGUE_EQUIVALENTS
+    }
+
 
 def mcu_block(board: CustomBoard) -> BlockDef | None:
     if board.mcu is None:

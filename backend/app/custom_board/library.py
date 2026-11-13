@@ -92,6 +92,45 @@ class ParameterDef(LibraryModel):
         return None
 
 
+RatingKind = Literal[
+    "input_voltage",
+    "output_current",
+    "linear_junction",
+    "dissipation_junction",
+    "reverse_voltage",
+    "standoff_voltage",
+]
+
+
+class Rating(LibraryModel):
+    """A datasheet limit of a part, and the block port whose voltage or current stresses it.
+
+    input_voltage: the voltage reaching `port` (a power_in), against the part's maximum.
+    output_current: the current drawn from `port` (a power_out), against its rating.
+    linear_junction: a linear regulator's junction temperature, from its loss
+        (input `port` voltage - `output_port` voltage) x output current and `theta_ja`.
+    reverse_voltage: the supply on `port` reversed across a diode (reverse polarity).
+    standoff_voltage: the voltage on `port` across a TVS diode, against its working voltage.
+    dissipation_junction: a junction temperature from a worst-case loss worked out inside the
+        block (`dissipation_w`, cited) and `theta_ja`, at the hottest air around the board.
+    """
+
+    kind: RatingKind
+    port: PortName
+    output_port: PortName | None = None
+    # The absolute maximum (V, A, or for linear_junction the junction °C).
+    limit: float
+    # Above this the part is outside its recommended operating conditions: an error.
+    # Without it, the absolute maximum is.
+    recommended_max: float | None = None
+    theta_ja: float | None = None  # °C/W, linear_junction
+    # linear_junction: current the regulator supplies inside the block, besides its output
+    # port (the module on a development board it powers).
+    internal_load_a: float = 0.0
+    dissipation_w: float | None = None  # dissipation_junction
+    cite: Cite
+
+
 class PartDef(LibraryModel):
     ref: PartRef = Field(pattern=r"^[A-Z]{1,3}[0-9]{1,3}$")
     symbol: KicadId
@@ -106,6 +145,11 @@ class PartDef(LibraryModel):
     note: str | None = None
     # What the product must meet, when the source leaves the exact product open.
     to_choose: str | None = None
+    ratings: list[Rating] = Field(default_factory=list)
+    # The most voltage across the part, when its nets are inside the block and the
+    # source gives it (a bootstrap capacitor), for the capacitor voltage check.
+    across_v_max: float | None = None
+    across_cite: Cite | None = None
 
 
 PortKind = Literal["supply_in", "power_in", "power_out", "ground", "digital_io", "analog_in"]
@@ -128,8 +172,8 @@ class PortDef(LibraryModel):
     v_max: float | None = None
     # power_in: the input must be above the voltage of this power_out (a step-down converter).
     above_output: PortName | None = None
-    # power_in / supply_in: current drawn. A fixed worst case, or whatever this power_out
-    # supplies flows through, plus a part the source doesn't quantify.
+    # power_in / supply_in: current drawn. A fixed worst case, whatever this power_out
+    # supplies flows through, or both added, plus a part the source doesn't quantify.
     draw_a: float | None = None
     draw_through: PortName | None = None
     draw_unknown: str | None = None
@@ -139,6 +183,9 @@ class PortDef(LibraryModel):
     voltage_param: ParameterName | None = None
     voltage_from: PortName | None = None
     drop_max_v: float = 0.0
+    # power_out: when the supply fails a backup battery takes over, and the output can sag
+    # to this (the battery's end of discharge, less its diode).
+    backup_min_v: float | None = None
     # power_out: the most current it may supply, fixed or from a parameter.
     i_max_a: float | None = None
     i_max_param: ParameterName | None = None
@@ -158,7 +205,7 @@ class BlockDef(LibraryModel):
     slug: Slug
     name: str
     summary: str
-    category: Literal["mcu", "power", "protection"]
+    category: Literal["mcu", "power", "protection", "input", "output"]
     sources: list[Source] = Field(min_length=1)
     parameters: list[ParameterDef] = Field(default_factory=list)
     parts: list[PartDef] = Field(min_length=1)
@@ -183,6 +230,8 @@ class BlockDef(LibraryModel):
             if self.mcu.cite.source not in sources:
                 raise ValueError(f"{self.slug}: unknown source '{self.mcu.cite.source}'")
         cites: list[Cite | None] = [p.cite for p in self.parts]
+        cites += [r.cite for p in self.parts for r in p.ratings]
+        cites += [p.across_cite for p in self.parts]
         cites += [p.cite for p in self.ports] + [p.cite for p in self.parameters]
         for cite in cites:
             if cite is not None and cite.source not in sources:
@@ -191,6 +240,21 @@ class BlockDef(LibraryModel):
             for name, value in part.when.items():
                 if name not in params or params[name].problem(value):
                     raise ValueError(f"{self.slug}: {part.ref} depends on an invalid choice")
+        for part in self.parts:
+            for rating in part.ratings:
+                for rated in (rating.port, rating.output_port):
+                    if rated is not None and rated not in ports:
+                        raise ValueError(f"{self.slug}: {part.ref} rates unknown port {rated}")
+                if rating.kind == "dissipation_junction" and (
+                    rating.theta_ja is None or rating.dissipation_w is None
+                ):
+                    raise ValueError(f"{self.slug}: {part.ref} needs theta_ja and dissipation_w")
+                if rating.kind == "linear_junction" and (
+                    rating.theta_ja is None or rating.output_port is None
+                ):
+                    raise ValueError(f"{self.slug}: {part.ref} junction needs theta_ja and output")
+            if (part.across_v_max is None) != (part.across_cite is None):
+                raise ValueError(f"{self.slug}: {part.ref} across_v_max needs its source")
         for port in self.ports:
             if port.net not in nets:
                 raise ValueError(f"{self.slug}: port {port.name} is on no part's net")

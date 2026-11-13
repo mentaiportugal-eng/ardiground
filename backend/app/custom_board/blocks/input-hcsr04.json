@@ -1,0 +1,119 @@
+{
+  "slug": "input-hcsr04",
+  "name": "Ultrasonic level input (HC-SR04)",
+  "summary": "A 4-way screw terminal for an HC-SR04 distance sensor (tank level), with a divider bringing its 5 V echo down to a 3.3 V controller's input.",
+  "category": "input",
+  "sources": [
+    {
+      "key": "elecfreaks-hcsr04",
+      "title": "Ultrasonic Ranging Module HC-SR04",
+      "publisher": "Elecfreaks",
+      "document": "HC-SR04 datasheet (SparkFun-hosted copy)",
+      "revision": "undated",
+      "url": "https://cdn.sparkfun.com/datasheets/Sensors/Proximity/HCSR04.pdf"
+    },
+    {
+      "key": "espressif-wroom-32e",
+      "title": "ESP32-WROOM-32E & ESP32-WROOM-32UE Datasheet",
+      "publisher": "Espressif Systems",
+      "document": "esp32-wroom-32e_esp32-wroom-32ue_datasheet_en",
+      "revision": "v2.1",
+      "url": "https://www.espressif.com/sites/default/files/documentation/esp32-wroom-32e_esp32-wroom-32ue_datasheet_en.pdf"
+    }
+  ],
+  "parts": [
+    {
+      "ref": "J1",
+      "symbol": "Connector:Screw_Terminal_01x04",
+      "footprint": "TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-4-5.08_1x04_P5.08mm_Horizontal",
+      "value": "VCC TRIG ECHO GND",
+      "pins": {
+        "1": "VCC",
+        "2": "TRIG",
+        "3": "ECHO5",
+        "4": "GND"
+      },
+      "cite": {
+        "source": "elecfreaks-hcsr04",
+        "where": "Wire connecting direct: Vcc, Trig, Echo, GND"
+      }
+    },
+    {
+      "ref": "R1",
+      "symbol": "Device:R",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "value": "1k 1%",
+      "pins": {
+        "1": "ECHO5",
+        "2": "ECHO"
+      },
+      "cite": {
+        "source": "espressif-wroom-32e",
+        "where": "Table 15: VIH 0.75 × VDD to VDD + 0.3 V, VIL up to 0.25 × VDD, with VDD 3.3 V"
+      },
+      "note": "With R2: a 5 V echo becomes 3.33 V, below VDD + 0.3 V and above 0.75 × VDD."
+    },
+    {
+      "ref": "R2",
+      "symbol": "Device:R",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "value": "2k 1%",
+      "pins": {
+        "1": "ECHO",
+        "2": "GND"
+      },
+      "cite": {
+        "source": "espressif-wroom-32e",
+        "where": "Table 15: VIH 0.75 × VDD to VDD + 0.3 V, VIL up to 0.25 × VDD, with VDD 3.3 V"
+      }
+    }
+  ],
+  "ports": [
+    {
+      "name": "VCC",
+      "kind": "power_in",
+      "net": "VCC",
+      "description": "5 V for the sensor.",
+      "required": true,
+      "v_min": 5.0,
+      "v_max": 5.0,
+      "draw_a": 0.015,
+      "cite": {
+        "source": "elecfreaks-hcsr04",
+        "where": "Working voltage DC 5 V, working current 15 mA"
+      }
+    },
+    {
+      "name": "GND",
+      "kind": "ground",
+      "net": "GND",
+      "description": "Ground.",
+      "required": true
+    },
+    {
+      "name": "TRIG",
+      "kind": "digital_io",
+      "net": "TRIG",
+      "description": "To a controller pin: a 10 µs high pulse starts a measurement.",
+      "required": true,
+      "cite": {
+        "source": "elecfreaks-hcsr04",
+        "where": "Trigger input signal: 10 µs TTL pulse"
+      }
+    },
+    {
+      "name": "ECHO",
+      "kind": "digital_io",
+      "net": "ECHO",
+      "description": "To a controller pin: the echo pulse, divided down to 3.3 V. µs / 58 = cm.",
+      "required": true,
+      "cite": {
+        "source": "elecfreaks-hcsr04",
+        "where": "Echo output: TTL level, µs / 58 = centimeters"
+      }
+    }
+  ],
+  "layout_notes": [
+    "Place R1 and R2 near the controller pin."
+  ]
+}

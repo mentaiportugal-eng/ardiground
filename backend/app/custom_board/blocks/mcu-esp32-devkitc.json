@@ -1,0 +1,318 @@
+{
+  "slug": "mcu-esp32-devkitc",
+  "name": "ESP32 DevKitC V4 in a socket",
+  "summary": "Two 19-pin sockets for an Espressif ESP32-DevKitC V4 (ESP32-WROOM-32E), so the board plugs in and can be swapped. Wi-Fi and Bluetooth come with the module; code builds for the ESP32 Dev Module.",
+  "category": "mcu",
+  "sources": [
+    {
+      "key": "espressif-devkitc",
+      "title": "ESP32-DevKitC V4 User Guide",
+      "publisher": "Espressif Systems",
+      "document": "esp-dev-kits, ESP32-DevKitC V4",
+      "revision": "latest, 2026",
+      "url": "https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32/esp32-devkitc/user_guide.html"
+    },
+    {
+      "key": "espressif-devkitc-sch",
+      "title": "ESP32-DevKitC V4 schematic",
+      "publisher": "Espressif Systems",
+      "document": "esp32_devkitc_v4-sch",
+      "revision": "V4",
+      "url": "https://dl.espressif.com/dl/schematics/esp32_devkitc_v4-sch.pdf"
+    },
+    {
+      "key": "espressif-devkitc-dim",
+      "title": "ESP32-DevKitC V4 dimensions",
+      "publisher": "Espressif Systems",
+      "document": "esp32_devkitc_v4_dimensions",
+      "revision": "V4",
+      "url": "https://dl.espressif.com/dl/schematics/esp32_devkitc_v4_dimensions.pdf"
+    },
+    {
+      "key": "espressif-wroom-32e",
+      "title": "ESP32-WROOM-32E & ESP32-WROOM-32UE Datasheet",
+      "publisher": "Espressif Systems",
+      "document": "esp32-wroom-32e_esp32-wroom-32ue_datasheet_en",
+      "revision": "v2.1",
+      "url": "https://www.espressif.com/sites/default/files/documentation/esp32-wroom-32e_esp32-wroom-32ue_datasheet_en.pdf"
+    },
+    {
+      "key": "arduino-esp32",
+      "title": "arduino-esp32, ESP32 variant pin definitions",
+      "publisher": "Espressif Systems",
+      "document": "variants/esp32/pins_arduino.h",
+      "revision": "3.0.7",
+      "url": "https://github.com/espressif/arduino-esp32/blob/3.0.7/variants/esp32/pins_arduino.h"
+    },
+    {
+      "key": "usb-2-0",
+      "title": "Universal Serial Bus Specification, Revision 2.0",
+      "publisher": "USB Implementers Forum",
+      "document": "USB 2.0 Specification",
+      "revision": "2.0",
+      "url": "https://www.usb.org/document-library/usb-20-specification"
+    }
+  ],
+  "parts": [
+    {
+      "ref": "U1",
+      "symbol": "Connector_Generic:Conn_02x19_Counter_Clockwise",
+      "footprint": "Ardiground:ESP32-DevKitC-V4_Socket",
+      "value": "ESP32-DevKitC-V4 socket",
+      "pins": {
+        "1": "V3V3",
+        "3": "IO36",
+        "4": "IO39",
+        "5": "IO34",
+        "6": "IO35",
+        "7": "IO32",
+        "8": "IO33",
+        "9": "IO25",
+        "10": "IO26",
+        "11": "IO27",
+        "12": "IO14",
+        "13": "IO12",
+        "14": "GND",
+        "15": "IO13",
+        "19": "V5",
+        "38": "GND",
+        "37": "IO23",
+        "36": "IO22",
+        "33": "IO21",
+        "32": "GND",
+        "31": "IO19",
+        "30": "IO18",
+        "29": "IO5",
+        "28": "IO17",
+        "27": "IO16",
+        "26": "IO4",
+        "25": "IO0",
+        "24": "IO2",
+        "23": "IO15"
+      },
+      "cite": {
+        "source": "espressif-devkitc-dim",
+        "where": "header rows 25.40 mm apart at 2.54 mm pitch; pin functions from the user guide's Header Block tables J2 and J3"
+      },
+      "note": "Two 1x19 female headers, 2.54 mm. GPIO6–11 (the module's flash), the USB serial pins and EN are left unconnected (user guide, note 1).",
+      "to_choose": "Two 1x19 female headers, 2.54 mm pitch, for the DevKitC's pins."
+    }
+  ],
+  "ports": [
+    {
+      "name": "V5",
+      "kind": "power_in",
+      "net": "V5",
+      "description": "5 V into the DevKitC's 5V pin, which feeds its 3.3 V regulator.",
+      "required": true,
+      "v_min": 4.75,
+      "v_max": 5.25,
+      "draw_a": 0.5,
+      "draw_through": "V3V3",
+      "cite": {
+        "source": "usb-2-0",
+        "where": "The DevKitC is powered from USB by default (user guide, Power Supply Options); Table 7-7 gives a USB port's VBUS as 4.75–5.25 V. Draw: the module needs a supply of at least 0.5 A (WROOM-32E datasheet, Table 14, IVDD), plus what the 3V3 pin gives"
+      }
+    },
+    {
+      "name": "V3V3",
+      "kind": "power_out",
+      "net": "V3V3",
+      "description": "3.3 V from the DevKitC's regulator (an AMS1117-3.3 on its schematic, maker not given). It also powers the ESP32 module, so keep what it supplies small.",
+      "voltage": 3.3,
+      "cite": {
+        "source": "espressif-devkitc-sch",
+        "where": "Power Supply: U2 AMS1117-3.3 from EXT_5V to VDD33"
+      }
+    },
+    {
+      "name": "GND",
+      "kind": "ground",
+      "net": "GND",
+      "description": "Ground.",
+      "required": true
+    },
+    {
+      "name": "IO0",
+      "kind": "digital_io",
+      "net": "IO0",
+      "description": "Boot mode: held low at reset it starts the serial bootloader. A strapping pin, read at reset (WROOM-32E datasheet, Table 4): nothing on the board may hold it at the wrong level when the board powers up."
+    },
+    {
+      "name": "IO2",
+      "kind": "digital_io",
+      "net": "IO2",
+      "description": "Must be low or floating at reset to load code over USB. A strapping pin, read at reset (WROOM-32E datasheet, Table 4): nothing on the board may hold it at the wrong level when the board powers up. Its ADC (ADC2) can't be used while Wi-Fi is on."
+    },
+    {
+      "name": "IO5",
+      "kind": "digital_io",
+      "net": "IO5",
+      "description": "SPI SS by default. A strapping pin, read at reset (WROOM-32E datasheet, Table 4): nothing on the board may hold it at the wrong level when the board powers up."
+    },
+    {
+      "name": "IO12",
+      "kind": "digital_io",
+      "net": "IO12",
+      "description": "Sets the flash voltage at reset: it must be low then, or the module won't boot. A strapping pin, read at reset (WROOM-32E datasheet, Table 4): nothing on the board may hold it at the wrong level when the board powers up. Its ADC (ADC2) can't be used while Wi-Fi is on."
+    },
+    {
+      "name": "IO15",
+      "kind": "digital_io",
+      "net": "IO15",
+      "description": "Silences the boot messages when low at reset. A strapping pin, read at reset (WROOM-32E datasheet, Table 4): nothing on the board may hold it at the wrong level when the board powers up. Its ADC (ADC2) can't be used while Wi-Fi is on."
+    },
+    {
+      "name": "IO21",
+      "kind": "digital_io",
+      "net": "IO21",
+      "description": "I2C SDA by default."
+    },
+    {
+      "name": "IO22",
+      "kind": "digital_io",
+      "net": "IO22",
+      "description": "I2C SCL by default."
+    },
+    {
+      "name": "IO18",
+      "kind": "digital_io",
+      "net": "IO18",
+      "description": "SPI SCK by default."
+    },
+    {
+      "name": "IO19",
+      "kind": "digital_io",
+      "net": "IO19",
+      "description": "SPI MISO by default."
+    },
+    {
+      "name": "IO23",
+      "kind": "digital_io",
+      "net": "IO23",
+      "description": "SPI MOSI by default."
+    },
+    {
+      "name": "IO16",
+      "kind": "digital_io",
+      "net": "IO16",
+      "description": "UART2 RX by default; free on WROOM modules (the guide's note 3)."
+    },
+    {
+      "name": "IO17",
+      "kind": "digital_io",
+      "net": "IO17",
+      "description": "UART2 TX by default; free on WROOM modules (the guide's note 3)."
+    },
+    {
+      "name": "IO4",
+      "kind": "digital_io",
+      "net": "IO4",
+      "description": "General purpose. Its ADC (ADC2) can't be used while Wi-Fi is on."
+    },
+    {
+      "name": "IO13",
+      "kind": "digital_io",
+      "net": "IO13",
+      "description": "General purpose. Its ADC (ADC2) can't be used while Wi-Fi is on."
+    },
+    {
+      "name": "IO14",
+      "kind": "digital_io",
+      "net": "IO14",
+      "description": "General purpose; outputs a PWM signal at boot. Its ADC (ADC2) can't be used while Wi-Fi is on."
+    },
+    {
+      "name": "IO25",
+      "kind": "digital_io",
+      "net": "IO25",
+      "description": "General purpose, DAC 1. Its ADC (ADC2) can't be used while Wi-Fi is on."
+    },
+    {
+      "name": "IO26",
+      "kind": "digital_io",
+      "net": "IO26",
+      "description": "General purpose, DAC 2. Its ADC (ADC2) can't be used while Wi-Fi is on."
+    },
+    {
+      "name": "IO27",
+      "kind": "digital_io",
+      "net": "IO27",
+      "description": "General purpose. Its ADC (ADC2) can't be used while Wi-Fi is on."
+    },
+    {
+      "name": "IO32",
+      "kind": "digital_io",
+      "net": "IO32",
+      "description": "General purpose, ADC1 channel 4 (usable with Wi-Fi on)."
+    },
+    {
+      "name": "IO33",
+      "kind": "digital_io",
+      "net": "IO33",
+      "description": "General purpose, ADC1 channel 5 (usable with Wi-Fi on)."
+    },
+    {
+      "name": "IO36",
+      "kind": "analog_in",
+      "net": "IO36",
+      "description": "Input only, ADC1 channel 0 (VP). No internal pull-up."
+    },
+    {
+      "name": "IO39",
+      "kind": "analog_in",
+      "net": "IO39",
+      "description": "Input only, ADC1 channel 3 (VN). No internal pull-up."
+    },
+    {
+      "name": "IO34",
+      "kind": "analog_in",
+      "net": "IO34",
+      "description": "Input only, ADC1 channel 6. No internal pull-up."
+    },
+    {
+      "name": "IO35",
+      "kind": "analog_in",
+      "net": "IO35",
+      "description": "Input only, ADC1 channel 7. No internal pull-up."
+    }
+  ],
+  "layout_notes": [
+    "Put the socket at a board edge with the antenna end outward, so the antenna overhangs the edge with no copper or ground plane under it.",
+    "The courtyard includes the antenna (6.04 mm past the DevKitC's edge, 18 mm wide)."
+  ],
+  "mcu": {
+    "fqbn": "esp32:esp32:esp32",
+    "clock_hz": 240000000,
+    "arduino_pins": {
+      "IO0": "0",
+      "IO2": "2",
+      "IO5": "5",
+      "IO12": "12",
+      "IO15": "15",
+      "IO21": "21",
+      "IO22": "22",
+      "IO18": "18",
+      "IO19": "19",
+      "IO23": "23",
+      "IO16": "16",
+      "IO17": "17",
+      "IO4": "4",
+      "IO13": "13",
+      "IO14": "14",
+      "IO25": "25",
+      "IO26": "26",
+      "IO27": "27",
+      "IO32": "32",
+      "IO33": "33",
+      "IO36": "36",
+      "IO39": "39",
+      "IO34": "34",
+      "IO35": "35"
+    },
+    "cite": {
+      "source": "arduino-esp32",
+      "where": "pins are GPIO numbers: SDA = 21, SCL = 22, A0 = 36, A3 = 39, A6 = 34, A7 = 35"
+    }
+  }
+}

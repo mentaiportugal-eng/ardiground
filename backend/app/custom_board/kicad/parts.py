@@ -25,6 +25,10 @@ from app.custom_board.kicad import LIBRARY_TAG
 from app.custom_board.kicad.sexpr import Expr, Sym, child, children, dump, head, parse
 
 PARTS = Path(__file__).with_name("parts")
+# Footprints Ardiground makes itself, for parts KiCad's library doesn't have (a development
+# board's socket). The export ships them with the project, in a project library.
+OWN = Path(__file__).with_name("own")
+OWN_LIBRARY = "Ardiground"
 INDEX = Path(__file__).with_name("index")
 RAW = "https://gitlab.com/kicad/libraries/{repo}/-/raw/{tag}/{path}"
 
@@ -48,7 +52,8 @@ MOUNTING_HOLES = {
     3.2: "MountingHole:MountingHole_3.2mm_M3",
     4.3: "MountingHole:MountingHole_4.3mm_M4",
 }
-EXTRA_SYMBOLS = frozenset(["power:PWR_FLAG"])
+# PWR_FLAG for the KiCad schematic; R_US draws resistors US-style in the schematic view.
+EXTRA_SYMBOLS = frozenset(["power:PWR_FLAG", "Device:R_US"])
 
 
 class PartUnavailable(LookupError):
@@ -76,6 +81,8 @@ def symbol_path(lib_id: str) -> Path:
 
 def footprint_path(lib_id: str) -> Path:
     library, name = _split(lib_id)
+    if library == OWN_LIBRARY:
+        return OWN / f"{library}.pretty" / f"{name}.kicad_mod"
     return PARTS / "footprints" / f"{library}.pretty" / f"{name}.kicad_mod"
 
 
@@ -140,6 +147,8 @@ def _footprint_text(lib_id: str) -> str:
     path = footprint_path(lib_id)
     if path.is_file():
         return path.read_text(encoding="utf-8")
+    if lib_id.startswith(f"{OWN_LIBRARY}:"):
+        raise PartUnavailable(f"{lib_id} isn't one of Ardiground's footprints.")
     cached = _cached(path)
     if cached.is_file():
         return cached.read_text(encoding="utf-8")

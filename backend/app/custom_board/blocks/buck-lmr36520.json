@@ -1,0 +1,462 @@
+{
+  "slug": "buck-lmr36520",
+  "name": "Buck converter, 2 A (LMR36520)",
+  "summary": "Steps 4.2–65 V down to 5 V, 4.0 V or 3.3 V at up to 2 A, from the LMR36520 data sheet's example at 400 kHz. 4.0 V is the SIM800L GSM module's recommended supply.",
+  "category": "power",
+  "sources": [
+    {
+      "key": "ti-lmr36520",
+      "title": "LMR36520 SIMPLE SWITCHER 4.2V to 65V, 2A Synchronous Step-Down Converter",
+      "publisher": "Texas Instruments",
+      "document": "SNVSBF0C",
+      "revision": "November 2025",
+      "url": "https://www.ti.com/lit/ds/symlink/lmr36520.pdf"
+    }
+  ],
+  "parameters": [
+    {
+      "name": "output_v",
+      "label": "Output voltage",
+      "unit": "V",
+      "default": 5.0,
+      "options": [
+        {
+          "value": 5.0,
+          "label": "5 V"
+        },
+        {
+          "value": 4.0,
+          "label": "4.0 V (GSM module)"
+        },
+        {
+          "value": 3.3,
+          "label": "3.3 V"
+        }
+      ],
+      "cite": {
+        "source": "ti-lmr36520",
+        "where": "Table 8-1, 400 kHz rows; Equation 3 for 4.0 V"
+      }
+    }
+  ],
+  "parts": [
+    {
+      "ref": "U1",
+      "symbol": "Regulator_Switching:LMR36510ADDA",
+      "footprint": "Package_SO:Texas_HTSOP-8-1EP_3.9x4.9mm_P1.27mm_EP2.95x4.9mm_Mask2.4x3.1mm_ThermalVias",
+      "value": "LMR36520ADDA",
+      "mpn": "LMR36520ADDAR",
+      "pins": {
+        "1": "GND",
+        "2": "VIN",
+        "3": "VIN",
+        "4": "PG",
+        "5": "FB",
+        "6": "VCC",
+        "7": "BOOT",
+        "8": "SW",
+        "9": "GND"
+      },
+      "cite": {
+        "source": "ti-lmr36520",
+        "where": "Table 5-1: the same pins as the LMR36510 (KiCad's symbol for it is used); EN can be connected directly to VIN; PG can be left open"
+      },
+      "ratings": [
+        {
+          "kind": "input_voltage",
+          "port": "VIN",
+          "limit": 70,
+          "recommended_max": 65,
+          "cite": {
+            "source": "ti-lmr36520",
+            "where": "Section 6.1: VIN to PGND at most 70 V; Section 6.3: recommended up to 65 V"
+          }
+        },
+        {
+          "kind": "output_current",
+          "port": "VOUT",
+          "limit": 2.0,
+          "cite": {
+            "source": "ti-lmr36520",
+            "where": "Section 6.3: output current 0–2 A"
+          }
+        }
+      ]
+    },
+    {
+      "ref": "C1",
+      "symbol": "Device:C",
+      "footprint": "Capacitor_SMD:C_1210_3225Metric",
+      "value": "4.7µF 100V X7R",
+      "pins": {
+        "1": "VIN",
+        "2": "GND"
+      },
+      "cite": {
+        "source": "ti-lmr36520",
+        "where": "Section 8.2.1.2.5 and Table 8-1: 2 × 4.7 µF, rated preferably twice the maximum input voltage; 100 V X7R as in the example"
+      }
+    },
+    {
+      "ref": "C2",
+      "symbol": "Device:C",
+      "footprint": "Capacitor_SMD:C_1210_3225Metric",
+      "value": "4.7µF 100V X7R",
+      "pins": {
+        "1": "VIN",
+        "2": "GND"
+      },
+      "cite": {
+        "source": "ti-lmr36520",
+        "where": "Section 8.2.1.2.5 and Table 8-1: 2 × 4.7 µF, rated preferably twice the maximum input voltage; 100 V X7R as in the example"
+      }
+    },
+    {
+      "ref": "C3",
+      "symbol": "Device:C",
+      "footprint": "Capacitor_SMD:C_0805_2012Metric",
+      "value": "220nF 100V X7R",
+      "pins": {
+        "1": "VIN",
+        "2": "GND"
+      },
+      "cite": {
+        "source": "ti-lmr36520",
+        "where": "Section 8.2.1.2.5: a small 220 nF, 100 V X7R, as close as possible"
+      }
+    },
+    {
+      "ref": "C4",
+      "symbol": "Device:C",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "value": "1µF 16V X7R",
+      "pins": {
+        "1": "VCC",
+        "2": "GND"
+      },
+      "cite": {
+        "source": "ti-lmr36520",
+        "where": "Table 5-1, VCC: a high-quality 1 µF capacitor to PGND"
+      },
+      "across_v_max": 5.5,
+      "across_cite": {
+        "source": "ti-lmr36520",
+        "where": "Section 6.1: VCC to PGND at most 5.5 V"
+      }
+    },
+    {
+      "ref": "C5",
+      "symbol": "Device:C",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "value": "100nF 16V X7R",
+      "pins": {
+        "1": "BOOT",
+        "2": "SW"
+      },
+      "cite": {
+        "source": "ti-lmr36520",
+        "where": "Section 8.2.1.2.6: 100 nF bootstrap capacitor"
+      },
+      "across_v_max": 5.5,
+      "across_cite": {
+        "source": "ti-lmr36520",
+        "where": "Section 6.1: CBOOT to SW at most 5.5 V"
+      }
+    },
+    {
+      "ref": "R1",
+      "symbol": "Device:R",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "value": "100k 1%",
+      "pins": {
+        "1": "VOUT",
+        "2": "FB"
+      },
+      "cite": {
+        "source": "ti-lmr36520",
+        "where": "Section 8.2.1.2.2: the recommended RFBT is 100 kΩ"
+      }
+    },
+    {
+      "ref": "R2",
+      "symbol": "Device:R",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "value": "24.9k 1%",
+      "pins": {
+        "1": "FB",
+        "2": "GND"
+      },
+      "when": {
+        "output_v": 5.0
+      },
+      "cite": {
+        "source": "ti-lmr36520",
+        "where": "Table 8-1, RFBB"
+      }
+    },
+    {
+      "ref": "L1",
+      "symbol": "Device:L",
+      "footprint": "Inductor_SMD:L_12x12mm_H8mm",
+      "value": "10µH",
+      "pins": {
+        "1": "SW",
+        "2": "VOUT"
+      },
+      "when": {
+        "output_v": 5.0
+      },
+      "cite": {
+        "source": "ti-lmr36520",
+        "where": "Table 8-1, L"
+      },
+      "to_choose": "A 10µH power inductor whose saturation current is at least 3.6 A, the high-side current limit's maximum (Section 6.5, ISC)."
+    },
+    {
+      "ref": "C6",
+      "symbol": "Device:C",
+      "footprint": "Capacitor_SMD:C_1210_3225Metric",
+      "value": "22µF 25V X7R",
+      "pins": {
+        "1": "VOUT",
+        "2": "GND"
+      },
+      "when": {
+        "output_v": 5.0
+      },
+      "cite": {
+        "source": "ti-lmr36520",
+        "where": "Table 8-1, nominal COUT"
+      }
+    },
+    {
+      "ref": "C7",
+      "symbol": "Device:C",
+      "footprint": "Capacitor_SMD:C_1210_3225Metric",
+      "value": "22µF 25V X7R",
+      "pins": {
+        "1": "VOUT",
+        "2": "GND"
+      },
+      "when": {
+        "output_v": 5.0
+      },
+      "cite": {
+        "source": "ti-lmr36520",
+        "where": "Table 8-1, nominal COUT"
+      }
+    },
+    {
+      "ref": "R2",
+      "symbol": "Device:R",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "value": "33.2k 1%",
+      "pins": {
+        "1": "FB",
+        "2": "GND"
+      },
+      "when": {
+        "output_v": 4.0
+      },
+      "cite": {
+        "source": "ti-lmr36520",
+        "where": "Equation 3: RFBB = RFBT / (VOUT / VREF - 1) = 100 kΩ / 3 = 33.3 kΩ; 33.2 kΩ gives 4.01 V with VREF 1 V"
+      }
+    },
+    {
+      "ref": "L1",
+      "symbol": "Device:L",
+      "footprint": "Inductor_SMD:L_12x12mm_H8mm",
+      "value": "10µH",
+      "pins": {
+        "1": "SW",
+        "2": "VOUT"
+      },
+      "when": {
+        "output_v": 4.0
+      },
+      "cite": {
+        "source": "ti-lmr36520",
+        "where": "Equation 4 with K = 0.4, 24 V in, 2 A: 10.4 µH; the standard 10 µH"
+      },
+      "to_choose": "A 10µH power inductor whose saturation current is at least 3.6 A, the high-side current limit's maximum (Section 6.5, ISC)."
+    },
+    {
+      "ref": "C6",
+      "symbol": "Device:C",
+      "footprint": "Capacitor_SMD:C_1210_3225Metric",
+      "value": "22µF 25V X7R",
+      "pins": {
+        "1": "VOUT",
+        "2": "GND"
+      },
+      "when": {
+        "output_v": 4.0
+      },
+      "cite": {
+        "source": "ti-lmr36520",
+        "where": "Table 8-1: 3 × 22 µF, the 3.3 V row's nominal COUT, used for 4.0 V as the larger of the neighbouring rows"
+      }
+    },
+    {
+      "ref": "C7",
+      "symbol": "Device:C",
+      "footprint": "Capacitor_SMD:C_1210_3225Metric",
+      "value": "22µF 25V X7R",
+      "pins": {
+        "1": "VOUT",
+        "2": "GND"
+      },
+      "when": {
+        "output_v": 4.0
+      },
+      "cite": {
+        "source": "ti-lmr36520",
+        "where": "Table 8-1: 3 × 22 µF, the 3.3 V row's nominal COUT, used for 4.0 V as the larger of the neighbouring rows"
+      }
+    },
+    {
+      "ref": "C8",
+      "symbol": "Device:C",
+      "footprint": "Capacitor_SMD:C_1210_3225Metric",
+      "value": "22µF 25V X7R",
+      "pins": {
+        "1": "VOUT",
+        "2": "GND"
+      },
+      "when": {
+        "output_v": 4.0
+      },
+      "cite": {
+        "source": "ti-lmr36520",
+        "where": "Table 8-1: 3 × 22 µF, the 3.3 V row's nominal COUT, used for 4.0 V as the larger of the neighbouring rows"
+      }
+    },
+    {
+      "ref": "R2",
+      "symbol": "Device:R",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "value": "43.2k 1%",
+      "pins": {
+        "1": "FB",
+        "2": "GND"
+      },
+      "when": {
+        "output_v": 3.3
+      },
+      "cite": {
+        "source": "ti-lmr36520",
+        "where": "Table 8-1, RFBB"
+      }
+    },
+    {
+      "ref": "L1",
+      "symbol": "Device:L",
+      "footprint": "Inductor_SMD:L_12x12mm_H8mm",
+      "value": "6.8µH",
+      "pins": {
+        "1": "SW",
+        "2": "VOUT"
+      },
+      "when": {
+        "output_v": 3.3
+      },
+      "cite": {
+        "source": "ti-lmr36520",
+        "where": "Table 8-1, L"
+      },
+      "to_choose": "A 6.8µH power inductor whose saturation current is at least 3.6 A, the high-side current limit's maximum (Section 6.5, ISC)."
+    },
+    {
+      "ref": "C6",
+      "symbol": "Device:C",
+      "footprint": "Capacitor_SMD:C_1210_3225Metric",
+      "value": "22µF 25V X7R",
+      "pins": {
+        "1": "VOUT",
+        "2": "GND"
+      },
+      "when": {
+        "output_v": 3.3
+      },
+      "cite": {
+        "source": "ti-lmr36520",
+        "where": "Table 8-1, nominal COUT"
+      }
+    },
+    {
+      "ref": "C7",
+      "symbol": "Device:C",
+      "footprint": "Capacitor_SMD:C_1210_3225Metric",
+      "value": "22µF 25V X7R",
+      "pins": {
+        "1": "VOUT",
+        "2": "GND"
+      },
+      "when": {
+        "output_v": 3.3
+      },
+      "cite": {
+        "source": "ti-lmr36520",
+        "where": "Table 8-1, nominal COUT"
+      }
+    },
+    {
+      "ref": "C8",
+      "symbol": "Device:C",
+      "footprint": "Capacitor_SMD:C_1210_3225Metric",
+      "value": "22µF 25V X7R",
+      "pins": {
+        "1": "VOUT",
+        "2": "GND"
+      },
+      "when": {
+        "output_v": 3.3
+      },
+      "cite": {
+        "source": "ti-lmr36520",
+        "where": "Table 8-1, nominal COUT"
+      }
+    }
+  ],
+  "ports": [
+    {
+      "name": "VIN",
+      "kind": "power_in",
+      "net": "VIN",
+      "description": "Input supply.",
+      "required": true,
+      "v_min": 4.2,
+      "v_max": 65.0,
+      "above_output": "VOUT",
+      "draw_unknown": "the converter's input current, which depends on its efficiency; the data sheet gives efficiency only as curves",
+      "cite": {
+        "source": "ti-lmr36520",
+        "where": "Section 6.3, recommended operating input voltage 4.2–65 V"
+      }
+    },
+    {
+      "name": "VOUT",
+      "kind": "power_out",
+      "net": "VOUT",
+      "description": "Regulated output.",
+      "voltage_param": "output_v",
+      "i_max_a": 2.0,
+      "cite": {
+        "source": "ti-lmr36520",
+        "where": "Section 6.3, output current 0–2 A"
+      }
+    },
+    {
+      "name": "GND",
+      "kind": "ground",
+      "net": "GND",
+      "description": "Ground.",
+      "required": true
+    }
+  ],
+  "layout_notes": [
+    "Keep the input capacitors, the 220 nF first, right at VIN and PGND.",
+    "Keep the SW node small and away from the feedback divider."
+  ]
+}

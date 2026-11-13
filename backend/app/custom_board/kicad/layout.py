@@ -12,8 +12,9 @@ from pydantic import BaseModel
 
 from app.custom_board.kicad.netlist import expand
 from app.custom_board.kicad.parts import footprint
-from app.custom_board.kicad.pcb import bounds, hole_positions, place_parts
+from app.custom_board.kicad.pcb import bounds, place_parts
 from app.custom_board.kicad.sexpr import Expr, child, children, head, real
+from app.custom_board.outline import hole_positions, outline_polygon
 from app.schemas.project_spec import CustomBoard
 
 Point = tuple[float, float]
@@ -63,6 +64,9 @@ class BoardView(BaseModel):
     width: float
     height: float
     corner_radius: float
+    shape: str
+    # The outline as a polygon (a rectangle's rounded corners and a circle approximated).
+    outline: list[Point]
     holes: list[HoleView]
     parts: list[PartView]
     power_nets: list[str]
@@ -168,6 +172,8 @@ def board_view(board: CustomBoard) -> BoardView:
         width=board.outline.width_mm,
         height=board.outline.height_mm,
         corner_radius=board.outline.corner_radius_mm,
+        shape=board.outline.shape,
+        outline=[(round(x, 3), round(y, 3)) for x, y in outline_polygon(board.outline)],
         holes=holes,
         parts=parts,
         power_nets=sorted(netlist.power_nets),

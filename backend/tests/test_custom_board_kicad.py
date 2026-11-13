@@ -529,3 +529,39 @@ def test_the_library_can_be_searched(authed: TestClient) -> None:
     assert {p["unit"] for p in pins} == {1, 2, 3}
     missing = authed.get("/api/v1/custom-board/library/pins", params={"symbol": "Device:Nope"})
     assert missing.status_code == 404
+
+
+# ---- The schematic view
+
+
+def test_the_schematic_view_draws_symbols_and_follows_moves(authed: TestClient) -> None:
+    document = board()
+    document["schematic"] = {"buck/U1": {"x_mm": 300.0, "y_mm": 40.0}}
+    response = authed.post("/api/v1/custom-board/schematic", json=document)
+    assert response.status_code == 200, response.text
+    view = response.json()
+    by_key = {s["key"]: s for s in view["symbols"]}
+    buck = by_key["buck/U1"]
+    assert buck["chosen"] is True
+    # Snapped to KiCad's 1.27 mm grid.
+    assert (buck["x"], buck["y"]) == pytest.approx((299.72, 39.37))
+    assert {p["net"] for p in buck["pins"]} >= {"+24V", "GND"}
+    # Resistors drawn US-style: a zigzag polyline, not a rectangle.
+    resistor = by_key["buck/R1"]
+    assert resistor["graphics"] and all(g["kind"] == "polyline" for g in resistor["graphics"])
+    assert "GND" in view["ground_nets"] and "+5V" in view["named_nets"]
+    # The KiCad schematic puts the symbol at the same place.
+    sch = parse(exported(document)["board.kicad_sch"])
+    placed = next(s for s in children(sch, "symbol") if prop(s, "Ardiground") == "buck U1")
+    assert [float(v) for v in child(placed, "at")[1:3]] == pytest.approx([299.72, 39.37])  # type: ignore[index]
+
+
+def test_touching_symbols_are_refused_with_a_reason() -> None:
+    document = board()
+    # Two capacitors on different nets (VCC and BOOT) at one spot: their pins would touch.
+    document["schematic"] = {
+        "buck/C3": {"x_mm": 100.0, "y_mm": 100.0},
+        "buck/C4": {"x_mm": 100.0, "y_mm": 100.0},
+    }
+    with pytest.raises(ExportError, match="Move them apart"):
+        export_kicad(CustomBoard.model_validate(document))

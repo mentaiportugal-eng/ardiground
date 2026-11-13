@@ -1,0 +1,66 @@
+{
+  "slug": "i2c-header",
+  "name": "I2C header (display or module)",
+  "summary": "A 4-pin socket for an I2C module, such as a 0.96\" OLED display, on the controller's I2C bus.",
+  "category": "output",
+  "sources": [
+    {
+      "key": "nxp-um10204",
+      "title": "UM10204 I2C-bus specification and user manual",
+      "publisher": "NXP Semiconductors",
+      "document": "UM10204",
+      "revision": "Rev. 7.0",
+      "url": "https://www.nxp.com/docs/en/user-guide/UM10204.pdf"
+    }
+  ],
+  "parts": [
+    {
+      "ref": "J1",
+      "symbol": "Connector_Generic:Conn_01x04",
+      "footprint": "Connector_PinSocket_2.54mm:PinSocket_1x04_P2.54mm_Vertical",
+      "value": "GND VCC SCL SDA",
+      "pins": {
+        "1": "GND",
+        "2": "VDD",
+        "3": "SCL",
+        "4": "SDA"
+      },
+      "cite": {
+        "source": "nxp-um10204",
+        "where": "Section 3.1.1: SDA and SCL signals"
+      },
+      "note": "Modules order these pins differently: check yours against the silkscreen."
+    }
+  ],
+  "ports": [
+    {
+      "name": "VDD",
+      "kind": "power_in",
+      "net": "VDD",
+      "description": "The module's supply, normally 3.3 V.",
+      "required": true,
+      "draw_unknown": "the module's current, which depends on the module"
+    },
+    {
+      "name": "GND",
+      "kind": "ground",
+      "net": "GND",
+      "description": "Ground.",
+      "required": true
+    },
+    {
+      "name": "SDA",
+      "kind": "digital_io",
+      "net": "SDA",
+      "description": "I2C data.",
+      "required": true
+    },
+    {
+      "name": "SCL",
+      "kind": "digital_io",
+      "net": "SCL",
+      "description": "I2C clock.",
+      "required": true
+    }
+  ]
+}

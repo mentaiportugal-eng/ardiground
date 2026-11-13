@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from app.custom_board.checks import BoardCheck, check_board
 from app.custom_board.kicad import LIBRARY_TAG
 from app.custom_board.kicad.netlist import ExportError, Netlist, expand
+from app.custom_board.kicad.parts import OWN_LIBRARY, footprint_path
 from app.custom_board.kicad.pcb import write_pcb, write_project
 from app.custom_board.kicad.schematic import write_schematic
 from app.schemas.project_spec import CustomBoard
@@ -46,6 +47,15 @@ def _readme(check: BoardCheck) -> str:
     return "\n".join(lines) + "\n"
 
 
+OWN_LIBRARY_TABLE = (
+    "(fp_lib_table\n"
+    "  (version 7)\n"
+    f'  (lib (name "{OWN_LIBRARY}")(type "KiCad")(uri "${{KIPRJMOD}}/{OWN_LIBRARY}.pretty")'
+    '(options "")(descr "Footprints made by Ardiground"))\n'
+    ")\n"
+)
+
+
 def export_kicad(board: CustomBoard) -> bytes:
     """The ZIP. Raises ExportError when the board has errors or can't be drawn."""
     buffer = io.BytesIO()
@@ -69,7 +79,13 @@ def project_files(board: CustomBoard) -> Project:
     if errors:
         raise ExportError("Fix the board first: " + " ".join(errors))
     netlist = expand(board)
-    schematic, symbols = write_schematic(netlist, NAME)
+    try:
+        schematic, symbols = write_schematic(netlist, NAME, board.schematic)
+    except ValueError as exc:
+        raise ExportError(
+            "Two symbols on the schematic touch, so their pins would join different nets "
+            f"({exc}). Move them apart in the Schematic view."
+        ) from exc
     try:
         pcb = write_pcb(netlist, board.outline, symbols, board.placement)
     except ValueError as exc:
@@ -86,6 +102,9 @@ def project_files(board: CustomBoard) -> Project:
         ]
         for c in netlist.components
     ]
+    own = sorted(
+        {c.footprint for c in netlist.components if c.footprint.startswith(f"{OWN_LIBRARY}:")}
+    )
     files = {
         f"{NAME}.kicad_pro": write_project(NAME, netlist),
         f"{NAME}.kicad_sch": schematic,
@@ -93,4 +112,11 @@ def project_files(board: CustomBoard) -> Project:
         "bom.csv": _bom(rows),
         "README.txt": _readme(check),
     }
+    if own:
+        # Ardiground's own footprints travel with the project, in a project library.
+        files["fp-lib-table"] = OWN_LIBRARY_TABLE
+        for lib_id in own:
+            files[f"{OWN_LIBRARY}.pretty/{lib_id.split(':', 1)[1]}.kicad_mod"] = footprint_path(
+                lib_id
+            ).read_text(encoding="utf-8")
     return Project(files=files, netlist=netlist, check=check)

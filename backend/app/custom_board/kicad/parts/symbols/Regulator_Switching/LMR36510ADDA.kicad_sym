@@ -1,11 +1,8 @@
-(symbol
-	"LMR36510ADDA"
+(symbol "LMR36510ADDA"
 	(exclude_from_sim no)
 	(in_bom yes)
 	(on_board yes)
-	(property
-		"Reference"
-		"U"
+	(property "Reference" "U"
 		(at 0 11.43 0)
 		(effects
 			(font
@@ -13,9 +10,7 @@
 			)
 		)
 	)
-	(property
-		"Value"
-		"LMR36510ADDA"
+	(property "Value" "LMR36510ADDA"
 		(at 0 8.89 0)
 		(effects
 			(font
@@ -23,9 +18,7 @@
 			)
 		)
 	)
-	(property
-		"Footprint"
-		"Package_SO:Texas_HTSOP-8-1EP_3.9x4.9mm_P1.27mm_EP2.95x4.9mm_Mask2.4x3.1mm_ThermalVias"
+	(property "Footprint" "Package_SO:Texas_HTSOP-8-1EP_3.9x4.9mm_P1.27mm_EP2.95x4.9mm_Mask2.4x3.1mm_ThermalVias"
 		(at 0 -20.32 0)
 		(effects
 			(font
@@ -34,9 +27,7 @@
 			(hide yes)
 		)
 	)
-	(property
-		"Datasheet"
-		"http://www.ti.com/lit/ds/symlink/lmr36510.pdf"
+	(property "Datasheet" "http://www.ti.com/lit/ds/symlink/lmr36510.pdf"
 		(at 0 -1.27 0)
 		(effects
 			(font
@@ -45,9 +36,7 @@
 			(hide yes)
 		)
 	)
-	(property
-		"Description"
-		"Simple Switcher Synchronous Buck Regulator, Vin=4.2-65V, Iout=1A, F=400kHz, Adjustable output voltage, HSOP-8"
+	(property "Description" "Simple Switcher Synchronous Buck Regulator, Vin=4.2-65V, Iout=1A, F=400kHz, Adjustable output voltage, HSOP-8"
 		(at 0 0 0)
 		(effects
 			(font
@@ -56,9 +45,7 @@
 			(hide yes)
 		)
 	)
-	(property
-		"ki_keywords"
-		"synchronous buck step-down"
+	(property "ki_keywords" "synchronous buck step-down"
 		(at 0 0 0)
 		(effects
 			(font
@@ -67,9 +54,7 @@
 			(hide yes)
 		)
 	)
-	(property
-		"ki_fp_filters"
-		"Texas*HTSOP*1EP*3.9x4.9mm*P1.27mm*EP2.95x4.9mm*Mask2.4x3.1mm*"
+	(property "ki_fp_filters" "Texas*HTSOP*1EP*3.9x4.9mm*P1.27mm*EP2.95x4.9mm*Mask2.4x3.1mm*"
 		(at 0 0 0)
 		(effects
 			(font
@@ -78,8 +63,7 @@
 			(hide yes)
 		)
 	)
-	(symbol
-		"LMR36510ADDA_0_1"
+	(symbol "LMR36510ADDA_0_1"
 		(rectangle
 			(start -7.62 7.62)
 			(end 7.62 -7.62)
@@ -92,23 +76,18 @@
 			)
 		)
 	)
-	(symbol
-		"LMR36510ADDA_1_1"
-		(pin
-			power_in
-			line
+	(symbol "LMR36510ADDA_1_1"
+		(pin power_in line
 			(at 0 -10.16 90)
 			(length 2.54)
-			(name
-				"PGND"
+			(name "PGND"
 				(effects
 					(font
 						(size 1.27 1.27)
 					)
 				)
 			)
-			(number
-				"1"
+			(number "1"
 				(effects
 					(font
 						(size 1.27 1.27)
@@ -116,21 +95,17 @@
 				)
 			)
 		)
-		(pin
-			power_in
-			line
+		(pin power_in line
 			(at -10.16 5.08 0)
 			(length 2.54)
-			(name
-				"VIN"
+			(name "VIN"
 				(effects
 					(font
 						(size 1.27 1.27)
 					)
 				)
 			)
-			(number
-				"2"
+			(number "2"
 				(effects
 					(font
 						(size 1.27 1.27)
@@ -138,21 +113,17 @@
 				)
 			)
 		)
-		(pin
-			input
-			line
+		(pin input line
 			(at -10.16 0 0)
 			(length 2.54)
-			(name
-				"EN"
+			(name "EN"
 				(effects
 					(font
 						(size 1.27 1.27)
 					)
 				)
 			)
-			(number
-				"3"
+			(number "3"
 				(effects
 					(font
 						(size 1.27 1.27)
@@ -160,21 +131,17 @@
 				)
 			)
 		)
-		(pin
-			open_collector
-			line
+		(pin open_collector line
 			(at 10.16 -5.08 180)
 			(length 2.54)
-			(name
-				"PG"
+			(name "PG"
 				(effects
 					(font
 						(size 1.27 1.27)
 					)
 				)
 			)
-			(number
-				"4"
+			(number "4"
 				(effects
 					(font
 						(size 1.27 1.27)
@@ -182,21 +149,17 @@
 				)
 			)
 		)
-		(pin
-			input
-			line
+		(pin input line
 			(at 10.16 -2.54 180)
 			(length 2.54)
-			(name
-				"FB"
+			(name "FB"
 				(effects
 					(font
 						(size 1.27 1.27)
 					)
 				)
 			)
-			(number
-				"5"
+			(number "5"
 				(effects
 					(font
 						(size 1.27 1.27)
@@ -204,21 +167,17 @@
 				)
 			)
 		)
-		(pin
-			power_out
-			line
+		(pin power_out line
 			(at -10.16 -5.08 0)
 			(length 2.54)
-			(name
-				"VCC"
+			(name "VCC"
 				(effects
 					(font
 						(size 1.27 1.27)
 					)
 				)
 			)
-			(number
-				"6"
+			(number "6"
 				(effects
 					(font
 						(size 1.27 1.27)
@@ -226,21 +185,17 @@
 				)
 			)
 		)
-		(pin
-			input
-			line
+		(pin input line
 			(at 10.16 5.08 180)
 			(length 2.54)
-			(name
-				"BOOT"
+			(name "BOOT"
 				(effects
 					(font
 						(size 1.27 1.27)
 					)
 				)
 			)
-			(number
-				"7"
+			(number "7"
 				(effects
 					(font
 						(size 1.27 1.27)
@@ -248,21 +203,17 @@
 				)
 			)
 		)
-		(pin
-			output
-			line
+		(pin output line
 			(at 10.16 2.54 180)
 			(length 2.54)
-			(name
-				"SW"
+			(name "SW"
 				(effects
 					(font
 						(size 1.27 1.27)
 					)
 				)
 			)
-			(number
-				"8"
+			(number "8"
 				(effects
 					(font
 						(size 1.27 1.27)
@@ -270,21 +221,17 @@
 				)
 			)
 		)
-		(pin
-			power_in
-			line
+		(pin power_in line
 			(at 2.54 -10.16 90)
 			(length 2.54)
-			(name
-				"PAD"
+			(name "PAD"
 				(effects
 					(font
 						(size 1.27 1.27)
 					)
 				)
 			)
-			(number
-				"9"
+			(number "9"
 				(effects
 					(font
 						(size 1.27 1.27)
