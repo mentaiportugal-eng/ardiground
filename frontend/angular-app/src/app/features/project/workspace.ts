@@ -1,5 +1,5 @@
 import { displayCombo, ShortcutId, Shortcuts, typingIn } from '../../core/shortcuts';
-import { SkeletonLines } from '../../shared/loading';
+import { BusyCursor, SkeletonLines } from '../../shared/loading';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -39,10 +39,11 @@ const TABS: { path: string; label: string; icon: IconName; key: WorkspaceTab; sh
 
 @Component({
   selector: 'app-project-workspace',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, Icon, AssistantPanel, TranslatePipe, LocalDatePipe, SkeletonLines],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, Icon, AssistantPanel, TranslatePipe, LocalDatePipe, SkeletonLines, BusyCursor],
   providers: [ProjectStore, AssistantStore, SimulationStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    <app-busy-cursor [active]="store.compiling() || simulation.busy()" />
     @if (store.loadError(); as message) {
       <div class="page">
         <p class="banner banner-error" role="alert">{{ message | t }}</p>

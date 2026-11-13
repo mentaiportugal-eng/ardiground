@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, input, signal } from '@angular/core';
 import { NavigationCancel, NavigationEnd, NavigationError, NavigationStart, Router } from '@angular/router';
 import { TranslatePipe } from '../core/i18n';
 
@@ -29,6 +29,56 @@ import { TranslatePipe } from '../core/i18n';
 export class Spinner {
   readonly size = input(16);
   readonly label = input('');
+}
+
+/**
+ * While `active`, the mouse pointer carries the sketch spinner on a small tag, so a long wait
+ * (compiling) shows wherever the person is looking. The pointer itself turns to `progress`, which
+ * still lets them click. Nothing shows on touch screens, where there is no pointer to follow.
+ */
+@Component({
+  selector: 'app-busy-cursor',
+  imports: [Spinner],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `<span class="tag"><app-spinner [size]="14" /></span>`,
+  host: { 'aria-hidden': 'true', '[class.on]': 'active() && seen()' },
+  styles: `
+    :host {
+      position: fixed; left: 0; top: 0; z-index: 2000; pointer-events: none;
+      opacity: 0; transition: opacity var(--fast) var(--ease);
+    }
+    :host(.on) { opacity: 1; }
+    .tag {
+      display: inline-flex; padding: 4px; color: var(--accent);
+      background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius);
+      box-shadow: 0 4px 12px rgb(0 0 0 / 28%);
+    }
+    @media (hover: none) { :host { display: none; } }
+  `,
+})
+export class BusyCursor {
+  readonly active = input(false);
+  /** Whether the pointer has been over the window since the page opened. */
+  protected readonly seen = signal(false);
+
+  constructor() {
+    const host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
+    const root = document.documentElement;
+    const move = (event: PointerEvent) => {
+      if (event.pointerType === 'touch') return;
+      host.style.transform = `translate(${event.clientX + 14}px, ${event.clientY + 16}px)`;
+      this.seen.set(true);
+    };
+    const leave = () => this.seen.set(false);
+    window.addEventListener('pointermove', move, { passive: true });
+    document.addEventListener('pointerleave', leave);
+    effect(() => root.classList.toggle('busy-cursor', this.active()));
+    inject(DestroyRef).onDestroy(() => {
+      window.removeEventListener('pointermove', move);
+      document.removeEventListener('pointerleave', leave);
+      root.classList.remove('busy-cursor');
+    });
+  }
 }
 
 /** Lines of placeholder text. The last line is shorter, like the end of a paragraph. */

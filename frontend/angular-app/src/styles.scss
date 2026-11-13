@@ -701,3 +701,9 @@ select option {
     transition: none !important;
   }
 }
+
+/* While something long runs (compiling), the pointer shows it is busy; BusyCursor adds the spinner. */
+.busy-cursor,
+.busy-cursor * {
+  cursor: progress !important;
+}
