@@ -8559,6 +8559,69 @@
         "title": "RoleChange",
         "type": "object"
       },
+      "RoutedView": {
+        "properties": {
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "tracks": {
+            "items": {
+              "$ref": "#/components/schemas/TrackView"
+            },
+            "title": "Tracks",
+            "type": "array"
+          },
+          "unrouted": {
+            "title": "Unrouted",
+            "type": "integer"
+          },
+          "vias": {
+            "items": {
+              "$ref": "#/components/schemas/ViaView"
+            },
+            "title": "Vias",
+            "type": "array"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          },
+          "zones": {
+            "items": {
+              "$ref": "#/components/schemas/ZoneView"
+            },
+            "title": "Zones",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "tracks",
+          "vias",
+          "zones",
+          "unrouted",
+          "errors",
+          "warnings",
+          "ok"
+        ],
+        "title": "RoutedView",
+        "type": "object"
+      },
       "SelectedBoardOut": {
         "properties": {
           "detail": {
@@ -9305,6 +9368,55 @@
         "title": "ToolInfo",
         "type": "object"
       },
+      "TrackView": {
+        "properties": {
+          "layer": {
+            "title": "Layer",
+            "type": "string"
+          },
+          "net": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net"
+          },
+          "width": {
+            "title": "Width",
+            "type": "number"
+          },
+          "x1": {
+            "title": "X1",
+            "type": "number"
+          },
+          "x2": {
+            "title": "X2",
+            "type": "number"
+          },
+          "y1": {
+            "title": "Y1",
+            "type": "number"
+          },
+          "y2": {
+            "title": "Y2",
+            "type": "number"
+          }
+        },
+        "required": [
+          "layer",
+          "width",
+          "x1",
+          "y1",
+          "x2",
+          "y2"
+        ],
+        "title": "TrackView",
+        "type": "object"
+      },
       "UsageUser": {
         "properties": {
           "requests": {
@@ -9453,6 +9565,88 @@
           "expected_revision"
         ],
         "title": "VersionRestore",
+        "type": "object"
+      },
+      "ViaView": {
+        "properties": {
+          "drill": {
+            "title": "Drill",
+            "type": "number"
+          },
+          "net": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net"
+          },
+          "size": {
+            "title": "Size",
+            "type": "number"
+          },
+          "x": {
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "size",
+          "drill"
+        ],
+        "title": "ViaView",
+        "type": "object"
+      },
+      "ZoneView": {
+        "description": "One filled area of a copper pour, as KiCad filled it.",
+        "properties": {
+          "layer": {
+            "title": "Layer",
+            "type": "string"
+          },
+          "net": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net"
+          },
+          "points": {
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Points",
+            "type": "array"
+          }
+        },
+        "required": [
+          "layer",
+          "points"
+        ],
+        "title": "ZoneView",
         "type": "object"
       },
       "app__schemas__admin__UsageDay": {
@@ -11671,6 +11865,66 @@
           }
         },
         "summary": "Search Symbols",
+        "tags": [
+          "custom-board"
+        ]
+      }
+    },
+    "/api/v1/custom-board/route": {
+      "post": {
+        "description": "Routes the board (about a minute; the same design is routed once) and returns its\ntracks, vias and ground plane, with KiCad's check of the result.",
+        "operationId": "route_api_v1_custom_board_route_post",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomBoard"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutedView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Route",
         "tags": [
           "custom-board"
         ]

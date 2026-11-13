@@ -77,7 +77,7 @@ test('a custom board goes from the starter to a KiCad project', async ({ page },
   await form.locator('select').nth(1).selectOption({ label: 'R1 · pin 1' });
   await form.getByRole('button', { name: 'Add net' }).click();
   await expect(page.locator('[data-net="LED"]')).toContainText('R1 · pin 1');
-  await expect(page.getByTestId('cb-checks')).toContainText('come from KiCad');
+  await expect(page.getByTestId('cb-checks')).toContainText("comes from KiCad's library");
 
   // A 3.3 V supply can't run the ATmega328P at 16 MHz: an error, and no export.
   await page.locator('[data-block="buck"] select').selectOption({ label: '3.3 V' });
@@ -96,6 +96,17 @@ test('a custom board goes from the starter to a KiCad project', async ({ page },
   // Routed by Freerouting and checked by KiCad on the server, when it has them.
   const fabricate = page.getByTestId('fabricate');
   if (await fabricate.isEnabled()) {
+    // Route in the board view first, and look at the tracks.
+    await page.getByTestId('mode-board').click();
+    await page.getByTestId('route-board').click();
+    await expect(page.getByTestId('route-summary')).toContainText('Every connection routed', { timeout: 300_000 });
+    await expect(page.locator('line.track').first()).toBeAttached();
+    await page.screenshot({ path: testInfo.outputPath('4-routed.png'), fullPage: true });
+    await page.getByTestId('show-bottom').uncheck();
+    await expect(page.locator('line.track.back')).toHaveCount(0);
+    await page.screenshot({ path: testInfo.outputPath('4-routed-top.png'), fullPage: true });
+    await page.getByTestId('mode-design').click();
+
     const [factory] = await Promise.all([
       page.waitForEvent('download', { timeout: 300_000 }),
       fabricate.click(),

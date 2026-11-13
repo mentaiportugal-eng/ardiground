@@ -1,10 +1,17 @@
 import { ChangeDetectionStrategy, Component, computed, ElementRef, input, output, signal, viewChild } from '@angular/core';
-import { BoardView, PadView, PartView, SilkView } from '../../../core/api';
+import { BoardView, PadView, PartView, RoutedView, SilkView } from '../../../core/api';
 import { TranslatePipe } from '../../../core/i18n';
 import { boxAt, problems, ratsnest, snap, Spot } from './board-geometry';
 
 export interface Moved extends Spot {
   key: string;
+}
+
+/** Which copper of a routed board to show. */
+export interface CopperLayers {
+  top: boolean;
+  bottom: boolean;
+  plane: boolean;
 }
 
 const MARGIN = 6; // mm of space drawn around the board
@@ -22,6 +29,18 @@ const MARGIN = 6; // mm of space drawn around the board
       [attr.aria-label]="'Board layout. Drag parts to place them; R turns the selected part; arrow keys nudge it.' | t"
       (pointermove)="drag($event)" (pointerup)="drop()" (pointerleave)="drop()" (keydown)="key($event)" (pointerdown)="selected.set(null)">
       <rect class="mask" x="0" y="0" [attr.width]="v.width" [attr.height]="v.height" [attr.rx]="v.corner_radius" />
+      @if (routed(); as r) {
+        @for (z of r.zones; track $index) {
+          @if (z.layer === 'B.Cu' ? layers().bottom && layers().plane : layers().top && layers().plane) {
+            <polygon class="plane" [class.back]="z.layer === 'B.Cu'" [attr.points]="points(z.points)" />
+          }
+        }
+        @if (layers().bottom) {
+          @for (t of bottomTracks(); track $index) {
+            <line class="track back" [attr.x1]="t.x1" [attr.y1]="t.y1" [attr.x2]="t.x2" [attr.y2]="t.y2" [attr.stroke-width]="t.width"><title>{{ t.net }}</title></line>
+          }
+        }
+      }
       @for (h of v.holes; track $index) {
         <circle class="hole-ring" [attr.cx]="h.x" [attr.cy]="h.y" [attr.r]="h.diameter / 2 + 0.6" />
         <circle class="hole" [attr.cx]="h.x" [attr.cy]="h.y" [attr.r]="h.diameter / 2" />
@@ -54,6 +73,17 @@ const MARGIN = 6; // mm of space drawn around the board
           <text class="ref" [attr.x]="(p.box[0] + p.box[2]) / 2" [attr.y]="p.box[1] - 0.4" [attr.transform]="'rotate(' + s.rotation + ' ' + (p.box[0] + p.box[2]) / 2 + ' ' + (p.box[1] - 0.4) + ')'">{{ p.ref }}</text>
         </g>
       }
+      @if (routed(); as r) {
+        @if (layers().top) {
+          @for (t of topTracks(); track $index) {
+            <line class="track" [attr.x1]="t.x1" [attr.y1]="t.y1" [attr.x2]="t.x2" [attr.y2]="t.y2" [attr.stroke-width]="t.width"><title>{{ t.net }}</title></line>
+          }
+        }
+        @for (via of r.vias; track $index) {
+          <circle class="via" [attr.cx]="via.x" [attr.cy]="via.y" [attr.r]="via.size / 2"><title>{{ via.net }}</title></circle>
+          <circle class="drill" [attr.cx]="via.x" [attr.cy]="via.y" [attr.r]="via.drill / 2" />
+        }
+      }
       @for (l of lines(); track $index) {
         <line class="rat" [class.power]="power().has(l.net)" [attr.x1]="l.x1" [attr.y1]="l.y1" [attr.x2]="l.x2" [attr.y2]="l.y2"><title>{{ l.net }}</title></line>
       }
@@ -76,11 +106,21 @@ const MARGIN = 6; // mm of space drawn around the board
     .part.bad .court { stroke: #ff5c5c; fill: rgba(255, 92, 92, 0.15); stroke-dasharray: none; }
     .rat { stroke: #8fd3ff; stroke-width: 0.12; stroke-dasharray: 0.5 0.3; opacity: 0.85; pointer-events: stroke; }
     .rat.power { stroke: #ffd166; stroke-width: 0.2; }
+    .plane { fill: rgba(240, 168, 104, 0.22); stroke: none; pointer-events: none; }
+    .plane.back { fill: rgba(127, 179, 255, 0.16); }
+    .track { stroke: #f0a868; stroke-linecap: round; opacity: 0.95; }
+    .track.back { stroke: #7fb3ff; opacity: 0.85; }
+    .via { fill: #d9ad4c; }
   `,
 })
 export class BoardCanvas {
   readonly view = input.required<BoardView>();
   readonly moved = output<Moved>();
+  /** A routed board to draw over the parts, when it matches the design shown. */
+  readonly routed = input<RoutedView | null>(null);
+  readonly layers = input<CopperLayers>({ top: true, bottom: true, plane: true });
+  protected readonly topTracks = computed(() => this.routed()?.tracks.filter((t) => t.layer !== 'B.Cu') ?? []);
+  protected readonly bottomTracks = computed(() => this.routed()?.tracks.filter((t) => t.layer === 'B.Cu') ?? []);
   readonly selected = signal<string | null>(null);
   protected readonly margin = MARGIN;
 
@@ -95,7 +135,8 @@ export class BoardCanvas {
     return spots;
   });
   protected readonly bad = computed(() => problems(this.view(), this.spots()));
-  protected readonly lines = computed(() => ratsnest(this.view(), this.spots()));
+  // Once routed, the tracks show the connections; the dashed lines would only clutter them.
+  protected readonly lines = computed(() => (this.routed() ? [] : ratsnest(this.view(), this.spots())));
   protected readonly power = computed(() => new Set(this.view().power_nets));
 
   protected spotOf(p: PartView): Spot {
@@ -191,6 +232,10 @@ export class BoardCanvas {
 
   protected radius(g: SilkView): number {
     return Math.hypot(g.points[1][0] - g.points[0][0], g.points[1][1] - g.points[0][1]);
+  }
+
+  protected points(pts: [number, number][]): string {
+    return pts.map(([x, y]) => `${x},${y}`).join(' ');
   }
 
   protected polyline(g: SilkView): string {

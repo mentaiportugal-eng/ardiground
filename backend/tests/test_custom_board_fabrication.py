@@ -95,3 +95,35 @@ def test_boards_are_routed_into_factory_files(document: Any) -> None:
     assert '"U3","ATmega328P-AU"' in pos
     # Tracks and a ground plane on both sides.
     assert "(segment" in pcb and pcb.count("(zone") >= 2
+
+
+@pytest.mark.skipif(
+    isinstance(find_tools(get_settings()), str), reason="KiCad, Java or Freerouting is missing"
+)
+def test_the_routed_board_can_be_drawn(authed: TestClient) -> None:
+    from app.custom_board.kicad.fabricate import board_key
+
+    response = authed.post("/api/v1/custom-board/route", json=board())
+    assert response.status_code == 200, response.text
+    view = response.json()
+    assert view["ok"] is True and view["unrouted"] == 0 and view["errors"] == []
+    assert view["key"] == board_key(CustomBoard.model_validate(board()))
+    assert view["tracks"] and view["vias"]
+    # A ground plane on both sides, filled by KiCad.
+    assert {(z["layer"], z["net"]) for z in view["zones"]} == {("F.Cu", "GND"), ("B.Cu", "GND")}
+    for track in view["tracks"]:
+        assert 0 <= track["x1"] <= 100 and 0 <= track["y1"] <= 80  # inside the 100 x 80 mm board
+
+
+def test_a_changed_design_is_routed_again() -> None:
+    from app.custom_board.kicad.fabricate import board_key
+
+    first = board()
+    moved = board()
+    moved["placement"] = {"J1": {"x_mm": 90.0, "y_mm": 40.0, "rotation": 90}}
+    assert board_key(CustomBoard.model_validate(first)) == board_key(
+        CustomBoard.model_validate(board())
+    )
+    assert board_key(CustomBoard.model_validate(first)) != board_key(
+        CustomBoard.model_validate(moved)
+    )

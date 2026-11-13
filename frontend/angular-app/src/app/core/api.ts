@@ -32,6 +32,7 @@ export type SilkView = Schemas['SilkView'];
 export type LibrarySymbol = Schemas['LibrarySymbol'];
 export type LibraryFootprint = Schemas['LibraryFootprint'];
 export type LibraryPin = Schemas['LibraryPin'];
+export type RoutedView = Schemas['RoutedView'];
 export type Firmware = Schemas['Firmware'];
 export type BoardValidation = Schemas['BoardValidation'];
 
@@ -602,6 +603,12 @@ export class CustomBoardApi {
   /** The board as a KiCad project (a zip). Refused while the checks report errors. */
   kicad(board: CustomBoard): Observable<Blob> {
     return this.http.post(`${this.base}/kicad`, board, { responseType: 'blob' });
+  }
+
+  /** Routes the board (about a minute; a design already routed comes back at once) and returns
+   * its tracks, vias and ground plane, with KiCad's check of the result. */
+  route(board: CustomBoard): Observable<RoutedView> {
+    return this.http.post<RoutedView>(`${this.base}/route`, board);
   }
 
   /** Routes the board and returns the factory files (a zip). Takes about a minute. */

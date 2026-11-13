@@ -42,7 +42,8 @@
 - [x] Board builder stage 1: board view, drag, turn and nudge parts, placement saved and used by the export and factory files (2026-11-13)
 - [x] Board builder stage 2: any KiCad part (search, place, connect pins; fetched and cached on first use) (2026-11-13)
 - [ ] Library parts in production need network access to GitLab, or a pre-filled cache; decide which
-- [ ] Board builder stage 3: show the routed tracks and ground plane in the board view
+- [x] Board builder stage 3: show the routed tracks and ground plane in the board view; routing cached per design (2026-11-13)
+- [ ] Clear old routes from the route cache (ARDIGROUND_ROUTE_CACHE grows with every design routed)
 - [ ] Automatic placement that follows each block's layout notes (switching regulator loop, decoupling at pins, connectors on the edge)
 - [ ] Import a board routed by hand in KiCad, check it against the spec, and make factory files from it
 - [ ] Run fabrication as a background job with progress (it takes about a minute)

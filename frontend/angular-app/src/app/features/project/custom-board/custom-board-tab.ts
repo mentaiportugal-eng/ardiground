@@ -2,13 +2,13 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, debounceTime, firstValueFrom, of, Subject, switchMap } from 'rxjs';
-import { apiErrorMessage, BlockDef, BoardCheck, BoardFinding, BoardView, CustomBoard, CustomBoardApi, ParameterDef } from '../../../core/api';
+import { apiErrorMessage, BlockDef, BoardCheck, BoardFinding, BoardView, CustomBoard, CustomBoardApi, ParameterDef, RoutedView } from '../../../core/api';
 import { saveBlob } from '../../../core/files';
 import { TranslatePipe } from '../../../core/i18n';
 import { Icon } from '../../../shared/icon';
 import { Spinner } from '../../../shared/loading';
 import { ProjectStore } from '../project-store';
-import { BoardCanvas, Moved } from './board-canvas';
+import { BoardCanvas, CopperLayers, Moved } from './board-canvas';
 import { PartPicker, PickedPart } from './part-picker';
 import {
   addBlock,
@@ -93,12 +93,33 @@ const OUTLINE: CustomBoard['outline'] = { width_mm: 100, height_mm: 80, corner_r
                       {{ 'Place automatically' | t }}</button>
                     <button class="btn" type="button" data-testid="reset-layout" [disabled]="!pinnedCount()" (click)="resetLayout()">
                       {{ 'Reset layout' | t }}</button>
+                    <button class="btn btn-primary" type="button" data-testid="route-board" [disabled]="!check()?.ok || routing() || !fabrication()?.available"
+                      [attr.title]="fabrication()?.available ? null : (fabrication()?.reason ?? '' | t)" (click)="route()">
+                      @if (routing()) { <app-spinner [size]="14" /> {{ 'Routing… about a minute' | t }} } @else { <app-icon name="wire" [size]="14" /> {{ 'Route' | t }} }
+                    </button>
                   </div>
                 }
               </div>
               <div class="panel-body">
                 @if (layout(); as v) {
-                  <app-board-canvas [view]="v" (moved)="place($event)" />
+                  @if (routedNow(); as r) {
+                    <div class="routed" data-testid="route-summary">
+                      <span [class]="r.ok ? 'badge badge-ok' : 'badge badge-error'">{{ (r.ok ? 'Routed' : 'Not ready') | t }}</span>
+                      <span class="small">
+                        @if (r.unrouted) { {{ '{count} connections couldn’t be routed.' | t: { count: r.unrouted } }} }
+                        @else if (r.errors.length) { {{ 'KiCad finds problems: ' | t }}{{ r.errors.slice(0, 3).join('; ') }} }
+                        @else { {{ 'Every connection routed; KiCad finds no errors and the board matches the schematic. Make factory files uses this routing.' | t }} }
+                      </span>
+                      <span class="layers" role="group" [attr.aria-label]="'Copper to show' | t">
+                        <label><input type="checkbox" data-testid="show-top" [checked]="copper().top" (change)="toggle('top')" /> {{ 'Top' | t }}</label>
+                        <label><input type="checkbox" data-testid="show-bottom" [checked]="copper().bottom" (change)="toggle('bottom')" /> {{ 'Bottom' | t }}</label>
+                        <label><input type="checkbox" data-testid="show-plane" [checked]="copper().plane" (change)="toggle('plane')" /> {{ 'Ground plane' | t }}</label>
+                      </span>
+                    </div>
+                  } @else if (routed()) {
+                    <p class="small banner banner-info" data-testid="route-outdated">{{ 'The design changed since it was routed. Route again to see the tracks.' | t }}</p>
+                  }
+                  <app-board-canvas [view]="v" [routed]="routedNow()" [layers]="copper()" (moved)="place($event)" />
                   <p class="small faint legend">
                     {{ 'Drag parts to place them. Select one, then R turns it and the arrow keys nudge it (Shift for bigger steps). Dashed lines are connections still to route; yellow ones carry supply current. Red marks parts that overlap or leave the board.' | t }}
                   </p>
@@ -313,6 +334,9 @@ const OUTLINE: CustomBoard['outline'] = { width_mm: 100, height_mm: 80, corner_r
     .tools { display: flex; flex-wrap: wrap; gap: 6px; }
     .tools .btn { min-height: 30px; padding: 4px 10px; }
     .legend { margin: 10px 0 4px; }
+    .routed { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 10px; }
+    .layers { display: inline-flex; gap: 12px; margin-left: auto; }
+    .layers label { display: inline-flex; gap: 4px; align-items: center; font-size: 13px; }
     .top p { margin: 0; max-width: 60ch; }
     .actions { display: flex; gap: 10px; align-items: center; }
     .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 380px); gap: 16px; align-items: start; }
@@ -377,6 +401,16 @@ export class CustomBoardTab {
   protected readonly layoutError = signal<string | null>(null);
   protected readonly canvas = viewChild(BoardCanvas);
   protected readonly pinnedCount = computed(() => Object.keys(this.board()?.placement ?? {}).length);
+  protected readonly routing = signal(false);
+  /** The last routing, and the design it was made from. */
+  protected readonly routed = signal<{ design: string; view: RoutedView } | null>(null);
+  /** The routing, only while it is of the design shown. */
+  protected readonly routedNow = computed(() => {
+    const r = this.routed();
+    const board = this.board();
+    return r && board && r.design === JSON.stringify(board) ? r.view : null;
+  });
+  protected readonly copper = signal<CopperLayers>({ top: true, bottom: true, plane: true });
 
   protected readonly free = computed<End[]>(() => {
     const board = this.board();
@@ -476,6 +510,28 @@ export class CustomBoardTab {
       (pins) => this.pinMap.update((m) => ({ ...m, [symbol]: pins })),
       () => this.loadingPins.delete(symbol),
     );
+  }
+
+  // ---- Routing
+
+  protected async route(): Promise<void> {
+    const board = this.board();
+    if (!board) return;
+    const design = JSON.stringify(board);
+    this.routing.set(true);
+    this.message.set(null);
+    try {
+      const view = await firstValueFrom(this.api.route(board));
+      this.routed.set({ design, view });
+    } catch (error) {
+      this.message.set({ text: apiErrorMessage(error), error: true });
+    } finally {
+      this.routing.set(false);
+    }
+  }
+
+  protected toggle(layer: keyof CopperLayers): void {
+    this.copper.update((c) => ({ ...c, [layer]: !c[layer] }));
   }
 
   // ---- Layout

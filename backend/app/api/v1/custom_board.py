@@ -10,9 +10,10 @@ from app.core.errors import AppError
 from app.custom_board.checks import BoardCheck, check_board
 from app.custom_board.kicad import parts as kicad_parts
 from app.custom_board.kicad.export import export_kicad
-from app.custom_board.kicad.fabricate import FabricationError, fabricate
+from app.custom_board.kicad.fabricate import FabricationError, fabricate, route_board
 from app.custom_board.kicad.layout import BoardView, board_view
 from app.custom_board.kicad.netlist import ExportError
+from app.custom_board.kicad.routed import RoutedView, routed_view
 from app.custom_board.library import BlockDef, library
 from app.custom_board.starter import starter_board
 from app.schemas.project_spec import CustomBoard
@@ -133,6 +134,16 @@ def kicad(board: CustomBoard, _: CurrentUser) -> Response:
         media_type="application/zip",
         headers={"Content-Disposition": 'attachment; filename="board-kicad.zip"'},
     )
+
+
+@router.post("/route", response_model=RoutedView)
+def route(board: CustomBoard, settings: AppSettings, _: CurrentUser) -> RoutedView:
+    """Routes the board (about a minute; the same design is routed once) and returns its
+    tracks, vias and ground plane, with KiCad's check of the result."""
+    try:
+        return routed_view(route_board(board, settings))
+    except FabricationError as exc:
+        raise AppError(status.HTTP_422_UNPROCESSABLE_CONTENT, "board_not_routed", str(exc)) from exc
 
 
 @router.post(

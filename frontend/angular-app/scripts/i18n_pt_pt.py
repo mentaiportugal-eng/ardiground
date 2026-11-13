@@ -509,4 +509,9 @@ PT_PT = {
     'Drawing the board…': 'A desenhar a placa…',
     'Search KiCad’s library: 10k resistor, LM358, RS-485, optocoupler…': 'Pesquisar na biblioteca do KiCad: resistência 10k, LM358, RS-485, optoacoplador…',
     'Change part': 'Mudar de peça',
+    'Route': 'Encaminhar',
+    '{count} connections couldn’t be routed.': '{count} ligações não puderam ser encaminhadas.',
+    'Every connection routed; KiCad finds no errors and the board matches the schematic. Make factory files uses this routing.': 'Todas as ligações encaminhadas; o KiCad não encontra erros e a placa corresponde ao esquema. Gerar ficheiros de fabrico usa este encaminhamento.',
+    'The design changed since it was routed. Route again to see the tracks.': 'O projeto mudou desde o encaminhamento. Encaminhe de novo para ver as pistas.',
+    'Routed': 'Encaminhada',
 }

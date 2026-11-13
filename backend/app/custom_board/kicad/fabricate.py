@@ -11,6 +11,7 @@ KiCad (GPL-3.0) and Freerouting (GPL-3.0) run as separate programs, as Arduino C
 nothing of theirs is linked into Ardiground. See docs/INTEGRATIONS.md.
 """
 
+import hashlib
 import io
 import json
 import math
@@ -21,8 +22,10 @@ import tempfile
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from app.core.config import Settings
+from app.custom_board.kicad import LIBRARY_TAG
 from app.custom_board.kicad.export import NAME, project_files
 from app.custom_board.kicad.netlist import ExportError
 from app.custom_board.kicad.pcb import CLEARANCE_MM, EDGE_CLEARANCE_MM, ORIGIN
@@ -187,23 +190,75 @@ class Fabrication:
     warnings: list[str]
 
 
-def fabricate(board: CustomBoard, settings: Settings) -> Fabrication:
+# Bump when routing changes, so boards routed before are routed again.
+ROUTING_VERSION = "1"
+
+
+def routes_dir() -> Path:
+    configured = os.environ.get("ARDIGROUND_ROUTE_CACHE")
+    return Path(configured) if configured else Path(tempfile.gettempdir()) / "ardiground-routes"
+
+
+def board_key(board: CustomBoard) -> str:
+    """Identifies a design: the same board always routes to the same result."""
+    design = json.dumps(board.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
+    seed = f"{ROUTING_VERSION}|{LIBRARY_TAG}|{design}"
+    return hashlib.sha256(seed.encode("utf-8")).hexdigest()[:32]
+
+
+@dataclass
+class Routed:
+    """A routed board in its own folder: the KiCad project with tracks and ground planes,
+    and KiCad's design rules check of it (drc.json)."""
+
+    key: str
+    folder: Path
+    report: dict[str, Any]
+
+    @property
+    def pcb(self) -> Path:
+        return self.folder / f"{NAME}.kicad_pcb"
+
+    @property
+    def unrouted(self) -> int:
+        return len(self.report["unconnected_items"])
+
+    @property
+    def errors(self) -> list[str]:
+        found = [v["description"] for v in self.report["violations"] if v["severity"] == "error"]
+        return found + [v["description"] for v in self.report["schematic_parity"]]
+
+    @property
+    def warnings(self) -> list[str]:
+        return sorted(
+            {v["description"] for v in self.report["violations"] if v["severity"] != "error"}
+        )
+
+
+def route_board(board: CustomBoard, settings: Settings) -> Routed:
+    """Routes the board, or returns the routing of the same design made before. A result with
+    unrouted connections or rule errors is still returned, so it can be looked at."""
     tools = find_tools(settings)
     if isinstance(tools, str):
         raise FabricationError(tools)
+    key = board_key(board)
+    folder = routes_dir() / key
+    report_path = folder / "drc.json"
+    if report_path.is_file():
+        return Routed(key, folder, json.loads(report_path.read_text(encoding="utf-8")))
     try:
         project = project_files(board)
     except ExportError as exc:
         raise FabricationError(str(exc)) from exc
     timeout = settings.fabrication_timeout_seconds
-    with tempfile.TemporaryDirectory(prefix="ardiground-fab-") as tmp:
-        work = Path(tmp)
+    routes_dir().mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix=f"{key}-", dir=routes_dir()))
+    try:
         for name, text in project.files.items():
             (work / name).write_text(text, encoding="utf-8", newline="\n")
         pcb, dsn, ses = work / f"{NAME}.kicad_pcb", work / f"{NAME}.dsn", work / f"{NAME}.ses"
         (work / "to_dsn.py").write_text(TO_DSN, encoding="utf-8")
         (work / "from_ses.py").write_text(FROM_SES, encoding="utf-8")
-
         _run([tools.kicad_python, "to_dsn.py", pcb, dsn], work, timeout, "Preparing for routing")
         keep_off_edge(dsn, board.outline)
         _run(
@@ -220,31 +275,47 @@ def fabricate(board: CustomBoard, settings: Settings) -> Fabrication:
             timeout,
             "Importing routes",
         )
-
-        report_path = work / "drc.json"
         _run(
             [tools.kicad_cli, "pcb", "drc", "--format", "json", "--schematic-parity",
-             "--severity-all", "-o", report_path, pcb],
+             "--severity-all", "-o", work / "drc.json", pcb],
             work, timeout, "The design rules check",
         )  # fmt: skip
-        report = json.loads(report_path.read_text(encoding="utf-8"))
-        errors = [v["description"] for v in report["violations"] if v["severity"] == "error"]
-        unrouted = len(report["unconnected_items"])
-        parity = [v["description"] for v in report["schematic_parity"]]
-        if unrouted:
-            raise FabricationError(
-                f"The autorouter left {unrouted} connections unrouted. Make the board larger "
-                "or use 4 copper layers, or route it in KiCad from the KiCad project."
-            )
-        if errors or parity:
-            raise FabricationError(
-                "The routed board fails KiCad's checks: " + "; ".join((errors + parity)[:5])
-            )
-        warnings = sorted({v["description"] for v in report["violations"]})
+        try:
+            work.rename(folder)
+        except OSError:  # routed meanwhile by another request: keep theirs
+            shutil.rmtree(work, ignore_errors=True)
+    except BaseException:
+        shutil.rmtree(work, ignore_errors=True)
+        raise
+    return Routed(key, folder, json.loads(report_path.read_text(encoding="utf-8")))
 
+
+def fabricate(board: CustomBoard, settings: Settings) -> Fabrication:
+    routed = route_board(board, settings)
+    if routed.unrouted:
+        raise FabricationError(
+            f"The autorouter left {routed.unrouted} connections unrouted. Move parts to give "
+            "the tracks room, make the board larger or use 4 copper layers, or route it in "
+            "KiCad from the KiCad project."
+        )
+    if routed.errors:
+        raise FabricationError(
+            "The routed board fails KiCad's checks: " + "; ".join(routed.errors[:5])
+        )
+    project = project_files(board)
+    timeout = settings.fabrication_timeout_seconds
+    tools = find_tools(settings)
+    if isinstance(tools, str):
+        raise FabricationError(tools)
+    with tempfile.TemporaryDirectory(prefix="ardiground-fab-") as tmp:
+        work = Path(tmp)
+        pcb = work / f"{NAME}.kicad_pcb"
+        shutil.copy(routed.pcb, pcb)
+        for name, text in project.files.items():
+            if name != f"{NAME}.kicad_pcb":
+                (work / name).write_text(text, encoding="utf-8", newline="\n")
         fab = work / "fabrication"
         fab.mkdir()
-        cli = tools.kicad_cli
         exports: list[tuple[str, list[str | Path]]] = [
             ("Writing Gerbers", ["gerbers", "--layers", GERBER_LAYERS, "-o", fab]),
             (
@@ -264,21 +335,21 @@ def fabricate(board: CustomBoard, settings: Settings) -> Fabrication:
             ),
         ]  # fmt: skip
         for what, args in exports:
-            _run([cli, "pcb", "export", *args, pcb], work, timeout, what)
+            _run([tools.kicad_cli, "pcb", "export", *args, pcb], work, timeout, what)
 
         buffer = io.BytesIO()
         with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
             for name in project.files:
-                if name != f"{NAME}.kicad_pcb":
-                    archive.write(work / name, f"{NAME}/kicad/{name}")
-            archive.write(pcb, f"{NAME}/kicad/{NAME}.kicad_pcb")
+                archive.write(work / name, f"{NAME}/kicad/{name}")
             for path in sorted(fab.iterdir()):
                 archive.write(path, f"{NAME}/fabrication/{path.name}")
             archive.write(work / "bom.csv", f"{NAME}/fabrication/{NAME}-bom.csv")
             archive.write(work / "preview.svg", f"{NAME}/preview.svg")
-            archive.write(report_path, f"{NAME}/drc.json")
-            archive.writestr(f"{NAME}/README.txt", _readme(project.files["README.txt"], warnings))
-        return Fabrication(zip=buffer.getvalue(), tracks_routed=True, warnings=warnings)
+            archive.write(routed.folder / "drc.json", f"{NAME}/drc.json")
+            archive.writestr(
+                f"{NAME}/README.txt", _readme(project.files["README.txt"], routed.warnings)
+            )
+        return Fabrication(zip=buffer.getvalue(), tracks_routed=True, warnings=routed.warnings)
 
 
 def _readme(base: str, warnings: list[str]) -> str:

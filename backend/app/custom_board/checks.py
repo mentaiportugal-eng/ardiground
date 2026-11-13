@@ -325,8 +325,15 @@ def check_board(board: CustomBoard) -> BoardCheck:
         b.add(
             "unknown",
             "unchecked_parts",
-            f"{', '.join(unchecked)} come from KiCad's library, outside any block, so their "
-            "voltages, currents and values aren't checked. Check them against their datasheets.",
+            (
+                f"{unchecked[0]} comes from KiCad's library, outside any block, so its voltages, "
+                "currents and value aren't checked. Check it against its datasheet."
+            )
+            if len(unchecked) == 1
+            else (
+                f"{', '.join(unchecked)} come from KiCad's library, outside any block, so their "
+                "voltages, currents and values aren't checked. Check them against their datasheets."
+            ),
         )
 
     ok = not any(f.severity == "error" for f in b.findings)

@@ -598,6 +598,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/custom-board/route": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Route
+         * @description Routes the board (about a minute; the same design is routed once) and returns its
+         *     tracks, vias and ground plane, with KiCad's check of the result.
+         */
+        post: operations["route_api_v1_custom_board_route_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/custom-board/starter": {
         parameters: {
             query?: never;
@@ -4651,6 +4672,25 @@ export interface components {
              */
             role: "admin" | "member";
         };
+        /** RoutedView */
+        RoutedView: {
+            /** Errors */
+            errors: string[];
+            /** Key */
+            key: string;
+            /** Ok */
+            ok: boolean;
+            /** Tracks */
+            tracks: components["schemas"]["TrackView"][];
+            /** Unrouted */
+            unrouted: number;
+            /** Vias */
+            vias: components["schemas"]["ViaView"][];
+            /** Warnings */
+            warnings: string[];
+            /** Zones */
+            zones: components["schemas"]["ZoneView"][];
+        };
         /** SelectedBoardOut */
         SelectedBoardOut: {
             detail: components["schemas"]["ComponentDetail"];
@@ -4893,6 +4933,23 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** TrackView */
+        TrackView: {
+            /** Layer */
+            layer: string;
+            /** Net */
+            net?: string | null;
+            /** Width */
+            width: number;
+            /** X1 */
+            x1: number;
+            /** X2 */
+            x2: number;
+            /** Y1 */
+            y1: number;
+            /** Y2 */
+            y2: number;
+        };
         /** UsageUser */
         UsageUser: {
             /** Requests */
@@ -4947,6 +5004,34 @@ export interface components {
         VersionRestore: {
             /** Expected Revision */
             expected_revision: number;
+        };
+        /** ViaView */
+        ViaView: {
+            /** Drill */
+            drill: number;
+            /** Net */
+            net?: string | null;
+            /** Size */
+            size: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
+        /**
+         * ZoneView
+         * @description One filled area of a copper pour, as KiCad filled it.
+         */
+        ZoneView: {
+            /** Layer */
+            layer: string;
+            /** Net */
+            net?: string | null;
+            /** Points */
+            points: [
+                number,
+                number
+            ][];
         };
         /** UsageDay */
         app__schemas__admin__UsageDay: {
@@ -6150,6 +6235,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LibrarySymbol"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    route_api_v1_custom_board_route_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                ardiground_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomBoard"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutedView"];
                 };
             };
             /** @description Validation Error */
