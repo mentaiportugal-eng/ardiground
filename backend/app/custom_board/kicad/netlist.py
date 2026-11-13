@@ -9,11 +9,12 @@ import re
 from dataclasses import dataclass, field
 
 from app.custom_board.kicad.parts import (
-    LOOSE_FOOTPRINTS,
-    LOOSE_SYMBOLS,
+    PartUnavailable,
+    footprint,
     has_footprint,
     has_symbol,
     symbol,
+    symbol_pin_list,
 )
 from app.custom_board.kicad.sexpr import child, children
 from app.custom_board.library import library
@@ -69,22 +70,33 @@ def symbol_fields(c: Component) -> dict[str, str]:
     return fields
 
 
-def pin_names(lib_id: str) -> dict[str, str]:
-    """Each pin number's name in the symbol."""
+def unconnected_nets(ref: str, lib_id: str) -> dict[str, str]:
+    """The net KiCad gives each pin of a part when nothing connects to it, which the PCB pad
+    must carry too: "unconnected-(R1-Pad2)", or with the pin's name when it has one, and then
+    the unit's letter too on a part drawn in several units ("U4B-+-Pad5")."""
+    pins = symbol_pin_list(lib_id)
+    multi = len({p.unit for p in pins if p.unit > 0}) > 1
     names = {}
-    for unit in children(symbol(lib_id), "symbol"):
-        for pin in children(unit, "pin"):
-            number, name = child(pin, "number"), child(pin, "name")
-            if number is not None:
-                names[str(number[1])] = str(name[1]) if name is not None else ""
+    for pin in pins:
+        # As KiCad writes them: the unit's letter only with the pin's name ("U4B-+-Pad5"),
+        # never with the number alone ("U4-Pad7").
+        who = ref + _unit_letter(pin.unit or 1) if multi else ref
+        if pin.name in ("", "~") or pin.name == pin.number:
+            names[pin.number] = f"unconnected-({ref}-Pad{pin.number})"
+        else:
+            names[pin.number] = (
+                f"unconnected-({who}-{pin.name.replace('/', '{slash}')}-Pad{pin.number})"
+            )
     return names
 
 
-def unconnected_net(ref: str, number: str, name: str) -> str:
-    """The net KiCad gives a pin nothing connects to, which the PCB pad must carry too."""
-    if name in ("", "~") or name == number:
-        return f"unconnected-({ref}-Pad{number})"
-    return f"unconnected-({ref}-{name.replace('/', '{slash}')}-Pad{number})"
+def _unit_letter(unit: int) -> str:
+    """KiCad's letters for units: A to Z, then AA, AB…"""
+    letters = ""
+    while unit > 0:
+        unit, rest = divmod(unit - 1, 26)
+        letters = chr(ord("A") + rest) + letters
+    return letters
 
 
 def symbol_pins(lib_id: str) -> set[str]:
@@ -180,12 +192,20 @@ def expand(board: CustomBoard) -> Netlist:
 
     netlist.groups[BOARD_GROUP] = "Connectors"
     for loose in board.parts:
-        if loose.symbol not in LOOSE_SYMBOLS or not has_symbol(loose.symbol):
-            raise ExportError(f"{loose.instance_id}: the symbol {loose.symbol} isn't available.")
-        if loose.footprint not in LOOSE_FOOTPRINTS or not has_footprint(loose.footprint):
+        # Any part in KiCad's library, fetched the first time it's used.
+        if not has_symbol(loose.symbol):
             raise ExportError(
-                f"{loose.instance_id}: the footprint {loose.footprint} isn't available."
+                f"{loose.instance_id}: the symbol {loose.symbol} isn't in KiCad's library."
             )
+        if not has_footprint(loose.footprint):
+            raise ExportError(
+                f"{loose.instance_id}: the footprint {loose.footprint} isn't in KiCad's library."
+            )
+        try:
+            symbol(loose.symbol)
+            footprint(loose.footprint)
+        except PartUnavailable as exc:
+            raise ExportError(f"{loose.instance_id}: {exc}") from exc
         valid = symbol_pins(loose.symbol)
         pins = {}
         for (instance_id, pin_name), name in board_net.items():

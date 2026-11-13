@@ -242,3 +242,19 @@ def test_the_starter_board_has_no_errors_and_exports(authed: TestClient) -> None
     assert run(starter.json()).ok
     exported = authed.post("/api/v1/custom-board/kicad", json=starter.json())
     assert exported.status_code == 200, exported.text
+
+
+def test_library_parts_are_reported_as_unchecked() -> None:
+    document = board()
+    document["parts"].append(
+        {
+            "instance_id": "R7",
+            "symbol": "Device:R",
+            "footprint": "Resistor_SMD:R_0603_1608Metric",
+            "value": "1k",
+        }
+    )
+    result = run(document)
+    found = [f for f in result.findings if f.code == "unchecked_parts"]
+    assert len(found) == 1 and found[0].severity == "unknown"
+    assert "R7" in found[0].message and "J1" not in found[0].message

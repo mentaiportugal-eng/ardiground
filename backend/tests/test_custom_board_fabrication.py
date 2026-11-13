@@ -15,6 +15,7 @@ from app.custom_board.kicad.fabricate import FabricationError, fabricate, find_t
 from app.schemas.project_spec import CustomBoard
 from tests.test_custom_board_checks import _mcu_on_3v3, board
 from tests.test_custom_board_firmware import with_signals
+from tests.test_custom_board_kicad import with_library_parts
 
 
 def settings(**overrides: Any) -> Any:
@@ -73,8 +74,8 @@ def placed_by_hand() -> dict[str, Any]:
 
 @pytest.mark.parametrize(
     "document",
-    [board, with_signals, placed_by_hand],
-    ids=["reference", "with-signals", "placed-by-hand"],
+    [board, with_signals, placed_by_hand, with_library_parts],
+    ids=["reference", "with-signals", "placed-by-hand", "library-parts"],
 )
 def test_boards_are_routed_into_factory_files(document: Any) -> None:
     made = fabricate(CustomBoard.model_validate(document()), get_settings())

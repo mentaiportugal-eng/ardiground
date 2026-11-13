@@ -63,6 +63,22 @@ test('a custom board goes from the starter to a KiCad project', async ({ page },
   await form.getByRole('button', { name: 'Add net' }).click();
   await expect(page.locator('[data-net="RELAY1"]')).toContainText('Controller · PD7');
 
+  // Any part from KiCad's library: a resistor, found by search, with a 0603 footprint.
+  await page.getByTestId('add-library-part').click();
+  await page.getByTestId('part-search').fill('10k resistor');
+  await page.getByTestId('part-results').getByRole('button', { name: /^Device:R / }).first().click();
+  await page.getByTestId('part-value').fill('1k');
+  await page.getByTestId('footprint-search').fill('0603');
+  await page.getByTestId('footprint-results').getByRole('button', { name: /^Resistor_SMD:R_0603_1608Metric / }).click();
+  await page.getByTestId('add-part').click();
+  await expect(page.getByTestId('cb-connectors')).toContainText('R1');
+  await form.locator('input').fill('LED');
+  await form.locator('select').nth(0).selectOption({ label: 'Controller · PB1' });
+  await form.locator('select').nth(1).selectOption({ label: 'R1 · pin 1' });
+  await form.getByRole('button', { name: 'Add net' }).click();
+  await expect(page.locator('[data-net="LED"]')).toContainText('R1 · pin 1');
+  await expect(page.getByTestId('cb-checks')).toContainText('come from KiCad');
+
   // A 3.3 V supply can't run the ATmega328P at 16 MHz: an error, and no export.
   await page.locator('[data-block="buck"] select').selectOption({ label: '3.3 V' });
   await expect(page.getByTestId('cb-status')).toHaveText(/errors/, { timeout: 20_000 });

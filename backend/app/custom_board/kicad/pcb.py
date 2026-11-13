@@ -12,7 +12,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from app.custom_board.kicad import BOARD_VERSION, GENERATOR, GENERATOR_VERSION
-from app.custom_board.kicad.netlist import Netlist, pin_names, symbol_fields, unconnected_net
+from app.custom_board.kicad.netlist import Netlist, symbol_fields, unconnected_nets
 from app.custom_board.kicad.parts import MOUNTING_HOLES, footprint
 from app.custom_board.kicad.schematic import stable_uuid
 from app.custom_board.kicad.sexpr import Expr, Sym, children, dump, head, num, real
@@ -324,10 +324,9 @@ def write_pcb(
     # matches the schematic exactly.
     pads: dict[str, dict[str, str]] = {}
     for c in netlist.components:
-        names = pin_names(c.symbol)
         pads[c.ref] = {
-            number: c.pins.get(number) or unconnected_net(c.ref, number, name)
-            for number, name in names.items()
+            number: c.pins.get(number) or unconnected
+            for number, unconnected in unconnected_nets(c.ref, c.symbol).items()
         }
     unconnected = sorted({n for p in pads.values() for n in p.values()} - set(netlist.nets()))
     nets = {name: i for i, name in enumerate([*netlist.nets(), *unconnected], start=1)}

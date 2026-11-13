@@ -5333,6 +5333,34 @@
         "title": "LibraryDependency",
         "type": "object"
       },
+      "LibraryFootprint": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "lib_id": {
+            "title": "Lib Id",
+            "type": "string"
+          },
+          "mounting": {
+            "title": "Mounting",
+            "type": "string"
+          },
+          "pads": {
+            "title": "Pads",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "lib_id",
+          "description",
+          "pads",
+          "mounting"
+        ],
+        "title": "LibraryFootprint",
+        "type": "object"
+      },
       "LibraryInfo": {
         "properties": {
           "architectures": {
@@ -5422,6 +5450,34 @@
         "title": "LibraryInfo",
         "type": "object"
       },
+      "LibraryPin": {
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "number",
+          "name",
+          "kind",
+          "unit"
+        ],
+        "title": "LibraryPin",
+        "type": "object"
+      },
       "LibraryResolution": {
         "description": "The library and everything it needs, each at an exact version, ready to add.",
         "properties": {
@@ -5469,6 +5525,59 @@
           "available"
         ],
         "title": "LibrarySearch",
+        "type": "object"
+      },
+      "LibrarySymbol": {
+        "properties": {
+          "datasheet": {
+            "title": "Datasheet",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "footprint": {
+            "title": "Footprint",
+            "type": "string"
+          },
+          "footprint_filters": {
+            "title": "Footprint Filters",
+            "type": "string"
+          },
+          "keywords": {
+            "title": "Keywords",
+            "type": "string"
+          },
+          "lib_id": {
+            "title": "Lib Id",
+            "type": "string"
+          },
+          "pins": {
+            "title": "Pins",
+            "type": "integer"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "units": {
+            "title": "Units",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "lib_id",
+          "description",
+          "keywords",
+          "footprint",
+          "footprint_filters",
+          "pins",
+          "units",
+          "reference",
+          "datasheet"
+        ],
+        "title": "LibrarySymbol",
         "type": "object"
       },
       "Limits": {
@@ -11339,6 +11448,229 @@
           }
         },
         "summary": "Layout",
+        "tags": [
+          "custom-board"
+        ]
+      }
+    },
+    "/api/v1/custom-board/library/footprints": {
+      "get": {
+        "description": "Footprints, narrowed by a symbol's footprint filters and pin count when given.",
+        "operationId": "search_footprints_api_v1_custom_board_library_footprints_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 120,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "filters",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 500,
+              "title": "Filters",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pads",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2000,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pads"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LibraryFootprint"
+                  },
+                  "title": "Response Search Footprints Api V1 Custom Board Library Footprints Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search Footprints",
+        "tags": [
+          "custom-board"
+        ]
+      }
+    },
+    "/api/v1/custom-board/library/pins": {
+      "get": {
+        "description": "A part's pins, to connect them. Fetches the symbol the first time it's asked for.",
+        "operationId": "symbol_pins_api_v1_custom_board_library_pins_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "title": "Symbol",
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LibraryPin"
+                  },
+                  "title": "Response Symbol Pins Api V1 Custom Board Library Pins Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Symbol Pins",
+        "tags": [
+          "custom-board"
+        ]
+      }
+    },
+    "/api/v1/custom-board/library/symbols": {
+      "get": {
+        "description": "Parts in KiCad's library, best matches first.",
+        "operationId": "search_symbols_api_v1_custom_board_library_symbols_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 120,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LibrarySymbol"
+                  },
+                  "title": "Response Search Symbols Api V1 Custom Board Library Symbols Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search Symbols",
         "tags": [
           "custom-board"
         ]

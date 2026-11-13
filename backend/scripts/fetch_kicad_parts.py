@@ -26,10 +26,11 @@ from app.custom_board.kicad.parts import (  # noqa: E402
     LOOSE_SYMBOLS,
     MOUNTING_HOLES,
     PARTS,
+    flatten,
     footprint_path,
     symbol_path,
 )
-from app.custom_board.kicad.sexpr import Expr, Sym, children, dump, head, parse  # noqa: E402
+from app.custom_board.kicad.sexpr import Expr, children, dump, parse  # noqa: E402
 from app.custom_board.library import library  # noqa: E402
 
 RAW = "https://gitlab.com/kicad/libraries/{repo}/-/raw/{tag}/{path}"
@@ -45,28 +46,6 @@ def fetch(repo: str, path: str) -> bytes:
 def _symbols_by_name(library_text: str) -> dict[str, list[Expr]]:
     tree = parse(library_text)
     return {str(s[1]): s for s in children(tree, "symbol")}
-
-
-def flatten(name: str, symbols: dict[str, list[Expr]]) -> list[Expr]:
-    """The symbol with any parent's drawing and pins merged in, under its own name."""
-    own = symbols[name]
-    extends = next((e for e in own if head(e) == "extends"), None)
-    if extends is None:
-        return own
-    parent = flatten(str(extends[1]), symbols)
-    parent_name = str(parent[1])
-    overrides = {str(p[1]): p for p in children(own, "property")}
-    flat: list[Expr] = [Sym("symbol"), name]
-    for item in parent[2:]:
-        if head(item) == "property" and isinstance(item, list):
-            flat.append(overrides.pop(str(item[1]), item))
-        elif head(item) == "symbol" and isinstance(item, list):
-            unit = str(item[1])
-            flat.append([Sym("symbol"), name + unit[len(parent_name) :], *item[2:]])
-        else:
-            flat.append(item)
-    flat.extend(overrides.values())
-    return flat
 
 
 def needed() -> tuple[set[str], set[str]]:

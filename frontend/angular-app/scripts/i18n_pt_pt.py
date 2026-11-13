@@ -507,4 +507,6 @@ PT_PT = {
     'Drag parts to place them. Select one, then R turns it and the arrow keys nudge it (Shift for bigger steps). Dashed lines are connections still to route; yellow ones carry supply current. Red marks parts that overlap or leave the board.': 'Arraste as peças para as posicionar. Selecione uma e use R para a rodar e as setas para a deslocar (Shift para passos maiores). As linhas tracejadas são ligações ainda por encaminhar; as amarelas levam corrente de alimentação. O vermelho assinala peças que se sobrepõem ou saem da placa.',
     '{placed} of {total} parts placed by you; the rest are placed automatically around them.': '{placed} de {total} peças posicionadas por si; as restantes são posicionadas automaticamente à volta delas.',
     'Drawing the board…': 'A desenhar a placa…',
+    'Search KiCad’s library: 10k resistor, LM358, RS-485, optocoupler…': 'Pesquisar na biblioteca do KiCad: resistência 10k, LM358, RS-485, optoacoplador…',
+    'Change part': 'Mudar de peça',
 }

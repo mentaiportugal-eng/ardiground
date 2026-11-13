@@ -29,6 +29,9 @@ export type BoardView = Schemas['BoardView'];
 export type PartView = Schemas['PartView'];
 export type PadView = Schemas['PadView'];
 export type SilkView = Schemas['SilkView'];
+export type LibrarySymbol = Schemas['LibrarySymbol'];
+export type LibraryFootprint = Schemas['LibraryFootprint'];
+export type LibraryPin = Schemas['LibraryPin'];
 export type Firmware = Schemas['Firmware'];
 export type BoardValidation = Schemas['BoardValidation'];
 
@@ -563,6 +566,23 @@ export class CustomBoardApi {
 
   blocks(): Observable<BlockDef[]> {
     return this.http.get<BlockDef[]>(`${this.base}/blocks`);
+  }
+
+  /** Parts in KiCad's library, best matches first. */
+  searchSymbols(q: string): Observable<LibrarySymbol[]> {
+    return this.http.get<LibrarySymbol[]>(`${this.base}/library/symbols`, { params: { q } });
+  }
+
+  /** Footprints, narrowed by a symbol's footprint filters and pin count. */
+  searchFootprints(q: string, filters: string, pads: number | null): Observable<LibraryFootprint[]> {
+    const params: Record<string, string> = { q, filters };
+    if (pads) params['pads'] = String(pads);
+    return this.http.get<LibraryFootprint[]>(`${this.base}/library/footprints`, { params });
+  }
+
+  /** A part's pins, to connect them. */
+  pins(symbol: string): Observable<LibraryPin[]> {
+    return this.http.get<LibraryPin[]>(`${this.base}/library/pins`, { params: { symbol } });
   }
 
   /** A working board to start from. */

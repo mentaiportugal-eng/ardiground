@@ -1,10 +1,14 @@
 """The block library for custom boards, and the checks for a board's design."""
 
-from fastapi import APIRouter, Response, status
+from typing import Annotated
+
+from fastapi import APIRouter, Query, Response, status
+from pydantic import BaseModel
 
 from app.api.deps import AppSettings, CurrentUser
 from app.core.errors import AppError
 from app.custom_board.checks import BoardCheck, check_board
+from app.custom_board.kicad import parts as kicad_parts
 from app.custom_board.kicad.export import export_kicad
 from app.custom_board.kicad.fabricate import FabricationError, fabricate
 from app.custom_board.kicad.layout import BoardView, board_view
@@ -20,6 +24,73 @@ router = APIRouter(prefix="/custom-board", tags=["custom-board"])
 def blocks(_: CurrentUser) -> list[BlockDef]:
     """Every block, with its parts, ports, settings and the sources they come from."""
     return list(library().values())
+
+
+class LibrarySymbol(BaseModel):
+    lib_id: str
+    description: str
+    keywords: str
+    footprint: str  # the library's default, often empty
+    footprint_filters: str
+    pins: int
+    units: int
+    reference: str
+    datasheet: str
+
+
+class LibraryFootprint(BaseModel):
+    lib_id: str
+    description: str
+    pads: int
+    mounting: str
+
+
+class LibraryPin(BaseModel):
+    number: str
+    name: str
+    kind: str
+    unit: int
+
+
+SearchText = Annotated[str, Query(max_length=120)]
+
+
+@router.get("/library/symbols", response_model=list[LibrarySymbol])
+def search_symbols(_: CurrentUser, q: SearchText = "") -> list[LibrarySymbol]:
+    """Parts in KiCad's library, best matches first."""
+    return [LibrarySymbol(**vars(e)) for e in kicad_parts.search_symbols(q)]
+
+
+@router.get("/library/footprints", response_model=list[LibraryFootprint])
+def search_footprints(
+    _: CurrentUser,
+    q: SearchText = "",
+    filters: Annotated[str, Query(max_length=500)] = "",
+    pads: Annotated[int | None, Query(ge=1, le=2000)] = None,
+) -> list[LibraryFootprint]:
+    """Footprints, narrowed by a symbol's footprint filters and pin count when given."""
+    found = kicad_parts.search_footprints(q, filters, pads)
+    return [
+        LibraryFootprint(
+            lib_id=f.lib_id, description=f.description, pads=f.pads, mounting=f.mounting
+        )
+        for f in found
+    ]
+
+
+@router.get("/library/pins", response_model=list[LibraryPin])
+def symbol_pins(_: CurrentUser, symbol: Annotated[str, Query(max_length=200)]) -> list[LibraryPin]:
+    """A part's pins, to connect them. Fetches the symbol the first time it's asked for."""
+    if not kicad_parts.has_symbol(symbol):
+        raise AppError(
+            status.HTTP_404_NOT_FOUND, "not_found", f"{symbol} isn't in KiCad's library."
+        )
+    try:
+        return [LibraryPin(**vars(p)) for p in kicad_parts.symbol_pin_list(symbol)]
+    except kicad_parts.PartUnavailable as exc:
+        raise AppError(
+            status.HTTP_503_SERVICE_UNAVAILABLE, "library_unavailable", str(exc)
+        ) from exc
 
 
 @router.get("/starter", response_model=CustomBoard)

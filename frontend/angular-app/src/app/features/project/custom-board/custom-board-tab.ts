@@ -9,9 +9,11 @@ import { Icon } from '../../../shared/icon';
 import { Spinner } from '../../../shared/loading';
 import { ProjectStore } from '../project-store';
 import { BoardCanvas, Moved } from './board-canvas';
+import { PartPicker, PickedPart } from './part-picker';
 import {
   addBlock,
   addConnector,
+  addLibraryPart,
   addNet,
   connect,
   CONNECTORS,
@@ -19,6 +21,7 @@ import {
   End,
   freeEnds,
   newNetProblem,
+  PinMap,
   partsFor,
   removeInstance,
   renameNet,
@@ -36,7 +39,7 @@ const OUTLINE: CustomBoard['outline'] = { width_mm: 100, height_mm: 80, corner_r
 /** The Circuit tab of a project whose board is designed for it: blocks, connections, checks and the KiCad export. */
 @Component({
   selector: 'app-custom-board-tab',
-  imports: [BoardCanvas, Icon, Spinner, TranslatePipe],
+  imports: [BoardCanvas, Icon, PartPicker, Spinner, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (board(); as b) {
@@ -180,15 +183,20 @@ const OUTLINE: CustomBoard['outline'] = { width_mm: 100, height_mm: 80, corner_r
 
             <section class="panel" data-testid="cb-connectors">
               <div class="panel-title">
-                <h3>{{ 'Connectors' | t }}</h3>
+                <h3>{{ 'Parts and connectors' | t }}</h3>
                 @if (owner()) {
+                  <div class="tools">
+                  <button class="btn" type="button" data-testid="add-library-part" (click)="picking.set(!picking())">
+                    <app-icon name="search" [size]="14" /> {{ 'Add a part from KiCad’s library' | t }}</button>
                   <select class="add" data-testid="add-connector" [attr.aria-label]="'Add a connector' | t" (change)="addConnector($any($event.target))">
                     <option value="">{{ '+ Add a connector…' | t }}</option>
                     @for (c of connectors; track c.id) { <option [value]="c.id">{{ c.label | t: { count: c.count } }}</option> }
                   </select>
+                  </div>
                 }
               </div>
               <div class="panel-body">
+                @if (picking()) { <app-part-picker (picked)="addPart($event)" (cancel)="picking.set(false)" /> }
                 @for (part of b.parts ?? []; track part.instance_id) {
                   <div class="connector">
                     <span class="mono ref">{{ part.instance_id }}</span>
@@ -361,6 +369,10 @@ export class CustomBoardTab {
   protected readonly fabrication = computed(() => this.store.capabilities()?.fabrication ?? null);
   protected readonly message = signal<{ text: string; error: boolean } | null>(null);
   protected readonly mode = signal<'board' | 'design'>('board');
+  protected readonly picking = signal(false);
+  /** Pins of the parts on the board, by symbol, loaded once each. */
+  protected readonly pinMap = signal<PinMap>({});
+  private readonly loadingPins = new Set<string>();
   protected readonly layout = signal<BoardView | null>(null);
   protected readonly layoutError = signal<string | null>(null);
   protected readonly canvas = viewChild(BoardCanvas);
@@ -368,7 +380,7 @@ export class CustomBoardTab {
 
   protected readonly free = computed<End[]>(() => {
     const board = this.board();
-    return board ? freeEnds(board, this.defs()) : [];
+    return board ? freeEnds(board, this.defs(), this.pinMap()) : [];
   });
   protected readonly errorCount = computed(() => this.check()?.findings.filter((f) => f.severity === 'error').length ?? 0);
   protected readonly findings = computed(() =>
@@ -448,12 +460,22 @@ export class CustomBoardTab {
       if (!board) return;
       this.changed$.next(board);
       this.redraw$.next(board);
+      for (const part of board.parts ?? []) this.loadPins(part.symbol);
     });
   }
 
   private edit(change: (board: CustomBoard) => CustomBoard): void {
     this.message.set(null);
     this.store.patchSpec((spec) => (spec.custom_board ? { ...spec, custom_board: change(spec.custom_board) } : spec));
+  }
+
+  private loadPins(symbol: string): void {
+    if (this.loadingPins.has(symbol)) return;
+    this.loadingPins.add(symbol);
+    firstValueFrom(this.api.pins(symbol)).then(
+      (pins) => this.pinMap.update((m) => ({ ...m, [symbol]: pins })),
+      () => this.loadingPins.delete(symbol),
+    );
   }
 
   // ---- Layout
@@ -497,8 +519,17 @@ export class CustomBoardTab {
 
   protected endLabel(end: End): string {
     const blk = this.board()?.blocks?.find((b) => b.instance_id === end.instance_id);
-    const name = blk ? blk.label || blk.instance_id : end.instance_id;
-    return `${name} · ${blk ? end.port : 'pin ' + end.port}`;
+    if (blk) return `${blk.label || blk.instance_id} · ${end.port}`;
+    const part = this.board()?.parts?.find((p) => p.instance_id === end.instance_id);
+    const pin = part ? this.pinMap()[part.symbol]?.find((p) => p.number === end.port) : undefined;
+    // Generic names ("Pin_1") and none ("~") add nothing to the number.
+    const named = pin && pin.name && pin.name !== '~' && pin.name !== pin.number && !/^pin_?\d+$/i.test(pin.name) ? ` ${pin.name}` : '';
+    return `${end.instance_id} · pin ${end.port}${named}`;
+  }
+
+  protected addPart(part: PickedPart): void {
+    this.picking.set(false);
+    this.edit((b) => addLibraryPart(b, part));
   }
 
   protected badgeOf(f: BoardFinding): string {

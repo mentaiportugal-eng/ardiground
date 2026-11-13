@@ -3,7 +3,10 @@ import { BlockDef, CustomBoard } from '../../../core/api';
 import {
   addBlock,
   addConnector,
+  addLibraryPart,
   addNet,
+  allEnds,
+  nextDesignator,
   connectorPins,
   CONNECTORS,
   disconnect,
@@ -83,5 +86,17 @@ describe('custom board editing', () => {
     expect(newNetProblem(board, 'LED', a, b)).toContain('already');
     expect(renameNet(board, 'LED', 'bad name').nets![0].name).toBe('LED');
     expect(renameNet(board, 'LED', 'STATUS').nets![0].name).toBe('STATUS');
+  });
+
+  it('numbers library parts by their reference prefix and lists their pins', () => {
+    let board = addLibraryPart(empty(), { symbol: 'Device:R', footprint: 'Resistor_SMD:R_0603_1608Metric', value: '10k', reference: 'R' });
+    board = addLibraryPart(board, { symbol: 'Device:R', footprint: 'Resistor_SMD:R_0603_1608Metric', value: '', reference: 'R' });
+    expect(board.parts!.map((p) => [p.instance_id, p.value])).toEqual([
+      ['R1', '10k'],
+      ['R2', 'R'],
+    ]);
+    expect(nextDesignator(board, 'R')).toBe('R3');
+    const pins = { 'Device:R': [{ number: '1', name: '~' }, { number: '2', name: '~' }] };
+    expect(allEnds(board, DEFS, pins).map((e) => `${e.instance_id}.${e.port}`)).toEqual(['R1.1', 'R1.2', 'R2.1', 'R2.2']);
   });
 });

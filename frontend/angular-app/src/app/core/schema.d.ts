@@ -538,6 +538,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/custom-board/library/footprints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Footprints
+         * @description Footprints, narrowed by a symbol's footprint filters and pin count when given.
+         */
+        get: operations["search_footprints_api_v1_custom_board_library_footprints_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/custom-board/library/pins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Symbol Pins
+         * @description A part's pins, to connect them. Fetches the symbol the first time it's asked for.
+         */
+        get: operations["symbol_pins_api_v1_custom_board_library_pins_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/custom-board/library/symbols": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Symbols
+         * @description Parts in KiCad's library, best matches first.
+         */
+        get: operations["search_symbols_api_v1_custom_board_library_symbols_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/custom-board/starter": {
         parameters: {
             query?: never;
@@ -3496,6 +3556,17 @@ export interface components {
             /** Version */
             version?: string | null;
         };
+        /** LibraryFootprint */
+        LibraryFootprint: {
+            /** Description */
+            description: string;
+            /** Lib Id */
+            lib_id: string;
+            /** Mounting */
+            mounting: string;
+            /** Pads */
+            pads: number;
+        };
         /** LibraryInfo */
         LibraryInfo: {
             /** Architectures */
@@ -3521,6 +3592,17 @@ export interface components {
             /** Website */
             website: string | null;
         };
+        /** LibraryPin */
+        LibraryPin: {
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Number */
+            number: string;
+            /** Unit */
+            unit: number;
+        };
         /**
          * LibraryResolution
          * @description The library and everything it needs, each at an exact version, ready to add.
@@ -3540,6 +3622,27 @@ export interface components {
             libraries: components["schemas"]["LibraryInfo"][];
             /** Reason */
             reason?: string | null;
+        };
+        /** LibrarySymbol */
+        LibrarySymbol: {
+            /** Datasheet */
+            datasheet: string;
+            /** Description */
+            description: string;
+            /** Footprint */
+            footprint: string;
+            /** Footprint Filters */
+            footprint_filters: string;
+            /** Keywords */
+            keywords: string;
+            /** Lib Id */
+            lib_id: string;
+            /** Pins */
+            pins: number;
+            /** Reference */
+            reference: string;
+            /** Units */
+            units: number;
         };
         /** Limits */
         Limits: {
@@ -5946,6 +6049,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BoardView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_footprints_api_v1_custom_board_library_footprints_get: {
+        parameters: {
+            query?: {
+                q?: string;
+                filters?: string;
+                pads?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                ardiground_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryFootprint"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    symbol_pins_api_v1_custom_board_library_pins_get: {
+        parameters: {
+            query: {
+                symbol: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                ardiground_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryPin"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_symbols_api_v1_custom_board_library_symbols_get: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                ardiground_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibrarySymbol"][];
                 };
             };
             /** @description Validation Error */

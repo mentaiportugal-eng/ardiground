@@ -6,6 +6,7 @@ an input pin without any output pin on them (a rail made by an inductor, or grou
 connector) get a PWR_FLAG, as KiCad's electrical rules check expects.
 """
 
+import re
 import uuid
 from dataclasses import dataclass
 
@@ -32,25 +33,53 @@ class Pin:
     y: float
     angle: int  # direction from the pin's end towards the body
     kind: str
+    unit: int = 0  # 0: drawn on every unit
 
 
-def pins_of(lib_id: str) -> list[Pin]:
+def _drawings(lib_id: str) -> list[tuple[int, list[Expr]]]:
+    """Each drawing of body style 1 with its unit (0 for every unit). Body style 2, KiCad's
+    alternative "De Morgan" drawing, is left out."""
+    base = str(symbol(lib_id)[1])
     found = []
     for unit in children(symbol(lib_id), "symbol"):
-        for pin in children(unit, "pin"):
+        match = re.fullmatch(re.escape(base) + r"_(\d+)_(\d+)", str(unit[1]))
+        if match and match.group(2) in ("0", "1"):
+            found.append((int(match.group(1)), unit))
+    return found
+
+
+def units_of(lib_id: str) -> list[int]:
+    """The symbol's units: [1] for most parts, [1, 2, 3] for a dual op-amp with its power."""
+    return sorted({u for u, _ in _drawings(lib_id) if u > 0}) or [1]
+
+
+def pins_of(lib_id: str, unit: int | None = None) -> list[Pin]:
+    """The pins, or one unit's: its own and, on unit 1, those shared by every unit."""
+    found = []
+    for number_of_unit, drawing in _drawings(lib_id):
+        if unit is not None and number_of_unit != unit and not (number_of_unit == 0 and unit == 1):
+            continue
+        for pin in children(drawing, "pin"):
             at, number = child(pin, "at"), child(pin, "number")
             if at is None or number is None:
                 continue
             found.append(
-                Pin(str(number[1]), real(at[1]), real(at[2]), int(real(at[3])), str(pin[1]))
+                Pin(
+                    str(number[1]),
+                    real(at[1]),
+                    real(at[2]),
+                    int(real(at[3])),
+                    str(pin[1]),
+                    number_of_unit,
+                )
             )
     return found
 
 
-def extent(lib_id: str) -> tuple[float, float, float, float]:
+def extent(lib_id: str, unit: int | None = None) -> tuple[float, float, float, float]:
     """(left, top, right, bottom) in sheet direction, from pins and drawn points."""
     xs, ys = [0.0], [0.0]
-    for p in pins_of(lib_id):
+    for p in pins_of(lib_id, unit):
         xs.append(p.x)
         ys.append(p.y)
 
@@ -62,8 +91,10 @@ def extent(lib_id: str) -> tuple[float, float, float, float]:
             for e in expr:
                 walk(e)
 
-    for unit in children(symbol(lib_id), "symbol"):
-        for item in unit:
+    for number_of_unit, drawing in _drawings(lib_id):
+        if unit is not None and number_of_unit not in (0, unit):
+            continue
+        for item in drawing:
             if head(item) != "pin":
                 walk(item)
     return min(xs), -max(ys), max(xs), -min(ys)
@@ -128,10 +159,11 @@ class Placed:
     x: float
     y: float
     uuid: str
+    unit: int = 1
 
 
 def layout(netlist: Netlist) -> list[Placed]:
-    """Columns of symbols, one per block, left to right."""
+    """Columns of symbols, one per block, left to right; each unit of a part placed in turn."""
     placed: list[Placed] = []
     column_x = 30.48
     for group in netlist.groups:
@@ -141,12 +173,15 @@ def layout(netlist: Netlist) -> list[Placed]:
         widest = 0.0
         y = 40.64
         for component in members:
-            left, top, right, bottom = extent(component.symbol)
-            x = _snap(column_x - left + 15.24)
-            y = _snap(y - top)
-            placed.append(Placed(component, x, y, stable_uuid("symbol", component.ref)))
-            y += bottom + 12.7
-            widest = max(widest, right - left)
+            for unit in units_of(component.symbol):
+                left, top, right, bottom = extent(component.symbol, unit)
+                x = _snap(column_x - left + 15.24)
+                y = _snap(y - top)
+                # Unit 1 keeps the plain id: the PCB footprint links to it.
+                key = component.ref if unit == 1 else f"{component.ref}:{unit}"
+                placed.append(Placed(component, x, y, stable_uuid("symbol", key), unit))
+                y += bottom + 12.7
+                widest = max(widest, right - left)
         column_x = _snap(column_x + widest + 60.96)
     return placed
 
@@ -173,7 +208,7 @@ def write_schematic(netlist: Netlist, project: str) -> tuple[str, dict[str, str]
 
     for p in placed:
         c = p.component
-        for pin in pins_of(c.symbol):
+        for pin in pins_of(c.symbol, p.unit):
             point = pin_point(p, pin)
             net = c.pins.get(pin.number)
             if net is None:
@@ -182,14 +217,14 @@ def write_schematic(netlist: Netlist, project: str) -> tuple[str, dict[str, str]
                         [
                             Sym("no_connect"),
                             [Sym("at"), num(point[0]), num(point[1])],
-                            [Sym("uuid"), stable_uuid("nc", c.ref, pin.number)],
+                            [Sym("uuid"), stable_uuid("nc", c.ref, str(p.unit), pin.number)],
                         ]
                     )
                 continue
             driven.setdefault(net, set()).add(pin.kind)
             connect(net, point, pin.angle, f"{c.ref}.{pin.number}")
 
-        left, top, _, bottom = extent(c.symbol)
+        left, top, _, bottom = extent(c.symbol, p.unit)
         properties = [
             _property("Reference", c.ref, p.x + left, p.y + top - 2.54, False),
             _property("Value", c.value, p.x + left, p.y + bottom + 2.54, False),
@@ -199,14 +234,14 @@ def write_schematic(netlist: Netlist, project: str) -> tuple[str, dict[str, str]
         ]
         pin_rows: list[Expr] = [
             [Sym("pin"), number, [Sym("uuid"), stable_uuid("pin", c.ref, number)]]
-            for number in sorted({pin.number for pin in pins_of(c.symbol)})
+            for number in sorted({pin.number for pin in pins_of(c.symbol, p.unit)})
         ]
         items.append(
             [
                 Sym("symbol"),
                 [Sym("lib_id"), c.symbol],
                 [Sym("at"), num(p.x), num(p.y), num(0)],
-                [Sym("unit"), Sym("1")],
+                [Sym("unit"), Sym(str(p.unit))],
                 [Sym("exclude_from_sim"), Sym("no")],
                 [Sym("in_bom"), Sym("yes")],
                 [Sym("on_board"), Sym("yes")],
@@ -223,7 +258,7 @@ def write_schematic(netlist: Netlist, project: str) -> tuple[str, dict[str, str]
                             Sym("path"),
                             f"/{root}",
                             [Sym("reference"), c.ref],
-                            [Sym("unit"), Sym("1")],
+                            [Sym("unit"), Sym(str(p.unit))],
                         ],
                     ],
                 ],
@@ -279,4 +314,4 @@ def write_schematic(netlist: Netlist, project: str) -> tuple[str, dict[str, str]
         *items,
         [Sym("sheet_instances"), [Sym("path"), "/", [Sym("page"), "1"]]],
     ]
-    return dump(document) + "\n", {p.component.ref: p.uuid for p in placed}
+    return dump(document) + "\n", {p.component.ref: p.uuid for p in placed if p.unit == 1}

@@ -48,14 +48,19 @@ export function connectorPins(symbol: string): string[] {
   return match ? Array.from({ length: Number(match[1]) }, (_, i) => String(i + 1)) : [];
 }
 
-/** Every end on the board, in block and connector order. */
-export function allEnds(board: CustomBoard, defs: Record<string, BlockDef>): End[] {
+/** Pin numbers of library parts, by symbol, as the server lists them. */
+export type PinMap = Record<string, { number: string; name: string }[]>;
+
+/** Every end on the board, in block and part order. A part's pins come from its symbol,
+ * or for a connector not yet looked up, from its name. */
+export function allEnds(board: CustomBoard, defs: Record<string, BlockDef>, pins: PinMap = {}): End[] {
   const ends: End[] = [];
   for (const block of board.blocks ?? []) {
     for (const port of defs[block.block]?.ports ?? []) ends.push({ instance_id: block.instance_id, port: port.name });
   }
   for (const part of board.parts ?? []) {
-    for (const pin of connectorPins(part.symbol)) ends.push({ instance_id: part.instance_id, port: pin });
+    const numbers = pins[part.symbol]?.map((p) => p.number) ?? connectorPins(part.symbol);
+    for (const pin of numbers) ends.push({ instance_id: part.instance_id, port: pin });
   }
   return ends;
 }
@@ -64,8 +69,8 @@ export function netOf(board: CustomBoard, end: End): string | null {
   return (board.nets ?? []).find((n) => n.members.some((m) => sameEnd(m, end)))?.name ?? null;
 }
 
-export function freeEnds(board: CustomBoard, defs: Record<string, BlockDef>): End[] {
-  return allEnds(board, defs).filter((end) => netOf(board, end) === null);
+export function freeEnds(board: CustomBoard, defs: Record<string, BlockDef>, pins: PinMap = {}): End[] {
+  return allEnds(board, defs, pins).filter((end) => netOf(board, end) === null);
 }
 
 /** An id not yet used by a block or part: the base, then base2, base3… */
@@ -90,11 +95,27 @@ export function addBlock(board: CustomBoard, def: BlockDef): CustomBoard {
   return next;
 }
 
-export function addConnector(board: CustomBoard, kind: (typeof CONNECTORS)[number]): CustomBoard {
+/** The next free designator for a prefix: R1, R2… */
+export function nextDesignator(board: CustomBoard, prefix: string): string {
+  const clean = prefix.replace(/[^A-Za-z]/g, '').toUpperCase() || 'U';
   const taken = new Set([...(board.blocks ?? []), ...(board.parts ?? [])].map((x) => x.instance_id));
   let n = 1;
-  while (taken.has(`J${n}`)) n++;
-  const instance_id = `J${n}`;
+  while (taken.has(`${clean}${n}`)) n++;
+  return `${clean}${n}`;
+}
+
+/** Places a part from KiCad's library on the board. */
+export function addLibraryPart(
+  board: CustomBoard,
+  part: { symbol: string; footprint: string; value: string; reference: string },
+): CustomBoard {
+  const instance_id = nextDesignator(board, part.reference);
+  const value = part.value.trim() || part.symbol.split(':')[1];
+  return { ...board, parts: [...(board.parts ?? []), { instance_id, symbol: part.symbol, footprint: part.footprint, value }] };
+}
+
+export function addConnector(board: CustomBoard, kind: (typeof CONNECTORS)[number]): CustomBoard {
+  const instance_id = nextDesignator(board, 'J');
   return { ...board, parts: [...(board.parts ?? []), { instance_id, symbol: kind.symbol, footprint: kind.footprint, value: kind.label.replace('{count}', String(kind.count)) }] };
 }
 

@@ -24,7 +24,7 @@ from app.custom_board.kicad.netlist import ExportError, expand
 from app.custom_board.kicad.sexpr import Expr, Sym, child, children, dump, head, parse
 from app.custom_board.library import library
 from app.schemas.project_spec import CustomBoard
-from tests.test_custom_board_checks import _mcu_on_3v3, board
+from tests.test_custom_board_checks import _mcu_on_3v3, board, end
 
 Files = dict[str, str]
 
@@ -95,7 +95,16 @@ def _schematic_connections(text: str) -> tuple[dict[tuple[str, str], str], set[t
         assert lib_id is not None and at is not None
         ref = prop(placed, "Reference")
         x, y = float(at[1]), float(at[2])
+        unit_no = int(str((child(placed, "unit") or [None, "1"])[1]))
+        base = str(lib_id[1]).split(":", 1)[1]
         for unit in children(library_symbols[str(lib_id[1])], "symbol"):
+            drawn_unit, style = (int(v) for v in str(unit[1])[len(base) + 1 :].split("_"))
+            if (
+                style not in (0, 1)
+                or drawn_unit not in (unit_no, 0)
+                or (drawn_unit == 0 and unit_no != 1)
+            ):
+                continue
             for pin in children(unit, "pin"):
                 assert not any(head(e) == "hide" or e == Sym("hide") for e in pin), (ref, pin)
                 pin_at, number = child(pin, "at"), child(pin, "number")
@@ -215,8 +224,8 @@ def test_a_board_with_errors_is_not_exported() -> None:
 @pytest.mark.parametrize(
     ("change", "words"),
     [
-        (lambda b: b["parts"][0].update(symbol="Device:R"), "symbol Device:R"),
-        (lambda b: b["parts"][0].update(footprint="Resistor_SMD:R_0603_1608Metric"), "footprint"),
+        (lambda b: b["parts"][0].update(symbol="Device:NoSuchPart"), "symbol Device:NoSuchPart"),
+        (lambda b: b["parts"][0].update(footprint="Resistor_SMD:R_9999"), "footprint"),
         (
             lambda b: b["nets"][0]["members"].__setitem__(0, {"instance_id": "J1", "port": "7"}),
             "no pin 7",
@@ -435,3 +444,88 @@ def test_the_board_view_matches_the_pcb(authed: TestClient) -> None:
         assert (float(at[1]) - ORIGIN[0], float(at[2]) - ORIGIN[1]) == pytest.approx(
             (part["x"], part["y"]), abs=1e-3
         )
+
+
+# ---- Any KiCad part
+
+
+def with_library_parts() -> dict[str, Any]:
+    """The reference board plus parts from KiCad's library outside any block: a dual op-amp
+    (three units, one unused) buffering a divider into an analog pin, an LED with its
+    resistor, and a D-sub connector."""
+    document = board()
+
+    def part(instance_id: str, symbol: str, footprint: str, value: str) -> None:
+        document["parts"].append(
+            {"instance_id": instance_id, "symbol": symbol, "footprint": footprint, "value": value}
+        )
+
+    part("AMP1", "Amplifier_Operational:LM358", "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm", "LM358")
+    part("R1", "Device:R", "Resistor_SMD:R_0603_1608Metric", "10k")
+    part("R2", "Device:R", "Resistor_SMD:R_0603_1608Metric", "10k")
+    part("R3", "Device:R", "Resistor_SMD:R_0603_1608Metric", "1k")
+    part("D1", "Device:LED", "LED_SMD:LED_0603_1608Metric", "green")
+    part(
+        "J9",
+        "Connector:DE9_Receptacle",
+        "Connector_Dsub:DSUB-9_Female_Horizontal_P2.77x2.84mm_EdgePinOffset9.40mm",
+        "RS-232",
+    )
+    nets = {n["name"]: n["members"] for n in document["nets"]}
+    nets["+5V"] += [end("AMP1", "8"), end("R1", "1")]
+    nets["GND"] += [end("AMP1", "4"), end("R2", "2"), end("D1", "1"), end("J9", "5")]
+    document["nets"] += [
+        {"name": "DIV", "members": [end("R1", "2"), end("R2", "1"), end("AMP1", "3")]},
+        {"name": "SENSE", "members": [end("AMP1", "1"), end("AMP1", "2"), end("mcu", "ADC6")]},
+        {"name": "LED_DRIVE", "members": [end("mcu", "PB5"), end("R3", "1")]},
+        {"name": "LED_A", "members": [end("R3", "2"), end("D1", "2")]},
+        {"name": "RXD", "members": [end("J9", "2"), end("mcu", "PD0")]},
+        {"name": "TXD", "members": [end("J9", "3"), end("mcu", "PD1")]},
+    ]
+    return document
+
+
+def test_library_parts_are_drawn_with_every_unit() -> None:
+    files = exported(with_library_parts())
+    sch = parse(files["board.kicad_sch"])
+    units = sorted(
+        str(child(s, "unit")[1])  # type: ignore[index]
+        for s in children(sch, "symbol")
+        if prop(s, "Reference") == "U4"
+    )
+    assert units == ["1", "2", "3"]  # the LM358: two amplifiers and its power unit
+    connected, _ = _schematic_connections(files["board.kicad_sch"])
+    assert connected[("U4", "8")] == "+5V" and connected[("U4", "3")] == "DIV"
+
+
+@pytest.mark.skipif(_kicad_cli() is None, reason="KiCad isn't installed")
+def test_kicad_accepts_library_parts(tmp_path: Path) -> None:
+    cli = _kicad_cli()
+    assert cli is not None
+    for name, text in exported(with_library_parts()).items():
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    erc = subprocess.run(  # noqa: S603
+        [cli, "sch", "erc", "--severity-error", "--exit-code-violations",
+         "-o", str(tmp_path / "erc.rpt"), str(tmp_path / "board.kicad_sch")],
+        capture_output=True, text=True, check=False,
+    )  # fmt: skip
+    assert erc.returncode == 0, (tmp_path / "erc.rpt").read_text(encoding="utf-8")
+    report = kicad_drc(cli, tmp_path / "board.kicad_pcb")
+    assert [v for v in report["violations"] if v["severity"] == "error"] == []
+    assert report["schematic_parity"] == []
+
+
+def test_the_library_can_be_searched(authed: TestClient) -> None:
+    found = authed.get("/api/v1/custom-board/library/symbols", params={"q": "10k resistor"}).json()
+    assert found[0]["lib_id"] == "Device:R" and found[0]["footprint_filters"] == "R_*"
+    footprints = authed.get(
+        "/api/v1/custom-board/library/footprints", params={"filters": "R_*", "pads": 2, "q": "0603"}
+    ).json()
+    assert "Resistor_SMD:R_0603_1608Metric" in [f["lib_id"] for f in footprints]
+    pins = authed.get(
+        "/api/v1/custom-board/library/pins", params={"symbol": "Amplifier_Operational:LM358"}
+    ).json()
+    assert {p["number"] for p in pins} == {str(n) for n in range(1, 9)}
+    assert {p["unit"] for p in pins} == {1, 2, 3}
+    missing = authed.get("/api/v1/custom-board/library/pins", params={"symbol": "Device:Nope"})
+    assert missing.status_code == 404

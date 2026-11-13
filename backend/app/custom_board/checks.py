@@ -318,5 +318,16 @@ def check_board(board: CustomBoard) -> BoardCheck:
             )
         )
 
+    # Parts from KiCad's library carry no datasheet limits here, so nothing about them is
+    # checked. Connectors have nothing to check.
+    unchecked = [p.instance_id for p in board.parts if not p.symbol.startswith("Connector")]
+    if unchecked:
+        b.add(
+            "unknown",
+            "unchecked_parts",
+            f"{', '.join(unchecked)} come from KiCad's library, outside any block, so their "
+            "voltages, currents and values aren't checked. Check them against their datasheets.",
+        )
+
     ok = not any(f.severity == "error" for f in b.findings)
     return BoardCheck(ok=ok, findings=b.findings, rails=rails)
