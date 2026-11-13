@@ -500,4 +500,11 @@ PT_PT = {
     'Make factory files': 'Gerar ficheiros de fabrico',
     'Factory files aren’t available on this server:': 'Os ficheiros de fabrico não estão disponíveis neste servidor:',
     'Routed and checked. The zip has the Gerbers, drill and pick-and-place files for your PCB maker, and the routed KiCad project. Review the placement before ordering.': 'Encaminhada e verificada. O zip tem os ficheiros Gerber, de furação e de montagem (pick-and-place) para o fabricante da sua PCB, e o projeto KiCad encaminhado. Reveja o posicionamento antes de encomendar.',
+    'Board layout. Drag parts to place them; R turns the selected part; arrow keys nudge it.': 'Disposição da placa. Arraste as peças para as posicionar; R roda a peça selecionada; as setas deslocam-na.',
+    'Layout': 'Disposição',
+    'Turn': 'Rodar',
+    'Reset layout': 'Repor disposição',
+    'Drag parts to place them. Select one, then R turns it and the arrow keys nudge it (Shift for bigger steps). Dashed lines are connections still to route; yellow ones carry supply current. Red marks parts that overlap or leave the board.': 'Arraste as peças para as posicionar. Selecione uma e use R para a rodar e as setas para a deslocar (Shift para passos maiores). As linhas tracejadas são ligações ainda por encaminhar; as amarelas levam corrente de alimentação. O vermelho assinala peças que se sobrepõem ou saem da placa.',
+    '{placed} of {total} parts placed by you; the rest are placed automatically around them.': '{placed} de {total} peças posicionadas por si; as restantes são posicionadas automaticamente à volta delas.',
+    'Drawing the board…': 'A desenhar a placa…',
 }

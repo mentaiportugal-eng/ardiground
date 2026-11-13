@@ -39,7 +39,10 @@
 - [x] KiCad export: project, schematic, placed PCB, BOM (2026-11-12; not yet opened in KiCad)
 - [x] Install KiCad, run `test_kicad_finds_no_errors` (ERC, DRC with schematic parity) and fix what it finds (2026-11-13)
 - [x] Factory ZIP: autorouting (Freerouting), ground planes, DRC with schematic parity, Gerber, drill, pick-and-place (2026-11-13)
-- [ ] Placement that follows each block's layout notes (switching regulator loop, decoupling at pins, connectors on the edge)
+- [x] Board builder stage 1: board view, drag, turn and nudge parts, placement saved and used by the export and factory files (2026-11-13)
+- [ ] Board builder stage 2: any KiCad part (search, place, connect pins; fetched and cached on first use)
+- [ ] Board builder stage 3: show the routed tracks and ground plane in the board view
+- [ ] Automatic placement that follows each block's layout notes (switching regulator loop, decoupling at pins, connectors on the edge)
 - [ ] Import a board routed by hand in KiCad, check it against the spec, and make factory files from it
 - [ ] Run fabrication as a background job with progress (it takes about a minute)
 - [x] Firmware for bare chips: pin header from nets, compile profile per MCU block (2026-11-12)

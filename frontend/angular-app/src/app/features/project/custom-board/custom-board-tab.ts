@@ -1,13 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, debounceTime, firstValueFrom, of, Subject, switchMap } from 'rxjs';
-import { apiErrorMessage, BlockDef, BoardCheck, BoardFinding, CustomBoard, CustomBoardApi, ParameterDef } from '../../../core/api';
+import { apiErrorMessage, BlockDef, BoardCheck, BoardFinding, BoardView, CustomBoard, CustomBoardApi, ParameterDef } from '../../../core/api';
 import { saveBlob } from '../../../core/files';
 import { TranslatePipe } from '../../../core/i18n';
 import { Icon } from '../../../shared/icon';
 import { Spinner } from '../../../shared/loading';
 import { ProjectStore } from '../project-store';
+import { BoardCanvas, Moved } from './board-canvas';
 import {
   addBlock,
   addConnector,
@@ -35,7 +36,7 @@ const OUTLINE: CustomBoard['outline'] = { width_mm: 100, height_mm: 80, corner_r
 /** The Circuit tab of a project whose board is designed for it: blocks, connections, checks and the KiCad export. */
 @Component({
   selector: 'app-custom-board-tab',
-  imports: [Icon, Spinner, TranslatePipe],
+  imports: [BoardCanvas, Icon, Spinner, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (board(); as b) {
@@ -68,8 +69,45 @@ const OUTLINE: CustomBoard['outline'] = { width_mm: 100, height_mm: 80, corner_r
         }
         @if (message(); as m) { <p class="banner" data-testid="cb-message" [class.banner-error]="m.error" [class.banner-info]="!m.error" role="status">{{ m.text | t }}</p> }
 
+        <div class="modes" role="tablist" [attr.aria-label]="'Custom board view' | t">
+          <button type="button" role="tab" data-testid="mode-board" [class.on]="mode() === 'board'" [attr.aria-selected]="mode() === 'board'" (click)="mode.set('board')">
+            <app-icon name="chip" [size]="14" /> {{ 'Board' | t }}</button>
+          <button type="button" role="tab" data-testid="mode-design" [class.on]="mode() === 'design'" [attr.aria-selected]="mode() === 'design'" (click)="mode.set('design')">
+            <app-icon name="doc" [size]="14" /> {{ 'Design' | t }}</button>
+        </div>
+
         <div class="grid">
           <div class="main">
+          @if (mode() === 'board') {
+            <section class="panel builder" data-testid="cb-builder">
+              <div class="panel-title">
+                <h3>{{ 'Layout' | t }}</h3>
+                @if (owner()) {
+                  <div class="tools">
+                    <button class="btn" type="button" data-testid="rotate-part" [disabled]="!canvas()?.selected()" (click)="canvas()?.rotateSelected()">
+                      <app-icon name="restart" [size]="14" /> {{ 'Turn' | t }}</button>
+                    <button class="btn" type="button" data-testid="unpin-part" [disabled]="!canvas()?.selected() || !isPinned(canvas()?.selected())" (click)="unpin(canvas()?.selected())">
+                      {{ 'Place automatically' | t }}</button>
+                    <button class="btn" type="button" data-testid="reset-layout" [disabled]="!pinnedCount()" (click)="resetLayout()">
+                      {{ 'Reset layout' | t }}</button>
+                  </div>
+                }
+              </div>
+              <div class="panel-body">
+                @if (layout(); as v) {
+                  <app-board-canvas [view]="v" (moved)="place($event)" />
+                  <p class="small faint legend">
+                    {{ 'Drag parts to place them. Select one, then R turns it and the arrow keys nudge it (Shift for bigger steps). Dashed lines are connections still to route; yellow ones carry supply current. Red marks parts that overlap or leave the board.' | t }}
+                  </p>
+                  <p class="small muted">{{ '{placed} of {total} parts placed by you; the rest are placed automatically around them.' | t: { placed: pinnedCount(), total: v.parts.length } }}</p>
+                } @else if (layoutError(); as e) {
+                  <p class="small">{{ e | t }}</p>
+                } @else {
+                  <p class="small muted"><app-spinner [size]="14" /> {{ 'Drawing the board…' | t }}</p>
+                }
+              </div>
+            </section>
+          } @else {
             <section class="panel" data-testid="cb-outline">
               <div class="panel-title"><h3>{{ 'Board' | t }}</h3></div>
               <div class="panel-body row">
@@ -217,6 +255,7 @@ const OUTLINE: CustomBoard['outline'] = { width_mm: 100, height_mm: 80, corner_r
                 </div>
               </details>
             </section>
+          }
           </div>
 
           <aside class="side">
@@ -260,6 +299,12 @@ const OUTLINE: CustomBoard['outline'] = { width_mm: 100, height_mm: 80, corner_r
     .cb { padding: 18px 22px 40px; }
     .top { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; justify-content: space-between; margin-bottom: 12px; }
     .top h2 { margin: 0 0 4px; }
+    .modes { display: inline-flex; gap: 4px; padding: 3px; margin-bottom: 12px; border: 1.5px solid var(--border); border-radius: var(--radius-pill); }
+    .modes button { display: inline-flex; gap: 6px; align-items: center; padding: 5px 14px; border: 0; border-radius: var(--radius-pill); background: none; color: var(--text-2); cursor: pointer; font: inherit; }
+    .modes button.on { background: var(--tangerine); color: var(--deep-space); font-weight: 600; }
+    .tools { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tools .btn { min-height: 30px; padding: 4px 10px; }
+    .legend { margin: 10px 0 4px; }
     .top p { margin: 0; max-width: 60ch; }
     .actions { display: flex; gap: 10px; align-items: center; }
     .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 380px); gap: 16px; align-items: start; }
@@ -315,6 +360,11 @@ export class CustomBoardTab {
   protected readonly fabricating = signal(false);
   protected readonly fabrication = computed(() => this.store.capabilities()?.fabrication ?? null);
   protected readonly message = signal<{ text: string; error: boolean } | null>(null);
+  protected readonly mode = signal<'board' | 'design'>('board');
+  protected readonly layout = signal<BoardView | null>(null);
+  protected readonly layoutError = signal<string | null>(null);
+  protected readonly canvas = viewChild(BoardCanvas);
+  protected readonly pinnedCount = computed(() => Object.keys(this.board()?.placement ?? {}).length);
 
   protected readonly free = computed<End[]>(() => {
     const board = this.board();
@@ -352,6 +402,7 @@ export class CustomBoardTab {
   });
 
   private readonly changed$ = new Subject<CustomBoard>();
+  private readonly redraw$ = new Subject<CustomBoard>();
 
   constructor() {
     firstValueFrom(this.api.blocks()).then(
@@ -377,15 +428,56 @@ export class CustomBoardTab {
           this.check.set(result);
         }
       });
+    this.redraw$
+      .pipe(
+        debounceTime(150),
+        switchMap((board) => this.api.layout(board).pipe(catchError((error) => of(apiErrorMessage(error))))),
+        takeUntilDestroyed(inject(DestroyRef)),
+      )
+      .subscribe((result) => {
+        if (typeof result === 'string') {
+          this.layoutError.set(result);
+        } else {
+          this.layoutError.set(null);
+          this.layout.set(result);
+          this.canvas()?.settle();
+        }
+      });
     effect(() => {
       const board = this.board();
-      if (board) this.changed$.next(board);
+      if (!board) return;
+      this.changed$.next(board);
+      this.redraw$.next(board);
     });
   }
 
   private edit(change: (board: CustomBoard) => CustomBoard): void {
     this.message.set(null);
     this.store.patchSpec((spec) => (spec.custom_board ? { ...spec, custom_board: change(spec.custom_board) } : spec));
+  }
+
+  // ---- Layout
+
+  protected place(moved: Moved): void {
+    const { key, x, y, rotation } = moved;
+    this.edit((b) => ({ ...b, placement: { ...(b.placement ?? {}), [key]: { x_mm: x, y_mm: y, rotation: rotation as 0 | 90 | 180 | 270 } } }));
+  }
+
+  protected isPinned(key: string | null | undefined): boolean {
+    return !!key && !!this.board()?.placement?.[key];
+  }
+
+  protected unpin(key: string | null | undefined): void {
+    if (!key) return;
+    this.edit((b) => {
+      const placement = { ...(b.placement ?? {}) };
+      delete placement[key];
+      return { ...b, placement };
+    });
+  }
+
+  protected resetLayout(): void {
+    this.edit((b) => ({ ...b, placement: {} }));
   }
 
   protected valuesFor(id: string): Record<string, number | boolean | string> {

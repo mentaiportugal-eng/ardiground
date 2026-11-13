@@ -8,13 +8,15 @@ the person arranges them.
 
 import json
 import math
+from collections.abc import Mapping
+from dataclasses import dataclass
 
 from app.custom_board.kicad import BOARD_VERSION, GENERATOR, GENERATOR_VERSION
 from app.custom_board.kicad.netlist import Netlist, pin_names, symbol_fields, unconnected_net
 from app.custom_board.kicad.parts import MOUNTING_HOLES, footprint
 from app.custom_board.kicad.schematic import stable_uuid
 from app.custom_board.kicad.sexpr import Expr, Sym, children, dump, head, num, real
-from app.schemas.project_spec import BoardOutline
+from app.schemas.project_spec import BoardOutline, PartPlacement
 
 ORIGIN = (100.0, 100.0)
 EDGE: list[Expr] = [Sym("stroke"), [Sym("width"), num(0.05)], [Sym("type"), Sym("default")]]
@@ -88,6 +90,100 @@ def _fresh_uuids(expr: Expr, key: str, counter: list[int]) -> Expr:
     return [_fresh_uuids(e, key, counter) for e in expr]
 
 
+def _turned(item: list[Expr], rotation: int) -> list[Expr]:
+    """KiCad stores pad and text angles on the board, not relative to the footprint, so a
+    turned footprint turns them too."""
+    turned: list[Expr] = []
+    for e in item:
+        if isinstance(e, list) and head(e) == "at" and len(e) >= 3:
+            angle = real(e[3]) if len(e) > 3 and not isinstance(e[3], list) else 0.0
+            e = [e[0], e[1], e[2], num((angle + rotation) % 360), *e[4:]]
+        turned.append(e)
+    return turned
+
+
+def rotate(px: float, py: float, rotation: int) -> tuple[float, float]:
+    """A footprint point turned as KiCad turns it: counter-clockwise on screen, y down."""
+    a = math.radians(rotation)
+    return px * math.cos(a) + py * math.sin(a), -px * math.sin(a) + py * math.cos(a)
+
+
+def turned_bounds(lib_id: str, rotation: int) -> tuple[float, float, float, float]:
+    left, top, right, bottom = bounds(lib_id)
+    corners = [rotate(x, y, rotation) for x in (left, right) for y in (top, bottom)]
+    xs, ys = [c[0] for c in corners], [c[1] for c in corners]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+@dataclass(frozen=True)
+class Placed:
+    """A part's origin from the board's top-left corner, in mm, and its turn."""
+
+    x: float
+    y: float
+    rotation: int
+    chosen: bool  # placed by the person, not automatically
+
+
+Box = tuple[float, float, float, float]
+
+
+def hole_positions(outline: BoardOutline) -> list[tuple[float, float]]:
+    """Mounting hole centres from the board's top-left corner."""
+    if outline.mounting_hole_mm is None:
+        return []
+    inset = max(4.0, outline.corner_radius_mm, outline.mounting_hole_mm)
+    w, h = outline.width_mm, outline.height_mm
+    return [(inset, inset), (w - inset, inset), (w - inset, h - inset), (inset, h - inset)]
+
+
+def _overlap(a: Box, b: Box) -> bool:
+    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+
+def place_parts(
+    netlist: Netlist, outline: BoardOutline, stored: Mapping[str, PartPlacement]
+) -> dict[str, Placed]:
+    """Every part's place: the person's where given, otherwise packed in rows from the
+    top-left, block by block, clear of placed parts and mounting holes."""
+    placed: dict[str, Placed] = {}
+    taken: list[Box] = []
+    hole = mounting_hole(outline)
+    if hole is not None:
+        hl, ht, hr, hb = bounds(hole)
+        taken += [(x + hl, y + ht, x + hr, y + hb) for x, y in hole_positions(outline)]
+    for c in netlist.components:
+        chosen = stored.get(c.key)
+        if chosen is None:
+            continue
+        left, top, right, bottom = turned_bounds(c.footprint, chosen.rotation)
+        placed[c.ref] = Placed(chosen.x_mm, chosen.y_mm, chosen.rotation, True)
+        taken.append(
+            (chosen.x_mm + left, chosen.y_mm + top, chosen.x_mm + right, chosen.y_mm + bottom)
+        )
+    margin = 3.0  # room for tracks between the edge and the first parts
+    x, y, row = margin, margin, 0.0
+    for group in netlist.groups:
+        for c in netlist.components:
+            if c.group != group or c.ref in placed:
+                continue
+            left, top, right, bottom = bounds(c.footprint)
+            width, height = right - left, bottom - top
+            for _ in range(5000):
+                if x + width > outline.width_mm - margin and x > margin:
+                    x, y, row = margin, y + row + GAP, 0.0
+                clash = next((t for t in taken if _overlap((x, y, x + width, y + height), t)), None)
+                if clash is None:
+                    break
+                x = clash[2] + GAP
+            placed[c.ref] = Placed(x - left, y - top, 0, False)
+            taken.append((x, y, x + width, y + height))
+            x += width + GAP
+            row = max(row, height)
+        x += GROUP_GAP
+    return placed
+
+
 def _place(
     lib_id: str,
     ref: str,
@@ -99,6 +195,7 @@ def _place(
     symbol_uuid: str | None,
     board_only: bool = False,
     fields: dict[str, str] | None = None,
+    rotation: int = 0,
 ) -> list[Expr]:
     """One footprint, placed. `fields` copies the symbol's extra fields, which KiCad's
     schematic parity check expects on the footprint too."""
@@ -123,6 +220,8 @@ def _place(
                 item = [*item, [Sym("net"), num(nets[net]), net]]
         elif name == "attr" and isinstance(item, list) and board_only:
             item = [*item, Sym("board_only")]
+        if rotation and name in ("pad", "property", "fp_text") and isinstance(item, list):
+            item = _turned(item, rotation)
         body.append(item)
     extra: list[Expr] = [
         [
@@ -152,7 +251,7 @@ def _place(
         lib_id,
         [Sym("layer"), "F.Cu"],
         [Sym("uuid"), stable_uuid("footprint", ref)],
-        [Sym("at"), num(x), num(y)],
+        [Sym("at"), num(x), num(y), *([num(rotation)] if rotation else [])],
         *link,
         *extra,
         *body,
@@ -215,7 +314,12 @@ def mounting_hole(outline: BoardOutline) -> str | None:
     raise ValueError(f"Mounting holes can be {sizes} mm across.")
 
 
-def write_pcb(netlist: Netlist, outline: BoardOutline, symbols: dict[str, str]) -> str:
+def write_pcb(
+    netlist: Netlist,
+    outline: BoardOutline,
+    symbols: dict[str, str],
+    placement: Mapping[str, PartPlacement] | None = None,
+) -> str:
     # Pads on no net carry the name KiCad derives for an unconnected pin, so the PCB
     # matches the schematic exactly.
     pads: dict[str, dict[str, str]] = {}
@@ -233,18 +337,12 @@ def write_pcb(netlist: Netlist, outline: BoardOutline, symbols: dict[str, str]) 
 
     hole = mounting_hole(outline)
     if hole is not None:
-        inset = max(4.0, outline.corner_radius_mm, outline.mounting_hole_mm or 0)
-        corners = [
-            (ox + inset, oy + inset),
-            (ox + outline.width_mm - inset, oy + inset),
-            (ox + outline.width_mm - inset, oy + outline.height_mm - inset),
-            (ox + inset, oy + outline.height_mm - inset),
-        ]
-        for i, (x, y) in enumerate(corners, start=1):
-            items.append(_place(hole, f"H{i}", "Mounting hole", x, y, nets, {}, None, True))
+        for i, (x, y) in enumerate(hole_positions(outline), start=1):
+            items.append(
+                _place(hole, f"H{i}", "Mounting hole", ox + x, oy + y, nets, {}, None, True)
+            )
 
-    margin = max(4.0, (outline.mounting_hole_mm or 0) * 2 + 4.0)
-    cursor_x, cursor_y, row_height = ox + margin, oy + margin, 0.0
+    where = place_parts(netlist, outline, placement or {})
     groups: list[Expr] = []
     notes: list[str] = []
     for group, label in netlist.groups.items():
@@ -253,30 +351,22 @@ def write_pcb(netlist: Netlist, outline: BoardOutline, symbols: dict[str, str]) 
             continue
         ids = []
         for c in members:
-            left, top, right, bottom = bounds(c.footprint)
-            if (
-                cursor_x + (right - left) > ox + outline.width_mm - margin
-                and cursor_x > ox + margin
-            ):
-                cursor_x, cursor_y, row_height = ox + margin, cursor_y + row_height + GAP, 0.0
-            x, y = cursor_x - left, cursor_y - top
+            spot = where[c.ref]
             items.append(
                 _place(
                     c.footprint,
                     c.ref,
                     c.value,
-                    x,
-                    y,
+                    ox + spot.x,
+                    oy + spot.y,
                     nets,
                     pads[c.ref],
                     symbols.get(c.ref),
                     fields=symbol_fields(c),
+                    rotation=spot.rotation,
                 )
             )
             ids.append(stable_uuid("footprint", c.ref))
-            cursor_x += right - left + GAP
-            row_height = max(row_height, bottom - top)
-        cursor_x += GROUP_GAP
         groups.append(
             [
                 Sym("group"),
@@ -329,6 +419,7 @@ def write_pcb(netlist: Netlist, outline: BoardOutline, symbols: dict[str, str]) 
 # produce as standard; supply nets get 0.5 mm tracks and larger vias.
 MIN_TRACK_MM = 0.15
 CLEARANCE_MM = 0.2
+EDGE_CLEARANCE_MM = 0.5  # copper to board edge, KiCad's default and common makers' minimum
 NET_CLASSES = [
     {
         "name": "Default",
@@ -357,7 +448,11 @@ def write_project(name: str, netlist: Netlist | None = None) -> str:
         "meta": {"filename": f"{name}.kicad_pro", "version": 1},
         "board": {
             "design_settings": {
-                "rules": {"min_track_width": MIN_TRACK_MM, "min_clearance": CLEARANCE_MM}
+                "rules": {
+                    "min_track_width": MIN_TRACK_MM,
+                    "min_clearance": CLEARANCE_MM,
+                    "min_copper_edge_clearance": EDGE_CLEARANCE_MM,
+                }
             }
         },
         "net_settings": {

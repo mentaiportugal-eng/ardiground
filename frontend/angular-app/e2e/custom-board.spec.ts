@@ -26,6 +26,29 @@ test('a custom board goes from the starter to a KiCad project', async ({ page },
   await page.getByTestId('start-custom-board').click();
   await expect(page.getByTestId('custom-board')).toBeVisible();
   await expect(page.getByTestId('cb-status')).toHaveText('No errors', { timeout: 20_000 });
+  // The board view: every part drawn on the board, placed automatically.
+  await expect(page.getByTestId('board-canvas')).toBeVisible();
+  await expect(page.locator('[data-part]')).toHaveCount(30);
+  await page.screenshot({ path: testInfo.outputPath('0-board.png'), fullPage: true });
+
+  // Drag the buck converter somewhere else, then turn it.
+  const box = (await page.locator('[data-part="buck/U1"] rect.pad').first().boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 150, box.y + box.height / 2 + 120, { steps: 6 });
+  await page.mouse.up();
+  await expect(page.locator('[data-part="buck/U1"]')).toHaveClass(/selected/);
+  await page.getByTestId('rotate-part').click({ timeout: 10_000 });
+  await expect(page.getByTestId('save-state')).toHaveText('Saved');
+  await expect
+    .poll(async () => {
+      const saved = await (await page.request.get(`/api/v1/projects/${project.id}`)).json();
+      return saved.spec.custom_board.placement?.['buck/U1']?.rotation;
+    })
+    .toBe(90);
+  await page.screenshot({ path: testInfo.outputPath('0-board-moved.png'), fullPage: true });
+
+  await page.getByTestId('mode-design').click();
   await expect(page.locator('[data-block]')).toHaveCount(4);
   // The parts left to choose are reported, not passed.
   await expect(page.getByTestId('cb-checks')).toContainText('choose a product');
@@ -71,6 +94,9 @@ test('a custom board goes from the starter to a KiCad project', async ({ page },
   // Saved with the project.
   await expect(page.getByTestId('save-state')).toHaveText('Saved');
   await page.reload();
+  // The board view opens first; the placement survived the reload.
+  await expect(page.locator('[data-part="buck/U1"]')).toHaveAttribute('transform', /rotate\(-90\)/);
+  await page.getByTestId('mode-design').click();
   await expect(page.locator('[data-net="RELAY1"]')).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('3-reloaded.png'), fullPage: true });
   expect(errors).toEqual([]);

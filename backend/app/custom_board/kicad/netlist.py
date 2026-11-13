@@ -28,6 +28,8 @@ class ExportError(ValueError):
 
 @dataclass
 class Component:
+    # Stable across renumbering: "<instance>/<block ref>", or a loose part's instance_id.
+    key: str
     ref: str
     symbol: str
     footprint: str
@@ -161,6 +163,7 @@ def expand(board: CustomBoard) -> Netlist:
             source = sources[part.cite.source]
             netlist.components.append(
                 Component(
+                    key=f"{instance.instance_id}/{part.ref}",
                     ref=designators.next(prefix.group(0) if prefix else "X"),
                     symbol=part.symbol,
                     footprint=part.footprint,
@@ -193,6 +196,7 @@ def expand(board: CustomBoard) -> Netlist:
             pins[pin_name] = name
         netlist.components.append(
             Component(
+                key=loose.instance_id,
                 ref=designators.next(default_prefix(loose.symbol)),
                 symbol=loose.symbol,
                 footprint=loose.footprint,

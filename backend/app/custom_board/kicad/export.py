@@ -71,7 +71,7 @@ def project_files(board: CustomBoard) -> Project:
     netlist = expand(board)
     schematic, symbols = write_schematic(netlist, NAME)
     try:
-        pcb = write_pcb(netlist, board.outline, symbols)
+        pcb = write_pcb(netlist, board.outline, symbols, board.placement)
     except ValueError as exc:
         raise ExportError(str(exc)) from exc
     rows = [

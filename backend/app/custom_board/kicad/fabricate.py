@@ -13,6 +13,7 @@ nothing of theirs is linked into Ardiground. See docs/INTEGRATIONS.md.
 
 import io
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -24,7 +25,8 @@ from pathlib import Path
 from app.core.config import Settings
 from app.custom_board.kicad.export import NAME, project_files
 from app.custom_board.kicad.netlist import ExportError
-from app.schemas.project_spec import CustomBoard
+from app.custom_board.kicad.pcb import CLEARANCE_MM, EDGE_CLEARANCE_MM, ORIGIN
+from app.schemas.project_spec import BoardOutline, CustomBoard
 
 BACKEND = Path(__file__).resolve().parents[3]
 GERBER_LAYERS = (
@@ -75,6 +77,43 @@ if not pcbnew.SaveBoard(path, board):
 
 class FabricationError(ValueError):
     """The board couldn't be made into factory files; the message says why."""
+
+
+def keep_off_edge(dsn: Path, outline: BoardOutline) -> None:
+    """Freerouting keeps only the track clearance from the board outline, but KiCad's rules
+    want EDGE_CLEARANCE_MM. So the outline the router sees is moved in by the difference:
+    the same rounded rectangle, smaller. KiCad still checks against the real edge."""
+    inset = EDGE_CLEARANCE_MM - CLEARANCE_MM
+    ox, oy = ORIGIN
+    left, top = ox + inset, oy + inset
+    right, bottom = ox + outline.width_mm - inset, oy + outline.height_mm - inset
+    r = max(outline.corner_radius_mm - inset, 0.0)
+    points: list[tuple[float, float]] = []
+    corners = (
+        (right - r, top + r, 90),
+        (left + r, top + r, 180),
+        (left + r, bottom - r, 270),
+        (right - r, bottom - r, 0),
+    )
+    for cx, cy, start in corners:
+        for step in range(9 if r else 1):
+            a = math.radians(start + step * 10) if r else 0.0
+            points.append((cx + r * math.cos(a), cy - r * math.sin(a)))
+    points.append(points[0])
+    # Specctra here: micrometres, y up.
+    path = "  ".join(f"{round(x * 1000)} {round(-y * 1000)}" for x, y in points)
+    text = dsn.read_text(encoding="utf-8")
+    start = text.find("(boundary")
+    if start < 0:
+        raise FabricationError("The board for the autorouter has no outline.")
+    depth, end = 0, start
+    for end in range(start, len(text)):
+        depth += {"(": 1, ")": -1}.get(text[end], 0)
+        if depth == 0:
+            break
+    dsn.write_text(
+        text[:start] + f"(boundary (path pcb 0  {path}))" + text[end + 1 :], encoding="utf-8"
+    )
 
 
 @dataclass(frozen=True)
@@ -166,6 +205,7 @@ def fabricate(board: CustomBoard, settings: Settings) -> Fabrication:
         (work / "from_ses.py").write_text(FROM_SES, encoding="utf-8")
 
         _run([tools.kicad_python, "to_dsn.py", pcb, dsn], work, timeout, "Preparing for routing")
+        keep_off_edge(dsn, board.outline)
         _run(
             [tools.java, "-jar", tools.freerouting, "-de", dsn, "-do", ses,
              "-mp", str(ROUTING_PASSES), "--gui.enabled=false"],

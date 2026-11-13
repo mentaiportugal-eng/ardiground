@@ -7,6 +7,7 @@ from app.core.errors import AppError
 from app.custom_board.checks import BoardCheck, check_board
 from app.custom_board.kicad.export import export_kicad
 from app.custom_board.kicad.fabricate import FabricationError, fabricate
+from app.custom_board.kicad.layout import BoardView, board_view
 from app.custom_board.kicad.netlist import ExportError
 from app.custom_board.library import BlockDef, library
 from app.custom_board.starter import starter_board
@@ -25,6 +26,17 @@ def blocks(_: CurrentUser) -> list[BlockDef]:
 def starter(_: CurrentUser) -> CustomBoard:
     """A working board to start a custom-board project from."""
     return starter_board()
+
+
+@router.post("/layout", response_model=BoardView)
+def layout(board: CustomBoard, _: CurrentUser) -> BoardView:
+    """The board as the builder draws it: every part's place, pads and silkscreen."""
+    try:
+        return board_view(board)
+    except (ExportError, ValueError) as exc:
+        raise AppError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "board_not_drawable", str(exc)
+        ) from exc
 
 
 @router.post("/check", response_model=BoardCheck)

@@ -326,3 +326,112 @@ def test_footprints_start_on_the_board_without_overlapping() -> None:
     for i, a in enumerate(boxes):
         for b in boxes[i + 1 :]:
             assert not (a[1] < b[3] and b[1] < a[3] and a[2] < b[4] and b[2] < a[4]), (a[0], b[0])
+
+
+# ---- Placement chosen by the person
+
+TURNED = {
+    "buck/U1": {"x_mm": 40.0, "y_mm": 30.0, "rotation": 90},
+    "mcu/U1": {"x_mm": 62.0, "y_mm": 52.0, "rotation": 270},
+    "power/D1": {"x_mm": 20.0, "y_mm": 60.0, "rotation": 180},
+}
+PAD_DUMP = """
+import sys, pcbnew
+board = pcbnew.LoadBoard(sys.argv[1])
+for fp in board.GetFootprints():
+    for pad in fp.Pads():
+        p = pad.GetPosition()
+        print(fp.GetReference(), pad.GetNumber(), pcbnew.ToMM(p.x), pcbnew.ToMM(p.y), sep="|")
+"""
+
+
+def test_chosen_places_and_turns_are_used() -> None:
+    from app.custom_board.kicad.pcb import ORIGIN
+
+    document = board()
+    document["placement"] = TURNED
+    pcb = parse(exported(document)["board.kicad_pcb"])
+    by_ref = {prop(fp, "Reference"): fp for fp in children(pcb, "footprint")}
+    at = child(by_ref["U1"], "at")  # the buck converter is U1
+    assert at == [Sym("at"), Sym("140"), Sym("130"), Sym("90")]
+    assert ORIGIN == (100.0, 100.0)
+
+
+@pytest.mark.skipif(_kicad_cli() is None, reason="KiCad isn't installed")
+def test_turned_pads_land_where_kicad_puts_them(tmp_path: Path) -> None:
+    """The board view draws pads with rotate(); KiCad must agree to the micrometre."""
+    from app.custom_board.kicad.pcb import ORIGIN, rotate
+
+    cli = _kicad_cli()
+    assert cli is not None
+    document = board()
+    document["placement"] = TURNED
+    files = exported(document)
+    for name, text in files.items():
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    (tmp_path / "pads.py").write_text(PAD_DUMP, encoding="utf-8")
+    python = Path(cli).parent / "python.exe"
+    out = subprocess.run(  # noqa: S603
+        [str(python), "pads.py", "board.kicad_pcb"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    # Thermal pads repeat one number at many positions, so compare lists per number.
+    kicad: dict[tuple[str, str], list[tuple[float, float]]] = {}
+    for line in out.splitlines():
+        r, n, x, y = line.split("|")
+        kicad.setdefault((r, n), []).append((float(x), float(y)))
+    pcb = parse(files["board.kicad_pcb"])
+    checked = 0
+    for fp in children(pcb, "footprint"):
+        ref, at = prop(fp, "Reference"), child(fp, "at")
+        assert at is not None
+        turn = int(float(at[3])) if len(at) > 3 else 0
+        if not turn:
+            continue
+        ours: dict[str, list[tuple[float, float]]] = {}
+        for pad in children(parts.footprint(str(fp[1])), "pad"):
+            pad_at = child(pad, "at")
+            assert pad_at is not None
+            dx, dy = rotate(float(pad_at[1]), float(pad_at[2]), turn)
+            ours.setdefault(str(pad[1]), []).append((float(at[1]) + dx, float(at[2]) + dy))
+        for number, points in ours.items():
+            got = [c for point in sorted(kicad[(ref, number)]) for c in point]
+            want = [c for point in sorted(points) for c in point]
+            assert got == pytest.approx(want, abs=1e-3), (ref, number)
+            checked += len(points)
+    assert checked > 40
+    report = kicad_drc(cli, tmp_path / "board.kicad_pcb")
+    assert [v for v in report["violations"] if v["severity"] == "error"] == []
+    assert report["schematic_parity"] == []
+    assert ORIGIN
+
+
+def test_the_board_view_matches_the_pcb(authed: TestClient) -> None:
+    from app.custom_board.kicad.pcb import ORIGIN
+
+    document = board()
+    document["placement"] = TURNED
+    response = authed.post("/api/v1/custom-board/layout", json=document)
+    assert response.status_code == 200, response.text
+    view = response.json()
+    parts_by_key = {p["key"]: p for p in view["parts"]}
+    buck = parts_by_key["buck/U1"]
+    assert (buck["x"], buck["y"], buck["rotation"], buck["chosen"]) == (40.0, 30.0, 90, True)
+    assert not parts_by_key["buck/C1"]["chosen"]
+    assert {p["net"] for p in buck["pads"]} >= {"+24V", "GND"}
+    assert view["holes"][0] == {"x": 4.0, "y": 4.0, "diameter": 3.2}
+    # Every part sits where the PCB file puts it.
+    pcb = parse(exported(document)["board.kicad_pcb"])
+    for fp in children(pcb, "footprint"):
+        ref = prop(fp, "Reference")
+        if ref.startswith("H"):
+            continue
+        at = child(fp, "at")
+        assert at is not None
+        part = next(p for p in view["parts"] if p["ref"] == ref)
+        assert (float(at[1]) - ORIGIN[0], float(at[2]) - ORIGIN[1]) == pytest.approx(
+            (part["x"], part["y"]), abs=1e-3
+        )

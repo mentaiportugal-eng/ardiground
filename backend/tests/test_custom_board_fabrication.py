@@ -59,7 +59,23 @@ def test_capabilities_report_fabrication(authed: TestClient) -> None:
 @pytest.mark.skipif(
     isinstance(find_tools(get_settings()), str), reason="KiCad, Java or Freerouting is missing"
 )
-@pytest.mark.parametrize("document", [board, with_signals], ids=["reference", "with-signals"])
+def placed_by_hand() -> dict[str, Any]:
+    """Parts turned and pushed towards the edges, as a person might place them."""
+    document = with_signals()
+    document["placement"] = {
+        "buck/U1": {"x_mm": 62.0, "y_mm": 20.0, "rotation": 90},
+        "mcu/U1": {"x_mm": 50.0, "y_mm": 55.0, "rotation": 270},
+        "power/D1": {"x_mm": 20.0, "y_mm": 70.0, "rotation": 180},
+        "J1": {"x_mm": 92.0, "y_mm": 40.0, "rotation": 90},
+    }
+    return document
+
+
+@pytest.mark.parametrize(
+    "document",
+    [board, with_signals, placed_by_hand],
+    ids=["reference", "with-signals", "placed-by-hand"],
+)
 def test_boards_are_routed_into_factory_files(document: Any) -> None:
     made = fabricate(CustomBoard.model_validate(document()), get_settings())
     with zipfile.ZipFile(io.BytesIO(made.zip)) as archive:

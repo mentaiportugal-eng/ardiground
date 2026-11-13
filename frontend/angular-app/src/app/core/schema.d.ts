@@ -518,6 +518,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/custom-board/layout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Layout
+         * @description The board as the builder draws it: every part's place, pads and silkscreen.
+         */
+        post: operations["layout_api_v1_custom_board_layout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/custom-board/starter": {
         parameters: {
             query?: never;
@@ -2285,6 +2305,23 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** BoardView */
+        BoardView: {
+            /** Corner Radius */
+            corner_radius: number;
+            /** Ground Nets */
+            ground_nets: string[];
+            /** Height */
+            height: number;
+            /** Holes */
+            holes: components["schemas"]["HoleView"][];
+            /** Parts */
+            parts: components["schemas"]["PartView"][];
+            /** Power Nets */
+            power_nets: string[];
+            /** Width */
+            width: number;
+        };
         /**
          * BoardWiring
          * @description What one extra board's code needs from the wiring. The main board's is on the report.
@@ -2914,6 +2951,10 @@ export interface components {
             outline?: components["schemas"]["BoardOutline"];
             /** Parts */
             parts?: components["schemas"]["BoardPart"][];
+            /** Placement */
+            placement?: {
+                [key: string]: components["schemas"]["PartPlacement"];
+            };
         };
         /** CustomLimits */
         CustomLimits: {
@@ -3326,6 +3367,15 @@ export interface components {
             interfaces: components["schemas"]["FacetValue"][];
             /** Manufacturers */
             manufacturers: components["schemas"]["FacetValue"][];
+        };
+        /** HoleView */
+        HoleView: {
+            /** Diameter */
+            diameter: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
         };
         /** ImportRunOut */
         ImportRunOut: {
@@ -3856,6 +3906,27 @@ export interface components {
             /** Website */
             website?: string | null;
         };
+        /** PadView */
+        PadView: {
+            /** Angle */
+            angle: number;
+            /** Drill */
+            drill?: number | null;
+            /** Height */
+            height: number;
+            /** Net */
+            net?: string | null;
+            /** Number */
+            number: string;
+            /** Shape */
+            shape: string;
+            /** Width */
+            width: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
         /**
          * ParameterDef
          * @description A choice the person makes. Either one of `options`, or a number within the limits.
@@ -3905,6 +3976,22 @@ export interface components {
                 [key: string]: number | boolean | string;
             };
         };
+        /**
+         * PartPlacement
+         * @description Where the person put a part: its origin from the board's top-left corner, in mm.
+         */
+        PartPlacement: {
+            /**
+             * Rotation
+             * @default 0
+             * @enum {integer}
+             */
+            rotation: 0 | 90 | 180 | 270;
+            /** X Mm */
+            x_mm: number;
+            /** Y Mm */
+            y_mm: number;
+        };
         /** PartRequest */
         PartRequest: {
             /**
@@ -3914,6 +4001,38 @@ export interface components {
             quantity: number;
             /** Slug */
             slug: string;
+        };
+        /** PartView */
+        PartView: {
+            /** Box */
+            box: [
+                number,
+                number,
+                number,
+                number
+            ];
+            /** Chosen */
+            chosen: boolean;
+            /** Group */
+            group: string;
+            /** Group Label */
+            group_label: string;
+            /** Key */
+            key: string;
+            /** Pads */
+            pads: components["schemas"]["PadView"][];
+            /** Ref */
+            ref: string;
+            /** Rotation */
+            rotation: number;
+            /** Silk */
+            silk: components["schemas"]["SilkView"][];
+            /** Value */
+            value: string;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
         };
         /** PasswordSignIn */
         PasswordSignIn: {
@@ -4477,6 +4596,21 @@ export interface components {
         SignOutResult: {
             /** Sessions Ended */
             sessions_ended: number;
+        };
+        /** SilkView */
+        SilkView: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "line" | "rect" | "circle" | "arc" | "poly";
+            /** Points */
+            points: [
+                number,
+                number
+            ][];
+            /** Width */
+            width: number;
         };
         /** SimulationCapability */
         SimulationCapability: {
@@ -5787,6 +5921,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    layout_api_v1_custom_board_layout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                ardiground_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomBoard"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

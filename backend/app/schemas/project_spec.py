@@ -336,6 +336,21 @@ class BoardOutline(SpecModel):
         return self
 
 
+# A part's place on the board: a block part by "<instance>/<ref>" (buck/C1), a loose part by
+# its instance_id. Kept stable when designators are renumbered.
+PlacementKey = Annotated[
+    str, StringConstraints(pattern=r"^[a-zA-Z][a-zA-Z0-9_-]{0,39}(/[A-Z]{1,3}[0-9]{1,3})?$")
+]
+
+
+class PartPlacement(SpecModel):
+    """Where the person put a part: its origin from the board's top-left corner, in mm."""
+
+    x_mm: float = Field(ge=-500, le=1500)
+    y_mm: float = Field(ge=-500, le=1500)
+    rotation: Literal[0, 90, 180, 270] = 0
+
+
 class CustomBoard(SpecModel):
     """The board's design. The project's `firmware` runs on the block named by `mcu`."""
 
@@ -344,6 +359,8 @@ class CustomBoard(SpecModel):
     blocks: list[BlockInstance] = Field(default_factory=list, max_length=60)
     parts: list[BoardPart] = Field(default_factory=list, max_length=300)
     nets: list[BoardNet] = Field(default_factory=list, max_length=1000)
+    # Parts the person placed. Parts not listed are placed automatically.
+    placement: dict[PlacementKey, PartPlacement] = Field(default_factory=dict, max_length=2000)
 
     @model_validator(mode="after")
     def _references_are_consistent(self) -> Self:

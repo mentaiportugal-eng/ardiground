@@ -25,6 +25,10 @@ export type PartDef = Schemas['PartDef'];
 export type BoardCheck = Schemas['BoardCheck'];
 export type BoardFinding = Schemas['Finding'];
 export type BoardRail = Schemas['Rail'];
+export type BoardView = Schemas['BoardView'];
+export type PartView = Schemas['PartView'];
+export type PadView = Schemas['PadView'];
+export type SilkView = Schemas['SilkView'];
 export type Firmware = Schemas['Firmware'];
 export type BoardValidation = Schemas['BoardValidation'];
 
@@ -564,6 +568,11 @@ export class CustomBoardApi {
   /** A working board to start from. */
   starter(): Observable<CustomBoard> {
     return this.http.get<CustomBoard>(`${this.base}/starter`);
+  }
+
+  /** The board as the builder draws it: every part's place, pads and silkscreen. */
+  layout(board: CustomBoard): Observable<BoardView> {
+    return this.http.post<BoardView>(`${this.base}/layout`, board);
   }
 
   check(board: CustomBoard): Observable<BoardCheck> {

@@ -81,6 +81,16 @@ Each one is done when its journey has run, not when its code exists.
    *Status (2026-11-13): the Circuit tab is done; the AI creator isn't.* An empty project's Circuit tab offers **Design a custom board**, which starts from `GET /api/v1/custom-board/starter` (24 V in, 5 V for an ATmega328P, 3.3 V out). The Circuit route (`features/project/circuit/circuit-route.ts`) then shows `custom-board/custom-board-tab.ts` instead of the canvas: board outline, blocks with their datasheet settings and sources, connectors (the allowed set), connections (nets, edited so every net keeps two ends or more, which the spec requires), the parts list, and the server's checks with a supply table, re-run 350 ms after each change. **Download KiCad project** is enabled only without errors. `e2e/custom-board.spec.ts` runs the whole journey in a browser: starter, a new connector and net, a 3.3 V supply caught as an error, the export, and a reload. Not done: the AI creator and Ask Ardiground don't propose custom boards yet; the block diagram and schematic preview (an SVG from `kicad-cli`) are missing; the Overview, 3D Model, Playground and Documentation tabs don't read the custom board yet.
 7. **Remaining blocks.** RP2040, ESP32-S3 and STM32 cores, then field buses, motors and outputs, inputs and radio, each with its source.
 
+## Board builder
+
+A visual builder for custom boards, decided on 2026-11-13: a realistic board view with placement by hand, then any part from KiCad's libraries, then routing seen in the view. Built in stages.
+
+1. **Board view and placement (done 2026-11-13).** The Circuit tab opens on **Board**: the board drawn as made (solder mask, gold pads, white silkscreen, mounting holes) from `POST /api/v1/custom-board/layout` (`kicad/layout.py`), which uses the same footprints and placement as the PCB file. Dashed lines are connections still to route (a shortest tree per net, ground left out because it gets a plane); yellow ones are supply nets. Drag a part, R turns it, arrow keys nudge it (Shift for 2.5 mm), red marks overlaps and parts off the board. Places are saved in `custom_board.placement`, keyed `<instance>/<ref>` or a loose part's id; parts without one are packed automatically around them (`pcb.place_parts`). KiCad export and factory files use the same places and turns; `tests/test_custom_board_kicad.py` checks with KiCad's own Python that every pad of a turned part lands where the view draws it. **Design** shows the earlier lists. Routing keeps 0.5 mm from the board edge: the outline the autorouter sees is moved in by the difference from the track clearance (`fabricate.keep_off_edge`).
+2. **Any KiCad part.** Search all of KiCad's symbols, place any part, connect its pins. Plan: an index of the libraries at the pinned tag, and each part's symbol and footprint fetched and cached the first time it's used. Parts outside blocks get no datasheet checks, and the checks say so.
+3. **Routing in the view.** Show the autorouter's tracks and ground plane in the board view before downloading.
+
+Still missing from the builder: snapping parts to each other or a grid finer than 0.25 mm, the bottom side, keep-out areas, and moving several parts at once.
+
 ## Licences to check
 
 - KiCad symbols and footprints: CC BY-SA 4.0 with a design-use exception, which covers generated designs. Already used by the catalogue.
