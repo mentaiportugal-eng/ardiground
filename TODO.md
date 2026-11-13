@@ -30,6 +30,25 @@
 - [ ] Run AI steps as background jobs with progress updates instead of long HTTP requests
 - [ ] Build an evaluation set of real prompts for tuning model, effort and prompts
 
+## Custom boards (plan: docs/CUSTOM_BOARDS.md)
+
+- [ ] Toolchain: KiCad 10 (`kicad-cli`), and Arduino cores for bare ATmega328P, STM32, RP2040 and ESP32-S3
+- [x] Custom-board section in the canonical spec, `.ardg` and contracts (2026-11-12)
+- [x] Block library and checks: ATmega328P core, 12–24 V input, buck to 5 V, LDO to 3.3 V (2026-11-12)
+- [ ] Choose a specific buck inductor and 16 MHz crystal for the blocks (each has its ratings in `to_choose`)
+- [x] KiCad export: project, schematic, placed PCB, BOM (2026-11-12; not yet opened in KiCad)
+- [x] Install KiCad, run `test_kicad_finds_no_errors` (ERC, DRC with schematic parity) and fix what it finds (2026-11-13)
+- [x] Factory ZIP: autorouting (Freerouting), ground planes, DRC with schematic parity, Gerber, drill, pick-and-place (2026-11-13)
+- [ ] Placement that follows each block's layout notes (switching regulator loop, decoupling at pins, connectors on the edge)
+- [ ] Import a board routed by hand in KiCad, check it against the spec, and make factory files from it
+- [ ] Run fabrication as a background job with progress (it takes about a minute)
+- [x] Firmware for bare chips: pin header from nets, compile profile per MCU block (2026-11-12)
+- [ ] AI firmware generation for custom boards (the generator's prompt reads catalogue boards)
+- [x] Circuit tab for custom boards: blocks, connectors, nets, checks, parts list, KiCad download (2026-11-13)
+- [ ] AI creator and Ask Ardiground for custom boards (pick and connect blocks from a prompt)
+- [ ] Custom boards in the Overview, 3D Model, Playground and Documentation tabs; schematic preview
+- [ ] Remaining blocks: RP2040, ESP32-S3 and STM32 cores; RS-485, CAN; stepper, MOSFET, relay, fan; opto inputs, LoRa, RTC, 7-segment
+
 ## AI project creation gaps
 
 - [ ] Resistors are not in the catalogue, so LEDs carry a warning (no retrievable datasheet yet)

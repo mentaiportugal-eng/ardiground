@@ -1,0 +1,328 @@
+"""KiCad export for custom boards (docs/CUSTOM_BOARDS.md, milestone 4).
+
+The files are read back and their connectivity rebuilt independently of the writer: in the
+schematic from pin positions and the labels on them, in the PCB from each pad's net. With
+KiCad installed (`kicad-cli` on PATH or KICAD_CLI set), KiCad's own checks run as well.
+"""
+
+import hashlib
+import io
+import json
+import os
+import shutil
+import subprocess
+import zipfile
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.custom_board.kicad import parts
+from app.custom_board.kicad.export import export_kicad
+from app.custom_board.kicad.netlist import ExportError, expand
+from app.custom_board.kicad.sexpr import Expr, Sym, child, children, dump, head, parse
+from app.custom_board.library import library
+from app.schemas.project_spec import CustomBoard
+from tests.test_custom_board_checks import _mcu_on_3v3, board
+
+Files = dict[str, str]
+
+
+def exported(document: dict[str, Any] | None = None) -> Files:
+    data = export_kicad(CustomBoard.model_validate(document or board()))
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        return {Path(n).name: archive.read(n).decode("utf-8") for n in archive.namelist()}
+
+
+def expected() -> dict[tuple[str, str], str]:
+    netlist = expand(CustomBoard.model_validate(board()))
+    return {(c.ref, pin): net for c in netlist.components for pin, net in c.pins.items()}
+
+
+def prop(expr: list[Expr], name: str) -> str:
+    return next(str(p[2]) for p in children(expr, "property") if p[1] == name)
+
+
+# ---- The s-expression reader and writer
+
+
+def test_sexpr_round_trips_text_and_tokens() -> None:
+    original: list[Expr] = [Sym("a"), 'quote " and \\ back', [Sym("at"), Sym("1.27"), Sym("-2")]]
+    assert parse(dump(original)) == original
+    fp = parts.footprint("Package_QFP:TQFP-32_7x7mm_P0.8mm")
+    assert parse(dump(fp)) == fp
+
+
+# ---- The copied library parts
+
+
+def test_every_part_a_block_uses_is_copied_unchanged() -> None:
+    manifest = parts.manifest()
+    files = manifest["files"]
+    assert isinstance(files, dict)
+    for name, digest in files.items():
+        assert hashlib.sha256((parts.PARTS / name).read_bytes()).hexdigest() == digest, name
+    for block in library().values():
+        for part in block.parts:
+            assert parts.has_symbol(part.symbol), part.symbol
+            assert parts.has_footprint(part.footprint), part.footprint
+    assert (parts.PARTS / "LICENSE.md").is_file()
+
+
+# ---- The schematic
+
+
+def _schematic_connections(text: str) -> tuple[dict[tuple[str, str], str], set[tuple[str, str]]]:
+    """(ref, pin) -> net from labels on pin ends, and pins carrying a no-connect flag."""
+    sch = parse(text)
+    library_symbols = {str(s[1]): s for s in children(child(sch, "lib_symbols") or [], "symbol")}
+    labels = {
+        (round(float(at[1]), 3), round(float(at[2]), 3)): str(label[1])
+        for label in children(sch, "global_label")
+        if (at := child(label, "at"))
+    }
+    flags = {
+        (round(float(at[1]), 3), round(float(at[2]), 3))
+        for nc in children(sch, "no_connect")
+        if (at := child(nc, "at"))
+    }
+    connected: dict[tuple[str, str], str] = {}
+    unconnected: set[tuple[str, str]] = set()
+    for placed in children(sch, "symbol"):
+        lib_id = child(placed, "lib_id")
+        at = child(placed, "at")
+        assert lib_id is not None and at is not None
+        ref = prop(placed, "Reference")
+        x, y = float(at[1]), float(at[2])
+        for unit in children(library_symbols[str(lib_id[1])], "symbol"):
+            for pin in children(unit, "pin"):
+                assert not any(head(e) == "hide" or e == Sym("hide") for e in pin), (ref, pin)
+                pin_at, number = child(pin, "at"), child(pin, "number")
+                assert pin_at is not None and number is not None
+                point = (round(x + float(pin_at[1]), 3), round(y - float(pin_at[2]), 3))
+                if point in labels:
+                    connected[(ref, str(number[1]))] = labels[point]
+                elif point in flags or pin[1] == Sym("no_connect"):
+                    unconnected.add((ref, str(number[1])))
+                else:
+                    pytest.fail(f"{ref} pin {number[1]} is neither labelled nor flagged")
+    return connected, unconnected
+
+
+def test_the_schematic_connects_exactly_the_board_nets() -> None:
+    connected, _ = _schematic_connections(exported()["board.kicad_sch"])
+    parts_only = {k: v for k, v in connected.items() if not k[0].startswith("#FLG")}
+    assert parts_only == expected()
+
+
+def test_supplies_from_off_the_board_carry_a_power_flag() -> None:
+    connected, _ = _schematic_connections(exported()["board.kicad_sch"])
+    flagged = {net for (ref, _), net in connected.items() if ref.startswith("#FLG")}
+    # +5V comes through an inductor and GND from a connector: no output pin drives them.
+    assert {"GND", "+5V"} <= flagged
+    # The regulator's output pin drives +3V3.
+    assert "+3V3" not in flagged
+
+
+def test_each_symbol_records_its_source() -> None:
+    sch = parse(exported()["board.kicad_sch"])
+    placed = [s for s in children(sch, "symbol") if not prop(s, "Reference").startswith("#")]
+    by_ref = {prop(s, "Reference"): s for s in placed}
+    assert "Microchip" in prop(by_ref["U3"], "Source")
+    assert prop(by_ref["U1"], "MPN") == "LMR36510ADDAR"
+    assert prop(by_ref["U1"], "Ardiground") == "buck U1"
+
+
+# ---- The PCB
+
+
+def test_the_pcb_pads_carry_the_board_nets() -> None:
+    pcb = parse(exported()["board.kicad_pcb"])
+    declared = {str(n[2]) for n in children(pcb, "net")}
+    found: dict[tuple[str, str], str] = {}
+    for fp in children(pcb, "footprint"):
+        ref = prop(fp, "Reference")
+        for pad in children(fp, "pad"):
+            net = child(pad, "net")
+            if net is not None:
+                assert str(net[2]) in declared
+                if not str(net[2]).startswith("unconnected-("):
+                    found[(ref, str(pad[1]))] = str(net[2])
+    assert found == expected()
+
+
+def test_the_pcb_has_an_outline_holes_and_links_to_the_schematic() -> None:
+    files = exported()
+    pcb, sch = parse(files["board.kicad_pcb"]), parse(files["board.kicad_sch"])
+    edges = [
+        e
+        for e in children(pcb, "gr_line") + children(pcb, "gr_arc")
+        if child(e, "layer") == [Sym("layer"), "Edge.Cuts"]
+    ]
+    assert len(edges) == 8  # four sides and four rounded corners
+    holes = [fp for fp in children(pcb, "footprint") if prop(fp, "Reference").startswith("H")]
+    assert len(holes) == 4
+    assert all(Sym("board_only") in (child(fp, "attr") or []) for fp in holes)
+    symbols = {
+        prop(s, "Reference"): str(child(s, "uuid")[1])  # type: ignore[index]
+        for s in children(sch, "symbol")
+    }
+    for fp in children(pcb, "footprint"):
+        path = child(fp, "path")
+        if path is not None:
+            assert path[1] == f"/{symbols[prop(fp, 'Reference')]}"
+    groups = {str(g[1]) for g in children(pcb, "group")}
+    assert {"power", "buck", "ldo", "Controller", "Connectors"} <= groups
+    uuids = [str(u[1]) for u in _all(pcb, "uuid")]
+    assert len(uuids) == len(set(uuids)), "every item needs its own uuid"
+
+
+def _all(expr: Expr, name: str) -> list[list[Expr]]:
+    if not isinstance(expr, list):
+        return []
+    found = [expr] if head(expr) == name else []
+    for e in expr:
+        found += _all(e, name)
+    return found
+
+
+def test_four_layers_and_the_bom() -> None:
+    document = board()
+    document["outline"] = {"copper_layers": 4}
+    files = exported(document)
+    assert '"In1.Cu"' in files["board.kicad_pcb"]
+    bom = files["bom.csv"].splitlines()
+    assert bom[0].startswith("Reference,Value,Footprint,MPN")
+    assert any(line.startswith("U1,LMR36510ADDA,") for line in bom)
+    assert "choose a product" in files["README.txt"]
+
+
+def test_the_same_board_exports_the_same_files() -> None:
+    assert exported() == exported()
+
+
+# ---- Refusals
+
+
+def test_a_board_with_errors_is_not_exported() -> None:
+    document = board()
+    _mcu_on_3v3(document)
+    with pytest.raises(ExportError, match="4.5–5.5 V"):
+        export_kicad(CustomBoard.model_validate(document))
+
+
+@pytest.mark.parametrize(
+    ("change", "words"),
+    [
+        (lambda b: b["parts"][0].update(symbol="Device:R"), "symbol Device:R"),
+        (lambda b: b["parts"][0].update(footprint="Resistor_SMD:R_0603_1608Metric"), "footprint"),
+        (
+            lambda b: b["nets"][0]["members"].__setitem__(0, {"instance_id": "J1", "port": "7"}),
+            "no pin 7",
+        ),
+        (lambda b: b.update(outline={"mounting_hole_mm": 5.0}), "Mounting holes"),
+    ],
+)
+def test_parts_that_cant_be_drawn_are_refused(change: Any, words: str) -> None:
+    document = board()
+    change(document)
+    with pytest.raises(ExportError, match=words):
+        export_kicad(CustomBoard.model_validate(document))
+
+
+def test_the_api_returns_a_zip(authed: TestClient) -> None:
+    response = authed.post("/api/v1/custom-board/kicad", json=board())
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"] == "application/zip"
+    assert zipfile.ZipFile(io.BytesIO(response.content)).testzip() is None
+    document = board()
+    _mcu_on_3v3(document)
+    refused = authed.post("/api/v1/custom-board/kicad", json=document)
+    assert refused.status_code == 422
+    assert refused.json()["error"]["code"] == "board_not_exportable"
+
+
+# ---- KiCad's own checks, when KiCad is installed
+
+
+def _kicad_cli() -> str | None:
+    found = os.environ.get("KICAD_CLI") or shutil.which("kicad-cli")
+    if found:
+        return found
+    installed = sorted(Path("C:/Program Files/KiCad").glob("*/bin/kicad-cli.exe"))
+    return str(installed[-1]) if installed else None
+
+
+@pytest.mark.skipif(_kicad_cli() is None, reason="KiCad isn't installed")
+def test_kicad_finds_no_errors(tmp_path: Path) -> None:
+    cli = _kicad_cli()
+    assert cli is not None
+    for name, text in exported().items():
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    erc = subprocess.run(  # noqa: S603
+        [
+            cli,
+            "sch",
+            "erc",
+            "--severity-error",
+            "--exit-code-violations",
+            "-o",
+            str(tmp_path / "erc.rpt"),
+            str(tmp_path / "board.kicad_sch"),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert erc.returncode == 0, (tmp_path / "erc.rpt").read_text(encoding="utf-8")
+    report = kicad_drc(cli, tmp_path / "board.kicad_pcb")
+    # Errors only: warnings are about this computer's KiCad libraries, which can differ
+    # from the copies the files embed. Unrouted connections are expected before routing.
+    assert [v for v in report["violations"] if v["severity"] == "error"] == []
+    # Schematic parity: every footprint matches its symbol, pad by pad and net by net.
+    assert report["schematic_parity"] == []
+    assert report["unconnected_items"], "nothing is routed yet"
+
+
+def kicad_drc(cli: str, pcb: Path) -> dict[str, Any]:
+    out = pcb.with_suffix(".drc.json")
+    subprocess.run(  # noqa: S603
+        [
+            cli,
+            "pcb",
+            "drc",
+            "--format",
+            "json",
+            "--schematic-parity",
+            "--severity-all",
+            "-o",
+            str(out),
+            str(pcb),
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    loaded: dict[str, Any] = json.loads(out.read_text(encoding="utf-8"))
+    return loaded
+
+
+def test_footprints_start_on_the_board_without_overlapping() -> None:
+    from app.custom_board.kicad.pcb import ORIGIN, bounds
+
+    pcb = parse(exported()["board.kicad_pcb"])
+    width, height = 100.0, 80.0  # the default outline
+    boxes = []
+    for fp in children(pcb, "footprint"):
+        at = child(fp, "at")
+        assert at is not None
+        left, top, right, bottom = bounds(str(fp[1]))
+        x, y = float(at[1]), float(at[2])
+        boxes.append((prop(fp, "Reference"), x + left, y + top, x + right, y + bottom))
+    for ref, x0, y0, x1, y1 in boxes:
+        assert ORIGIN[0] <= x0 and x1 <= ORIGIN[0] + width, ref
+        assert ORIGIN[1] <= y0 and y1 <= ORIGIN[1] + height, ref
+    for i, a in enumerate(boxes):
+        for b in boxes[i + 1 :]:
+            assert not (a[1] < b[3] and b[1] < a[3] and a[2] < b[4] and b[2] < a[4]), (a[0], b[0])

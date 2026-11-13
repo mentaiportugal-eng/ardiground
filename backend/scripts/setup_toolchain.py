@@ -1,7 +1,9 @@
 """Installs Arduino CLI, board cores and libraries into backend/.tools for local compilation.
 
 Everything stays inside that folder. Then set ARDUINO_CLI_PATH as the script prints.
-Usage: python scripts/setup_toolchain.py [--cores avr,esp32,rp2040]
+Usage: python scripts/setup_toolchain.py [--cores avr,esp32,rp2040,stm32,rp2040_generic]
+
+`stm32` and `rp2040_generic` are for custom boards with a bare chip (docs/CUSTOM_BOARDS.md).
 """
 
 import argparse
@@ -16,12 +18,20 @@ from pathlib import Path
 
 BASE = "https://downloads.arduino.cc/arduino-cli"
 ROOT = Path(__file__).resolve().parents[1] / ".tools" / "arduino"
-ESP32_INDEX = "https://espressif.github.io/arduino-esp32/package_esp32_index.json"
+BOARD_INDEXES = [
+    "https://espressif.github.io/arduino-esp32/package_esp32_index.json",
+    "https://github.com/stm32duino/BoardManagerFiles/raw/main/package_stmicroelectronics_index.json",
+    "https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json",
+]
 # Exact versions, the same as the compile service and the desktop app (tests/test_library_pins.py).
 CORES = {
     "avr": "arduino:avr@1.8.8",
     "esp32": "esp32:esp32@3.3.12",
     "rp2040": "arduino:mbed_rp2040",
+    # Custom boards: STM32duino has generic targets per chip family, and Earle Philhower's
+    # core has a generic RP2040 target, which Arduino's mbed core (only the Pico) lacks.
+    "stm32": "STMicroelectronics:stm32@3.0.0",
+    "rp2040_generic": "rp2040:rp2040@6.3.1",
 }
 # Exact versions, the same as every other compiler (app/firmware/services/dependency_resolver.py).
 LIBRARIES = [
@@ -69,7 +79,8 @@ def main() -> None:
         "ARDUINO_DIRECTORIES_DATA": str(ROOT / "data"),
         "ARDUINO_DIRECTORIES_DOWNLOADS": str(ROOT / "downloads"),
         "ARDUINO_DIRECTORIES_USER": str(ROOT / "user"),
-        "ARDUINO_BOARD_MANAGER_ADDITIONAL_URLS": ESP32_INDEX,
+        # arduino-cli reads a list from an environment variable as space-separated values.
+        "ARDUINO_BOARD_MANAGER_ADDITIONAL_URLS": " ".join(BOARD_INDEXES),
     }
     run(binary, env, "core", "update-index")
     for core in options.cores.split(","):

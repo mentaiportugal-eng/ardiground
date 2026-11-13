@@ -75,6 +75,7 @@ After changing API or spec models, run `python scripts/export_contracts.py` in `
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Decisions and trade-offs |
 | [docs/AI_PROJECT_CREATOR.md](docs/AI_PROJECT_CREATOR.md) | How AI project creation works, and its settings |
 | [docs/CIRCUIT_FIRMWARE_PIPELINE.md](docs/CIRCUIT_FIRMWARE_PIPELINE.md) | How circuits and firmware are generated, checked, compiled and simulated |
+| [docs/CUSTOM_BOARDS.md](docs/CUSTOM_BOARDS.md) | Plan for custom PCBs: bare microcontrollers, building blocks, KiCad export |
 | [docs/3D_MODEL_EDITOR.md](docs/3D_MODEL_EDITOR.md) | How the parametric 3D editor stores, builds and checks models |
 | [docs/HARDWARE_CATALOGUE.md](docs/HARDWARE_CATALOGUE.md) | Hardware data model, licensed sources, imports, search and compatibility |
 | [docs/UI_REDESIGN.md](docs/UI_REDESIGN.md) | Design system, workspace structure, what each feature depends on |

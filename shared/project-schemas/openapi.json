@@ -1534,6 +1534,177 @@
         "title": "AuthStatus",
         "type": "object"
       },
+      "BlockDef": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "enum": [
+              "mcu",
+              "power",
+              "protection"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "layout_notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Layout Notes",
+            "type": "array"
+          },
+          "mcu": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/McuInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "parameters": {
+            "items": {
+              "$ref": "#/components/schemas/ParameterDef"
+            },
+            "title": "Parameters",
+            "type": "array"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/PartDef"
+            },
+            "minItems": 1,
+            "title": "Parts",
+            "type": "array"
+          },
+          "ports": {
+            "items": {
+              "$ref": "#/components/schemas/PortDef"
+            },
+            "minItems": 1,
+            "title": "Ports",
+            "type": "array"
+          },
+          "slug": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,79}$",
+            "title": "Slug",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "minItems": 1,
+            "title": "Sources",
+            "type": "array"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "summary",
+          "category",
+          "sources",
+          "parts",
+          "ports"
+        ],
+        "title": "BlockDef",
+        "type": "object"
+      },
+      "BlockInstance": {
+        "additionalProperties": false,
+        "description": "A reviewed subcircuit from the block library, such as an MCU core or a buck converter.\n\n`block` names the library entry. Its parts, internal nets and the values its parameters\nproduce come from the library, so the spec records only the choices.",
+        "properties": {
+          "block": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,79}$",
+            "title": "Block",
+            "type": "string"
+          },
+          "instance_id": {
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,39}$",
+            "title": "Instance Id",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "parameters": {
+            "maxProperties": 30,
+            "patternProperties": {
+              "^[a-z][a-z0-9_]{0,39}$": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "maxLength": 100,
+                    "type": "string"
+                  }
+                ]
+              }
+            },
+            "title": "Parameters",
+            "type": "object"
+          }
+        },
+        "required": [
+          "instance_id",
+          "block"
+        ],
+        "title": "BlockInstance",
+        "type": "object"
+      },
+      "BoardCheck": {
+        "properties": {
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/Finding"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "rails": {
+            "items": {
+              "$ref": "#/components/schemas/Rail"
+            },
+            "title": "Rails",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ok",
+          "findings",
+          "rails"
+        ],
+        "title": "BoardCheck",
+        "type": "object"
+      },
       "BoardMechanical": {
         "description": "Real board geometry from the product's record, in mm from the board's corner.",
         "properties": {
@@ -1567,6 +1738,163 @@
           "width_mm"
         ],
         "title": "BoardMechanical",
+        "type": "object"
+      },
+      "BoardNet": {
+        "additionalProperties": false,
+        "properties": {
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/BoardNetMember"
+            },
+            "maxItems": 200,
+            "minItems": 2,
+            "title": "Members",
+            "type": "array"
+          },
+          "name": {
+            "pattern": "^[A-Za-z0-9_+./~-]{1,40}$",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "members"
+        ],
+        "title": "BoardNet",
+        "type": "object"
+      },
+      "BoardNetMember": {
+        "additionalProperties": false,
+        "description": "A block's port, or a part's pin by its number in the KiCad symbol.",
+        "properties": {
+          "instance_id": {
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,39}$",
+            "title": "Instance Id",
+            "type": "string"
+          },
+          "port": {
+            "pattern": "^[A-Za-z0-9_+./~#-]{1,40}$",
+            "title": "Port",
+            "type": "string"
+          }
+        },
+        "required": [
+          "instance_id",
+          "port"
+        ],
+        "title": "BoardNetMember",
+        "type": "object"
+      },
+      "BoardOutline": {
+        "additionalProperties": false,
+        "properties": {
+          "copper_layers": {
+            "default": 2,
+            "enum": [
+              2,
+              4
+            ],
+            "title": "Copper Layers",
+            "type": "integer"
+          },
+          "corner_radius_mm": {
+            "default": 1.0,
+            "maximum": 50.0,
+            "minimum": 0.0,
+            "title": "Corner Radius Mm",
+            "type": "number"
+          },
+          "height_mm": {
+            "default": 80.0,
+            "exclusiveMinimum": 0.0,
+            "maximum": 1000.0,
+            "title": "Height Mm",
+            "type": "number"
+          },
+          "mounting_hole_mm": {
+            "anyOf": [
+              {
+                "maximum": 10.0,
+                "minimum": 1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": 3.2,
+            "title": "Mounting Hole Mm"
+          },
+          "width_mm": {
+            "default": 100.0,
+            "exclusiveMinimum": 0.0,
+            "maximum": 1000.0,
+            "title": "Width Mm",
+            "type": "number"
+          }
+        },
+        "title": "BoardOutline",
+        "type": "object"
+      },
+      "BoardPart": {
+        "additionalProperties": false,
+        "description": "One part placed on the board outside any block, such as a connector or an indicator.",
+        "properties": {
+          "footprint": {
+            "pattern": "^[A-Za-z0-9_.+-]{1,80}:[A-Za-z0-9_.,+()-]{1,120}$",
+            "title": "Footprint",
+            "type": "string"
+          },
+          "instance_id": {
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,39}$",
+            "title": "Instance Id",
+            "type": "string"
+          },
+          "mpn": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mpn"
+          },
+          "purpose": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purpose"
+          },
+          "symbol": {
+            "pattern": "^[A-Za-z0-9_.+-]{1,80}:[A-Za-z0-9_.,+()-]{1,120}$",
+            "title": "Symbol",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "instance_id",
+          "symbol",
+          "footprint",
+          "value"
+        ],
+        "title": "BoardPart",
         "type": "object"
       },
       "BoardSelection": {
@@ -1826,6 +2154,13 @@
           },
           "enclosure_cad": {
             "$ref": "#/components/schemas/Capability"
+          },
+          "fabrication": {
+            "$ref": "#/components/schemas/Capability",
+            "default": {
+              "available": false,
+              "reason": "Not checked."
+            }
           },
           "simulation": {
             "$ref": "#/components/schemas/SimulationCapability"
@@ -2172,6 +2507,25 @@
           "component_count"
         ],
         "title": "CircuitReport",
+        "type": "object"
+      },
+      "Cite": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "where": {
+            "title": "Where",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "where"
+        ],
+        "title": "Cite",
         "type": "object"
       },
       "ClarificationAnswer": {
@@ -3508,6 +3862,53 @@
         "title": "Connector",
         "type": "object"
       },
+      "CustomBoard": {
+        "additionalProperties": false,
+        "description": "The board's design. The project's `firmware` runs on the block named by `mcu`.",
+        "properties": {
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/BlockInstance"
+            },
+            "maxItems": 60,
+            "title": "Blocks",
+            "type": "array"
+          },
+          "mcu": {
+            "anyOf": [
+              {
+                "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,39}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mcu"
+          },
+          "nets": {
+            "items": {
+              "$ref": "#/components/schemas/BoardNet"
+            },
+            "maxItems": 1000,
+            "title": "Nets",
+            "type": "array"
+          },
+          "outline": {
+            "$ref": "#/components/schemas/BoardOutline"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/BoardPart"
+            },
+            "maxItems": 300,
+            "title": "Parts",
+            "type": "array"
+          }
+        },
+        "title": "CustomBoard",
+        "type": "object"
+      },
       "CustomLimits": {
         "properties": {
           "ai_daily_tokens_per_member": {
@@ -4317,6 +4718,56 @@
         "title": "FileChange",
         "type": "object"
       },
+      "Finding": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "instance_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instance Id"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "net": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net"
+          },
+          "severity": {
+            "enum": [
+              "error",
+              "unknown",
+              "pass"
+            ],
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "severity",
+          "code",
+          "message"
+        ],
+        "title": "Finding",
+        "type": "object"
+      },
       "Firmware": {
         "additionalProperties": false,
         "properties": {
@@ -4994,6 +5445,40 @@
         "title": "ManufacturerIn",
         "type": "object"
       },
+      "McuInfo": {
+        "additionalProperties": false,
+        "description": "How code is built for the block's microcontroller.",
+        "properties": {
+          "arduino_pins": {
+            "patternProperties": {
+              "^[A-Za-z0-9_+./~#-]{1,40}$": {
+                "type": "string"
+              }
+            },
+            "title": "Arduino Pins",
+            "type": "object"
+          },
+          "cite": {
+            "$ref": "#/components/schemas/Cite"
+          },
+          "clock_hz": {
+            "title": "Clock Hz",
+            "type": "integer"
+          },
+          "fqbn": {
+            "title": "Fqbn",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fqbn",
+          "clock_hz",
+          "arduino_pins",
+          "cite"
+        ],
+        "title": "McuInfo",
+        "type": "object"
+      },
       "MechanicalHole": {
         "properties": {
           "diameter": {
@@ -5662,6 +6147,36 @@
         "title": "NetMember",
         "type": "object"
       },
+      "Option": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "maxLength": 100,
+                "type": "string"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ],
+        "title": "Option",
+        "type": "object"
+      },
       "OrgLimits": {
         "properties": {
           "ai_daily_tokens_per_member": {
@@ -5913,6 +6428,201 @@
           }
         },
         "title": "OrganizationUpdate",
+        "type": "object"
+      },
+      "ParameterDef": {
+        "additionalProperties": false,
+        "description": "A choice the person makes. Either one of `options`, or a number within the limits.",
+        "properties": {
+          "cite": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Cite"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "default": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "maxLength": 100,
+                "type": "string"
+              }
+            ],
+            "title": "Default"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "maximum": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maximum"
+          },
+          "minimum": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimum"
+          },
+          "name": {
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/Option"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "default"
+        ],
+        "title": "ParameterDef",
+        "type": "object"
+      },
+      "PartDef": {
+        "additionalProperties": false,
+        "properties": {
+          "cite": {
+            "$ref": "#/components/schemas/Cite"
+          },
+          "footprint": {
+            "pattern": "^[A-Za-z0-9_.+-]{1,80}:[A-Za-z0-9_.,+()-]{1,120}$",
+            "title": "Footprint",
+            "type": "string"
+          },
+          "mpn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mpn"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "pins": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Pins",
+            "type": "object"
+          },
+          "ref": {
+            "pattern": "^[A-Z]{1,3}[0-9]{1,3}$",
+            "title": "Ref",
+            "type": "string"
+          },
+          "symbol": {
+            "pattern": "^[A-Za-z0-9_.+-]{1,80}:[A-Za-z0-9_.,+()-]{1,120}$",
+            "title": "Symbol",
+            "type": "string"
+          },
+          "to_choose": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Choose"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          },
+          "when": {
+            "patternProperties": {
+              "^[a-z][a-z0-9_]{0,39}$": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "maxLength": 100,
+                    "type": "string"
+                  }
+                ]
+              }
+            },
+            "title": "When",
+            "type": "object"
+          }
+        },
+        "required": [
+          "ref",
+          "symbol",
+          "footprint",
+          "value",
+          "pins",
+          "cite"
+        ],
+        "title": "PartDef",
         "type": "object"
       },
       "PartRequest": {
@@ -6364,6 +7074,215 @@
         "title": "PlanOut",
         "type": "object"
       },
+      "PortDef": {
+        "additionalProperties": false,
+        "description": "A connection to the rest of the board, attached to one internal net.",
+        "properties": {
+          "above_output": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_+./~#-]{1,40}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Above Output"
+          },
+          "cite": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Cite"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "draw_a": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draw A"
+          },
+          "draw_through": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_+./~#-]{1,40}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draw Through"
+          },
+          "draw_unknown": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draw Unknown"
+          },
+          "drop_max_v": {
+            "default": 0.0,
+            "title": "Drop Max V",
+            "type": "number"
+          },
+          "i_max_a": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "I Max A"
+          },
+          "i_max_param": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z][a-z0-9_]{0,39}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "I Max Param"
+          },
+          "kind": {
+            "enum": [
+              "supply_in",
+              "power_in",
+              "power_out",
+              "ground",
+              "digital_io",
+              "analog_in"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "pattern": "^[A-Za-z0-9_+./~#-]{1,40}$",
+            "title": "Name",
+            "type": "string"
+          },
+          "net": {
+            "title": "Net",
+            "type": "string"
+          },
+          "required": {
+            "default": false,
+            "title": "Required",
+            "type": "boolean"
+          },
+          "v_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "V Max"
+          },
+          "v_max_param": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z][a-z0-9_]{0,39}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "V Max Param"
+          },
+          "v_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "V Min"
+          },
+          "v_min_param": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z][a-z0-9_]{0,39}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "V Min Param"
+          },
+          "voltage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voltage"
+          },
+          "voltage_from": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_+./~#-]{1,40}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voltage From"
+          },
+          "voltage_param": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z][a-z0-9_]{0,39}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voltage Param"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "net",
+          "description"
+        ],
+        "title": "PortDef",
+        "type": "object"
+      },
       "PowerSummary": {
         "properties": {
           "known_current_ma": {
@@ -6681,6 +7600,16 @@
             "maxItems": 2000,
             "title": "Connections",
             "type": "array"
+          },
+          "custom_board": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CustomBoard"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "documentation": {
             "$ref": "#/components/schemas/Documentation"
@@ -7041,6 +7970,70 @@
           "is_user_edited"
         ],
         "title": "ProposalOut",
+        "type": "object"
+      },
+      "Rail": {
+        "description": "A supply net: its source, its voltage range and the current asked of it.",
+        "properties": {
+          "demand_a": {
+            "title": "Demand A",
+            "type": "number"
+          },
+          "limit_a": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit A"
+          },
+          "net": {
+            "title": "Net",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "error",
+              "unknown",
+              "pass"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "unquantified": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unquantified",
+            "type": "array"
+          },
+          "voltage_max": {
+            "title": "Voltage Max",
+            "type": "number"
+          },
+          "voltage_min": {
+            "title": "Voltage Min",
+            "type": "number"
+          }
+        },
+        "required": [
+          "net",
+          "source",
+          "voltage_min",
+          "voltage_max",
+          "demand_a",
+          "limit_a",
+          "unquantified",
+          "status"
+        ],
+        "title": "Rail",
         "type": "object"
       },
       "RecommendRequest": {
@@ -7473,6 +8466,49 @@
           "version"
         ],
         "title": "SoftwareOut",
+        "type": "object"
+      },
+      "Source": {
+        "additionalProperties": false,
+        "properties": {
+          "document": {
+            "title": "Document",
+            "type": "string"
+          },
+          "key": {
+            "pattern": "^[a-z0-9-]{1,40}$",
+            "title": "Key",
+            "type": "string"
+          },
+          "publisher": {
+            "title": "Publisher",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "format": "uri",
+            "maxLength": 2083,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "publisher",
+          "document",
+          "revision",
+          "url"
+        ],
+        "title": "Source",
         "type": "object"
       },
       "SourceFile": {
@@ -9713,6 +10749,267 @@
         "summary": "Check Circuit",
         "tags": [
           "workspace"
+        ]
+      }
+    },
+    "/api/v1/custom-board/blocks": {
+      "get": {
+        "description": "Every block, with its parts, ports, settings and the sources they come from.",
+        "operationId": "blocks_api_v1_custom_board_blocks_get",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BlockDef"
+                  },
+                  "title": "Response Blocks Api V1 Custom Board Blocks Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Blocks",
+        "tags": [
+          "custom-board"
+        ]
+      }
+    },
+    "/api/v1/custom-board/check": {
+      "post": {
+        "operationId": "check_api_v1_custom_board_check_post",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomBoard"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check",
+        "tags": [
+          "custom-board"
+        ]
+      }
+    },
+    "/api/v1/custom-board/fabricate": {
+      "post": {
+        "description": "Routes the board and returns the factory files (Gerbers, drill, pick-and-place, BOM)\nwith the routed KiCad project. Takes about a minute.",
+        "operationId": "fabricate_board_api_v1_custom_board_fabricate_post",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomBoard"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Not possible"
+          }
+        },
+        "summary": "Fabricate Board",
+        "tags": [
+          "custom-board"
+        ]
+      }
+    },
+    "/api/v1/custom-board/kicad": {
+      "post": {
+        "description": "The board as a KiCad project ZIP. Refused while the checks report errors.",
+        "operationId": "kicad_api_v1_custom_board_kicad_post",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomBoard"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Board errors"
+          }
+        },
+        "summary": "Kicad",
+        "tags": [
+          "custom-board"
+        ]
+      }
+    },
+    "/api/v1/custom-board/starter": {
+      "get": {
+        "description": "A working board to start a custom-board project from.",
+        "operationId": "starter_api_v1_custom_board_starter_get",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomBoard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Starter",
+        "tags": [
+          "custom-board"
         ]
       }
     },

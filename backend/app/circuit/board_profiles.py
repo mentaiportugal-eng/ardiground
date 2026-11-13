@@ -8,6 +8,8 @@ section 4, for strapping pins; the catalogue's board documents for pin names.
 import re
 from dataclasses import dataclass, field
 
+from app.custom_board.library import library
+
 _UART_NOTE = "Shared with USB serial, which is used for uploading and the serial monitor."
 _STRAP = "A strapping pin: what it reads at reset affects how the chip boots."
 _BOOT_8266 = (
@@ -101,6 +103,15 @@ PROFILES: dict[str, BoardProfile] = {
         spi={"spi_sck": "GP18", "spi_mosi": "GP19", "spi_miso": "GP16", "spi_ss": "GP17"},
     ),
 }
+
+# Custom boards compile for their microcontroller block, keyed by the block's slug.
+PROFILES.update(
+    {
+        slug: BoardProfile(fqbn=block.mcu.fqbn)
+        for slug, block in library().items()
+        if block.mcu is not None
+    }
+)
 
 _ESP32_NAMED = {"VP": "36", "VN": "39", "TX": "1", "RX": "3"}
 # The NodeMCU's printed pins as GPIO numbers (A0 is PIN_A0, 17, in the core).

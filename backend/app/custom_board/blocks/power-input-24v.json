@@ -1,0 +1,125 @@
+{
+  "slug": "power-input-24v",
+  "name": "Protected 24 V input",
+  "summary": "A fuse, a series Schottky diode against reverse polarity, and a 33 V TVS diode against surges, for a 24 V DC supply.",
+  "category": "protection",
+  "sources": [
+    {
+      "key": "bourns-sf1206f",
+      "title": "SF-1206F Series SinglFuse SMD Fuse",
+      "publisher": "Bourns",
+      "document": "SF-1206F",
+      "revision": "REV. J 04/21",
+      "url": "https://www.bourns.com/docs/Product-Datasheets/SF-1206F.pdf"
+    },
+    {
+      "key": "onsemi-mbrs3100",
+      "title": "MBRS3100T3G Surface Mount Schottky Power Rectifier",
+      "publisher": "onsemi",
+      "document": "MBRS3100T3/D",
+      "revision": "Rev. 8, July 2023",
+      "url": "https://www.onsemi.com/pdf/datasheet/mbrs3100t3-d.pdf"
+    },
+    {
+      "key": "bourns-smaj",
+      "title": "SMAJ Transient Voltage Suppressor Diode Series",
+      "publisher": "Bourns",
+      "document": "SMAJ",
+      "revision": "REV. 09/20",
+      "url": "https://www.bourns.com/docs/Product-Datasheets/SMAJ.pdf"
+    }
+  ],
+  "parameters": [
+    {
+      "name": "supply_min_v",
+      "label": "Lowest supply voltage",
+      "unit": "V",
+      "default": 20.4,
+      "minimum": 4.0,
+      "maximum": 33.0,
+      "note": "The lowest voltage your supply delivers. The default is the lower end of the IEC 61131-2 range for 24 V DC; set your own supply's figure."
+    },
+    {
+      "name": "supply_max_v",
+      "label": "Highest supply voltage",
+      "unit": "V",
+      "default": 28.8,
+      "minimum": 4.0,
+      "maximum": 33.0,
+      "cite": { "source": "bourns-smaj", "where": "Electrical Characteristics, SMAJ33A: working peak reverse voltage 33 V" },
+      "note": "Above 33 V the TVS diode starts to conduct. The default is the upper end of the IEC 61131-2 range for 24 V DC."
+    },
+    {
+      "name": "fuse_a",
+      "label": "Fuse rating",
+      "unit": "A",
+      "default": 1.0,
+      "options": [
+        { "value": 1.0, "label": "1 A (SF-1206F100-2)" },
+        { "value": 1.25, "label": "1.25 A (SF-1206F125-2)" },
+        { "value": 1.5, "label": "1.5 A (SF-1206F150-2)" },
+        { "value": 2.0, "label": "2 A (SF-1206F200-2)" }
+      ],
+      "cite": { "source": "bourns-sf1206f", "where": "Electrical Characteristics: these ratings are rated for 63 VDC; 2.5 A and 3 A only for 32 VDC" }
+    }
+  ],
+  "parts": [
+    { "ref": "F1", "symbol": "Device:Fuse", "footprint": "Fuse:Fuse_1206_3216Metric", "value": "1A 63V", "mpn": "SF-1206F100-2", "pins": { "1": "VIN", "2": "VFUSED" }, "when": { "fuse_a": 1.0 }, "cite": { "source": "bourns-sf1206f", "where": "Electrical Characteristics" } },
+    { "ref": "F1", "symbol": "Device:Fuse", "footprint": "Fuse:Fuse_1206_3216Metric", "value": "1.25A 63V", "mpn": "SF-1206F125-2", "pins": { "1": "VIN", "2": "VFUSED" }, "when": { "fuse_a": 1.25 }, "cite": { "source": "bourns-sf1206f", "where": "Electrical Characteristics" } },
+    { "ref": "F1", "symbol": "Device:Fuse", "footprint": "Fuse:Fuse_1206_3216Metric", "value": "1.5A 63V", "mpn": "SF-1206F150-2", "pins": { "1": "VIN", "2": "VFUSED" }, "when": { "fuse_a": 1.5 }, "cite": { "source": "bourns-sf1206f", "where": "Electrical Characteristics" } },
+    { "ref": "F1", "symbol": "Device:Fuse", "footprint": "Fuse:Fuse_1206_3216Metric", "value": "2A 63V", "mpn": "SF-1206F200-2", "pins": { "1": "VIN", "2": "VFUSED" }, "when": { "fuse_a": 2.0 }, "cite": { "source": "bourns-sf1206f", "where": "Electrical Characteristics" } },
+    {
+      "ref": "D1",
+      "symbol": "Device:D_Schottky",
+      "footprint": "Diode_SMD:D_SMB",
+      "value": "MBRS3100T3G",
+      "mpn": "MBRS3100T3G",
+      "pins": { "1": "VOUT", "2": "VFUSED" },
+      "cite": { "source": "onsemi-mbrs3100", "where": "Maximum Ratings: 100 V reverse, 3.0 A average forward" },
+      "note": "Blocks a reversed supply. In series, so the board loses at most 0.79 V at 3 A."
+    },
+    {
+      "ref": "D2",
+      "symbol": "Diode:SMAJ33A",
+      "footprint": "Diode_SMD:D_SMA",
+      "value": "SMAJ33A",
+      "mpn": "SMAJ33A",
+      "pins": { "1": "VOUT", "2": "GND" },
+      "cite": { "source": "bourns-smaj", "where": "Electrical Characteristics, SMAJ33A: breakdown 36.7 V min, clamping 53.3 V at 7.5 A" },
+      "note": "Unidirectional. Pin 1 is the cathode (banded end), on the protected rail."
+    }
+  ],
+  "ports": [
+    {
+      "name": "VIN",
+      "kind": "supply_in",
+      "net": "VIN",
+      "description": "The external supply's positive terminal, usually from a screw terminal.",
+      "required": true,
+      "v_min_param": "supply_min_v",
+      "v_max_param": "supply_max_v",
+      "draw_through": "VOUT"
+    },
+    {
+      "name": "VOUT",
+      "kind": "power_out",
+      "net": "VOUT",
+      "description": "The protected supply rail.",
+      "voltage_from": "VIN",
+      "drop_max_v": 0.79,
+      "i_max_param": "fuse_a",
+      "cite": { "source": "onsemi-mbrs3100", "where": "Electrical Characteristics: VF at most 0.79 V at 3.0 A, 25 °C" }
+    },
+    {
+      "name": "GND",
+      "kind": "ground",
+      "net": "GND",
+      "description": "The supply's negative terminal and the board's ground.",
+      "required": true
+    }
+  ],
+  "layout_notes": [
+    "Place F1, D1 and D2 next to the supply connector, and connect D2 to ground with a short, wide track.",
+    "The fuse rating is its rated current at 25 °C. Check it against the derating curve in the SF-1206F datasheet for the board's temperature."
+  ]
+}

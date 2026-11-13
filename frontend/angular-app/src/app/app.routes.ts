@@ -75,7 +75,7 @@ export const routes: Routes = [
           },
           {
             path: 'circuit',
-            loadComponent: () => import('./features/project/circuit/circuit-tab').then((m) => m.CircuitTab),
+            loadComponent: () => import('./features/project/circuit/circuit-route').then((m) => m.CircuitRoute),
           },
           {
             path: 'code',

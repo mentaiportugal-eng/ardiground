@@ -1,0 +1,62 @@
+{
+  "slug": "ldo-tlv75533",
+  "name": "3.3 V regulator, 500 mA (TLV75533P)",
+  "summary": "A low-dropout regulator from 5 V to 3.3 V for up to 500 mA, as in the TLV755P data sheet's typical application.",
+  "category": "power",
+  "sources": [
+    {
+      "key": "ti-tlv755p",
+      "title": "TLV755P 500-mA, Low IQ, Small Size, Low Dropout Regulator",
+      "publisher": "Texas Instruments",
+      "document": "SBVS320D",
+      "revision": "November 2017, revised September 2024",
+      "url": "https://www.ti.com/lit/ds/symlink/tlv755p.pdf"
+    }
+  ],
+  "parts": [
+    {
+      "ref": "U1",
+      "symbol": "Regulator_Linear:TLV75533PDBV",
+      "footprint": "Package_TO_SOT_SMD:SOT-23-5",
+      "value": "TLV75533PDBV",
+      "mpn": "TLV75533PDBVR",
+      "pins": { "1": "VIN", "2": "GND", "3": "VIN", "5": "VOUT" },
+      "cite": { "source": "ti-tlv755p", "where": "Table 4-1 (DBV pins); Section 6.3.2: if shutdown isn't required, connect EN to IN" }
+    },
+    { "ref": "C1", "symbol": "Device:C", "footprint": "Capacitor_SMD:C_0603_1608Metric", "value": "1µF X7R", "pins": { "1": "VIN", "2": "GND" }, "cite": { "source": "ti-tlv755p", "where": "Table 4-1, IN pin, and Figure 7-4: 1 µF or larger" }, "note": "Rate it above 6 V, the input's absolute maximum (Section 5.1)." },
+    { "ref": "C2", "symbol": "Device:C", "footprint": "Capacitor_SMD:C_0603_1608Metric", "value": "1µF X7R", "pins": { "1": "VOUT", "2": "GND" }, "cite": { "source": "ti-tlv755p", "where": "Table 4-1, OUT pin, and Figure 7-4: 1 µF or larger" } }
+  ],
+  "ports": [
+    {
+      "name": "VIN",
+      "kind": "power_in",
+      "net": "VIN",
+      "description": "Input supply.",
+      "required": true,
+      "v_min": 3.538,
+      "v_max": 5.5,
+      "draw_through": "VOUT",
+      "draw_unknown": "the regulator's ground current under load, which the data sheet gives only as a curve (Figure 5-17; 40 µA at no load)",
+      "cite": { "source": "ti-tlv755p", "where": "Section 5.3, input up to 5.5 V; Section 5.5, dropout at most 238 mV at 500 mA, -40 to 125 °C, for 3.3 V output (DBV), so at least 3.538 V in" }
+    },
+    {
+      "name": "VOUT",
+      "kind": "power_out",
+      "net": "VOUT",
+      "description": "3.3 V output.",
+      "voltage": 3.3,
+      "i_max_a": 0.5,
+      "cite": { "source": "ti-tlv755p", "where": "Section 5.3, output current 0–500 mA" }
+    },
+    {
+      "name": "GND",
+      "kind": "ground",
+      "net": "GND",
+      "description": "Ground.",
+      "required": true
+    }
+  ],
+  "layout_notes": [
+    "Place C1 and C2 as close as possible to the regulator (Section 7.4.1)."
+  ]
+}

@@ -6,7 +6,17 @@ from pydantic import ValidationError
 from sqlalchemy import text
 
 from app.api.deps import DbSession
-from app.api.v1 import admin, ai, auth, hardware, libraries, organizations, projects, workspace
+from app.api.v1 import (
+    admin,
+    ai,
+    auth,
+    custom_board,
+    hardware,
+    libraries,
+    organizations,
+    projects,
+    workspace,
+)
 from app.core.config import get_settings
 from app.core.errors import AppError, error_body, register_error_handlers
 from app.core.middleware import configure_logging, register_middleware
@@ -35,6 +45,7 @@ def create_app() -> FastAPI:
     api.include_router(libraries.router)
     api.include_router(admin.router)
     api.include_router(organizations.router)
+    api.include_router(custom_board.router)
     app.include_router(api)
 
     @app.get("/health", tags=["health"])

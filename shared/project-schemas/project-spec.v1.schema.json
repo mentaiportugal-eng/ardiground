@@ -1,5 +1,221 @@
 {
   "$defs": {
+    "BlockInstance": {
+      "additionalProperties": false,
+      "description": "A reviewed subcircuit from the block library, such as an MCU core or a buck converter.\n\n`block` names the library entry. Its parts, internal nets and the values its parameters\nproduce come from the library, so the spec records only the choices.",
+      "properties": {
+        "block": {
+          "pattern": "^[a-z0-9][a-z0-9-]{0,79}$",
+          "title": "Block",
+          "type": "string"
+        },
+        "instance_id": {
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,39}$",
+          "title": "Instance Id",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "parameters": {
+          "maxProperties": 30,
+          "patternProperties": {
+            "^[a-z][a-z0-9_]{0,39}$": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "title": "Parameters",
+          "type": "object"
+        }
+      },
+      "required": [
+        "instance_id",
+        "block"
+      ],
+      "title": "BlockInstance",
+      "type": "object"
+    },
+    "BoardNet": {
+      "additionalProperties": false,
+      "properties": {
+        "members": {
+          "items": {
+            "$ref": "#/$defs/BoardNetMember"
+          },
+          "maxItems": 200,
+          "minItems": 2,
+          "title": "Members",
+          "type": "array"
+        },
+        "name": {
+          "pattern": "^[A-Za-z0-9_+./~-]{1,40}$",
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "members"
+      ],
+      "title": "BoardNet",
+      "type": "object"
+    },
+    "BoardNetMember": {
+      "additionalProperties": false,
+      "description": "A block's port, or a part's pin by its number in the KiCad symbol.",
+      "properties": {
+        "instance_id": {
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,39}$",
+          "title": "Instance Id",
+          "type": "string"
+        },
+        "port": {
+          "pattern": "^[A-Za-z0-9_+./~#-]{1,40}$",
+          "title": "Port",
+          "type": "string"
+        }
+      },
+      "required": [
+        "instance_id",
+        "port"
+      ],
+      "title": "BoardNetMember",
+      "type": "object"
+    },
+    "BoardOutline": {
+      "additionalProperties": false,
+      "properties": {
+        "copper_layers": {
+          "default": 2,
+          "enum": [
+            2,
+            4
+          ],
+          "title": "Copper Layers",
+          "type": "integer"
+        },
+        "corner_radius_mm": {
+          "default": 1.0,
+          "maximum": 50,
+          "minimum": 0,
+          "title": "Corner Radius Mm",
+          "type": "number"
+        },
+        "height_mm": {
+          "default": 80.0,
+          "exclusiveMinimum": 0,
+          "maximum": 1000,
+          "title": "Height Mm",
+          "type": "number"
+        },
+        "mounting_hole_mm": {
+          "anyOf": [
+            {
+              "maximum": 10,
+              "minimum": 1,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 3.2,
+          "title": "Mounting Hole Mm"
+        },
+        "width_mm": {
+          "default": 100.0,
+          "exclusiveMinimum": 0,
+          "maximum": 1000,
+          "title": "Width Mm",
+          "type": "number"
+        }
+      },
+      "title": "BoardOutline",
+      "type": "object"
+    },
+    "BoardPart": {
+      "additionalProperties": false,
+      "description": "One part placed on the board outside any block, such as a connector or an indicator.",
+      "properties": {
+        "footprint": {
+          "pattern": "^[A-Za-z0-9_.+-]{1,80}:[A-Za-z0-9_.,+()-]{1,120}$",
+          "title": "Footprint",
+          "type": "string"
+        },
+        "instance_id": {
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,39}$",
+          "title": "Instance Id",
+          "type": "string"
+        },
+        "mpn": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mpn"
+        },
+        "purpose": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Purpose"
+        },
+        "symbol": {
+          "pattern": "^[A-Za-z0-9_.+-]{1,80}:[A-Za-z0-9_.,+()-]{1,120}$",
+          "title": "Symbol",
+          "type": "string"
+        },
+        "value": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "instance_id",
+        "symbol",
+        "footprint",
+        "value"
+      ],
+      "title": "BoardPart",
+      "type": "object"
+    },
     "BoardSelection": {
       "additionalProperties": false,
       "properties": {
@@ -362,6 +578,54 @@
         "target"
       ],
       "title": "Connection",
+      "type": "object"
+    },
+    "CustomBoard": {
+      "additionalProperties": false,
+      "description": "The board's design. The project's `firmware` runs on the block named by `mcu`.",
+      "properties": {
+        "blocks": {
+          "items": {
+            "$ref": "#/$defs/BlockInstance"
+          },
+          "maxItems": 60,
+          "title": "Blocks",
+          "type": "array"
+        },
+        "mcu": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,39}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mcu"
+        },
+        "nets": {
+          "items": {
+            "$ref": "#/$defs/BoardNet"
+          },
+          "maxItems": 1000,
+          "title": "Nets",
+          "type": "array"
+        },
+        "outline": {
+          "$ref": "#/$defs/BoardOutline"
+        },
+        "parts": {
+          "items": {
+            "$ref": "#/$defs/BoardPart"
+          },
+          "maxItems": 300,
+          "title": "Parts",
+          "type": "array"
+        }
+      },
+      "title": "CustomBoard",
       "type": "object"
     },
     "Documentation": {
@@ -1292,6 +1556,17 @@
       "maxItems": 2000,
       "title": "Connections",
       "type": "array"
+    },
+    "custom_board": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CustomBoard"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "documentation": {
       "$ref": "#/$defs/Documentation"

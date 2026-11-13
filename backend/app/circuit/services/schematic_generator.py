@@ -16,6 +16,7 @@ from app.circuit.services.pin_allocator import (
     signal_type_of,
     unit_labels,
 )
+from app.custom_board.firmware import pin_assignments as custom_pin_assignments
 from app.schemas.project_spec import BOARD_INSTANCE_ID, Connection, PinRef, ProjectSpec, SignalType
 from app.services.hardware.compatibility import PartFacts
 
@@ -42,6 +43,8 @@ def pin_assignments(
 
     A wire to another board is a signal too, named after that board and its pin (ESP32_RX).
     """
+    if spec.custom_board is not None:
+        return custom_pin_assignments(spec.custom_board) if board_id == BOARD_INSTANCE_ID else []
     slug = spec.board_slug(board_id)
     if slug is None or slug not in facts:
         return []

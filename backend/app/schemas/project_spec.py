@@ -268,6 +268,108 @@ class EnclosureConfig(SpecModel):
         return self
 
 
+# ---- Custom boards: a PCB designed for the project (docs/CUSTOM_BOARDS.md).
+# Parts come from KiCad's libraries ("Library:Name"), not from the hardware catalogue.
+
+MAX_BLOCK_PARAMETERS = 30
+KicadId = Annotated[
+    str, StringConstraints(pattern=r"^[A-Za-z0-9_.+-]{1,80}:[A-Za-z0-9_.,+()-]{1,120}$")
+]
+# Net names as KiCad accepts them, kept to characters that survive every export format.
+NetName = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_+./~-]{1,40}$")]
+PortName = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_+./~#-]{1,40}$")]
+ParameterName = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,39}$")]
+ParameterValue = float | bool | Annotated[str, StringConstraints(max_length=100)]
+
+
+class BlockInstance(SpecModel):
+    """A reviewed subcircuit from the block library, such as an MCU core or a buck converter.
+
+    `block` names the library entry. Its parts, internal nets and the values its parameters
+    produce come from the library, so the spec records only the choices.
+    """
+
+    instance_id: InstanceId
+    block: Slug
+    label: PartLabel | None = None
+    parameters: dict[ParameterName, ParameterValue] = Field(
+        default_factory=dict, max_length=MAX_BLOCK_PARAMETERS
+    )
+
+
+class BoardPart(SpecModel):
+    """One part placed on the board outside any block, such as a connector or an indicator."""
+
+    instance_id: InstanceId
+    symbol: KicadId
+    footprint: KicadId
+    value: ShortText
+    # Manufacturer part number, when one specific product is meant.
+    mpn: str | None = Field(default=None, max_length=80)
+    purpose: str | None = Field(default=None, max_length=500)
+
+
+class BoardNetMember(SpecModel):
+    """A block's port, or a part's pin by its number in the KiCad symbol."""
+
+    instance_id: InstanceId
+    port: PortName
+
+
+class BoardNet(SpecModel):
+    name: NetName
+    members: list[BoardNetMember] = Field(min_length=2, max_length=200)
+
+
+class BoardOutline(SpecModel):
+    width_mm: Millimetres = 100.0
+    height_mm: Millimetres = 80.0
+    corner_radius_mm: float = Field(default=1.0, ge=0, le=50)
+    # Diameter of a hole near each corner; None leaves the corners free.
+    mounting_hole_mm: float | None = Field(default=3.2, ge=1, le=10)
+    copper_layers: Literal[2, 4] = 2
+
+    @model_validator(mode="after")
+    def _fits(self) -> Self:
+        if self.corner_radius_mm * 2 >= min(self.width_mm, self.height_mm):
+            raise ValueError("the corner radius is too large for the board")
+        return self
+
+
+class CustomBoard(SpecModel):
+    """The board's design. The project's `firmware` runs on the block named by `mcu`."""
+
+    outline: BoardOutline = Field(default_factory=BoardOutline)
+    mcu: InstanceId | None = None
+    blocks: list[BlockInstance] = Field(default_factory=list, max_length=60)
+    parts: list[BoardPart] = Field(default_factory=list, max_length=300)
+    nets: list[BoardNet] = Field(default_factory=list, max_length=1000)
+
+    @model_validator(mode="after")
+    def _references_are_consistent(self) -> Self:
+        block_ids = [b.instance_id for b in self.blocks]
+        ids = block_ids + [p.instance_id for p in self.parts]
+        if len(ids) != len(set(ids)):
+            raise ValueError("each block and part needs its own instance_id")
+        if BOARD_INSTANCE_ID in ids:
+            raise ValueError(f"'{BOARD_INSTANCE_ID}' is reserved")
+        if self.mcu is not None and self.mcu not in block_ids:
+            raise ValueError(f"the microcontroller '{self.mcu}' isn't one of the board's blocks")
+        names = [n.name for n in self.nets]
+        if len(names) != len(set(names)):
+            raise ValueError("net names must be unique")
+        known, joined = set(ids), set[tuple[str, str]]()
+        for net in self.nets:
+            for member in net.members:
+                if member.instance_id not in known:
+                    raise ValueError(f"net {net.name} references unknown '{member.instance_id}'")
+                end = (member.instance_id, member.port)
+                if end in joined:
+                    raise ValueError(f"{member.instance_id}.{member.port} is on more than one net")
+                joined.add(end)
+        return self
+
+
 class Documentation(SpecModel):
     notes: str = Field(default="", max_length=50_000)
     assumptions: list[ShortText] = Field(default_factory=list, max_length=100)
@@ -287,11 +389,20 @@ class ProjectSpec(SpecModel):
     documentation: Documentation = Field(default_factory=Documentation)
     circuit_layout: CircuitLayout = Field(default_factory=CircuitLayout)
     enclosure: EnclosureConfig | None = None
+    # A board designed for this project instead of a dev board with modules. Such a project
+    # has no `board`, `boards`, `components` or `connections`; its wiring is `custom_board.nets`.
+    custom_board: CustomBoard | None = None
     # Validation items a person has reviewed and accepted, by check key.
     confirmed_checks: list[str] = Field(default_factory=list, max_length=200)
 
     @model_validator(mode="after")
     def references_are_consistent(self) -> Self:
+        if self.custom_board is not None and (
+            self.board or self.boards or self.components or self.connections
+        ):
+            raise ValueError(
+                "a custom board can't be combined with a dev board, modules or their wiring"
+            )
         ids = [c.instance_id for c in self.components]
         if len(ids) != len(set(ids)):
             raise ValueError("component instance_id values must be unique")
@@ -331,15 +442,24 @@ class ProjectSpec(SpecModel):
     def extra_board(self, instance_id: str) -> ExtraBoard | None:
         return next((b for b in self.boards if b.instance_id == instance_id), None)
 
+    def custom_mcu_block(self) -> str | None:
+        """On a custom board, the block slug of the microcontroller that runs `firmware`."""
+        board = self.custom_board
+        if board is None or board.mcu is None:
+            return None
+        return next((b.block for b in board.blocks if b.instance_id == board.mcu), None)
+
     def board_slug(self, instance_id: str = BOARD_INSTANCE_ID) -> str | None:
+        """The main board's catalogue slug, or on a custom board its microcontroller block's
+        slug, which has a compile profile of its own (app/circuit/board_profiles.py)."""
         if instance_id == BOARD_INSTANCE_ID:
-            return self.board.slug if self.board else None
+            return self.board.slug if self.board else self.custom_mcu_block()
         extra = self.extra_board(instance_id)
         return extra.slug if extra else None
 
     def firmware_of(self, instance_id: str = BOARD_INSTANCE_ID) -> Firmware | None:
         if instance_id == BOARD_INSTANCE_ID:
-            return self.firmware if self.board else None
+            return self.firmware if self.board or self.custom_mcu_block() else None
         extra = self.extra_board(instance_id)
         return extra.firmware if extra else None
 

@@ -30,12 +30,12 @@ The spec suggested a top-level `workers/`. It will be added with the first real 
 
 ## Canonical project specification
 
-`ProjectSpec` in `backend/app/schemas/project_spec.py` is stored as JSONB on `projects.spec`. Version 1 holds requirements, board, components, connections, firmware and documentation.
+`ProjectSpec` in `backend/app/schemas/project_spec.py` is stored as JSONB on `projects.spec`. Version 1 holds requirements, board, extra boards, components, connections, firmware, documentation, circuit layout, enclosure and, for a board designed for the project, `custom_board` (see [CUSTOM_BOARDS.md](CUSTOM_BOARDS.md)).
 
 - Unknown fields are rejected (`extra="forbid"`).
 - Cross-field rules are enforced: unique instance IDs, connections must reference existing instances, firmware paths cannot traverse directories.
 - Every hardware slug must exist in the catalogue when saved, and a board must have category `board`.
-- Circuit layout, simulation and enclosure sections arrive as new schema versions. Add the version, register a function in `MIGRATIONS`, and stored documents are upgraded on read by `upgrade_spec`.
+- A new optional section with a default stays in version 1, since every stored document is still valid; circuit layout, enclosure, extra boards and `custom_board` were added that way. A change that would make stored documents invalid or mean something else needs a new version: add it, register a function in `MIGRATIONS`, and stored documents are upgraded on read by `upgrade_spec`.
 
 **Contract flow:** Pydantic models → `scripts/export_contracts.py` → `shared/project-schemas/openapi.json` → `npm run gen:api` → `frontend/.../core/schema.d.ts`. A test fails when the exports are stale.
 

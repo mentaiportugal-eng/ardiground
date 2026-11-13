@@ -440,6 +440,104 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/custom-board/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Blocks
+         * @description Every block, with its parts, ports, settings and the sources they come from.
+         */
+        get: operations["blocks_api_v1_custom_board_blocks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/custom-board/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check */
+        post: operations["check_api_v1_custom_board_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/custom-board/fabricate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fabricate Board
+         * @description Routes the board and returns the factory files (Gerbers, drill, pick-and-place, BOM)
+         *     with the routed KiCad project. Takes about a minute.
+         */
+        post: operations["fabricate_board_api_v1_custom_board_fabricate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/custom-board/kicad": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Kicad
+         * @description The board as a KiCad project ZIP. Refused while the checks report errors.
+         */
+        post: operations["kicad_api_v1_custom_board_kicad_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/custom-board/starter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Starter
+         * @description A working board to start a custom-board project from.
+         */
+        get: operations["starter_api_v1_custom_board_starter_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hardware": {
         parameters: {
             query?: never;
@@ -2024,6 +2122,59 @@ export interface components {
             github_configured: boolean;
             user: components["schemas"]["UserOut"] | null;
         };
+        /** BlockDef */
+        BlockDef: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "mcu" | "power" | "protection";
+            /** Layout Notes */
+            layout_notes?: string[];
+            mcu?: components["schemas"]["McuInfo"] | null;
+            /** Name */
+            name: string;
+            /** Parameters */
+            parameters?: components["schemas"]["ParameterDef"][];
+            /** Parts */
+            parts: components["schemas"]["PartDef"][];
+            /** Ports */
+            ports: components["schemas"]["PortDef"][];
+            /** Slug */
+            slug: string;
+            /** Sources */
+            sources: components["schemas"]["Source"][];
+            /** Summary */
+            summary: string;
+        };
+        /**
+         * BlockInstance
+         * @description A reviewed subcircuit from the block library, such as an MCU core or a buck converter.
+         *
+         *     `block` names the library entry. Its parts, internal nets and the values its parameters
+         *     produce come from the library, so the spec records only the choices.
+         */
+        BlockInstance: {
+            /** Block */
+            block: string;
+            /** Instance Id */
+            instance_id: string;
+            /** Label */
+            label?: string | null;
+            /** Parameters */
+            parameters?: {
+                [key: string]: number | boolean | string;
+            };
+        };
+        /** BoardCheck */
+        BoardCheck: {
+            /** Findings */
+            findings: components["schemas"]["Finding"][];
+            /** Ok */
+            ok: boolean;
+            /** Rails */
+            rails: components["schemas"]["Rail"][];
+        };
         /**
          * BoardMechanical
          * @description Real board geometry from the product's record, in mm from the board's corner.
@@ -2043,6 +2194,70 @@ export interface components {
             pads: components["schemas"]["MechanicalPad"][];
             /** Width Mm */
             width_mm: number;
+        };
+        /** BoardNet */
+        BoardNet: {
+            /** Members */
+            members: components["schemas"]["BoardNetMember"][];
+            /** Name */
+            name: string;
+        };
+        /**
+         * BoardNetMember
+         * @description A block's port, or a part's pin by its number in the KiCad symbol.
+         */
+        BoardNetMember: {
+            /** Instance Id */
+            instance_id: string;
+            /** Port */
+            port: string;
+        };
+        /** BoardOutline */
+        BoardOutline: {
+            /**
+             * Copper Layers
+             * @default 2
+             * @enum {integer}
+             */
+            copper_layers: 2 | 4;
+            /**
+             * Corner Radius Mm
+             * @default 1
+             */
+            corner_radius_mm: number;
+            /**
+             * Height Mm
+             * @default 80
+             */
+            height_mm: number;
+            /**
+             * Mounting Hole Mm
+             * @default 3.2
+             */
+            mounting_hole_mm: number | null;
+            /**
+             * Width Mm
+             * @default 100
+             */
+            width_mm: number;
+        };
+        /**
+         * BoardPart
+         * @description One part placed on the board outside any block, such as a connector or an indicator.
+         */
+        BoardPart: {
+            /** Footprint */
+            footprint: string;
+            /** Instance Id */
+            instance_id: string;
+            /** Mpn */
+            mpn?: string | null;
+            /** Purpose */
+            purpose?: string | null;
+            /** Symbol */
+            symbol: string;
+            /** Value */
+            value: string;
         };
         /** BoardSelection */
         BoardSelection: {
@@ -2142,6 +2357,13 @@ export interface components {
         Capabilities: {
             compile: components["schemas"]["Capability"];
             enclosure_cad: components["schemas"]["Capability"];
+            /**
+             * @default {
+             *       "available": false,
+             *       "reason": "Not checked."
+             *     }
+             */
+            fabrication: components["schemas"]["Capability"];
             simulation: components["schemas"]["SimulationCapability"];
             /**
              * Wokwi Boards
@@ -2282,6 +2504,13 @@ export interface components {
              * @enum {string}
              */
             status: "ok" | "notes" | "errors" | "no_board";
+        };
+        /** Cite */
+        Cite: {
+            /** Source */
+            source: string;
+            /** Where */
+            where: string;
         };
         /** ClarificationAnswer */
         ClarificationAnswer: {
@@ -2671,6 +2900,21 @@ export interface components {
             /** Z */
             z: number;
         };
+        /**
+         * CustomBoard
+         * @description The board's design. The project's `firmware` runs on the block named by `mcu`.
+         */
+        CustomBoard: {
+            /** Blocks */
+            blocks?: components["schemas"]["BlockInstance"][];
+            /** Mcu */
+            mcu?: string | null;
+            /** Nets */
+            nets?: components["schemas"]["BoardNet"][];
+            outline?: components["schemas"]["BoardOutline"];
+            /** Parts */
+            parts?: components["schemas"]["BoardPart"][];
+        };
         /** CustomLimits */
         CustomLimits: {
             /** Ai Daily Tokens Per Member */
@@ -2978,6 +3222,22 @@ export interface components {
             /** Path */
             path: string;
         };
+        /** Finding */
+        Finding: {
+            /** Code */
+            code: string;
+            /** Instance Id */
+            instance_id?: string | null;
+            /** Message */
+            message: string;
+            /** Net */
+            net?: string | null;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "error" | "unknown" | "pass";
+        };
         /** Firmware */
         Firmware: {
             /** Files */
@@ -3245,6 +3505,21 @@ export interface components {
             /** Website */
             website?: string | null;
         };
+        /**
+         * McuInfo
+         * @description How code is built for the block's microcontroller.
+         */
+        McuInfo: {
+            /** Arduino Pins */
+            arduino_pins: {
+                [key: string]: string;
+            };
+            cite: components["schemas"]["Cite"];
+            /** Clock Hz */
+            clock_hz: number;
+            /** Fqbn */
+            fqbn: string;
+        };
         /** MechanicalHole */
         MechanicalHole: {
             /** Diameter */
@@ -3508,6 +3783,13 @@ export interface components {
             /** Unit */
             unit: number;
         };
+        /** Option */
+        Option: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: number | boolean | string;
+        };
         /** OrgLimits */
         OrgLimits: {
             /** Ai Daily Tokens Per Member */
@@ -3573,6 +3855,55 @@ export interface components {
             size?: ("1-10" | "11-50" | "51-200" | "201-1000" | "1000+") | null;
             /** Website */
             website?: string | null;
+        };
+        /**
+         * ParameterDef
+         * @description A choice the person makes. Either one of `options`, or a number within the limits.
+         */
+        ParameterDef: {
+            cite?: components["schemas"]["Cite"] | null;
+            /** Default */
+            default: number | boolean | string;
+            /** Label */
+            label: string;
+            /** Maximum */
+            maximum?: number | null;
+            /** Minimum */
+            minimum?: number | null;
+            /** Name */
+            name: string;
+            /** Note */
+            note?: string | null;
+            /** Options */
+            options?: components["schemas"]["Option"][];
+            /** Unit */
+            unit?: string | null;
+        };
+        /** PartDef */
+        PartDef: {
+            cite: components["schemas"]["Cite"];
+            /** Footprint */
+            footprint: string;
+            /** Mpn */
+            mpn?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Pins */
+            pins: {
+                [key: string]: string;
+            };
+            /** Ref */
+            ref: string;
+            /** Symbol */
+            symbol: string;
+            /** To Choose */
+            to_choose?: string | null;
+            /** Value */
+            value: string;
+            /** When */
+            when?: {
+                [key: string]: number | boolean | string;
+            };
         };
         /** PartRequest */
         PartRequest: {
@@ -3725,6 +4056,60 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * PortDef
+         * @description A connection to the rest of the board, attached to one internal net.
+         */
+        PortDef: {
+            /** Above Output */
+            above_output?: string | null;
+            cite?: components["schemas"]["Cite"] | null;
+            /** Description */
+            description: string;
+            /** Draw A */
+            draw_a?: number | null;
+            /** Draw Through */
+            draw_through?: string | null;
+            /** Draw Unknown */
+            draw_unknown?: string | null;
+            /**
+             * Drop Max V
+             * @default 0
+             */
+            drop_max_v: number;
+            /** I Max A */
+            i_max_a?: number | null;
+            /** I Max Param */
+            i_max_param?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "supply_in" | "power_in" | "power_out" | "ground" | "digital_io" | "analog_in";
+            /** Name */
+            name: string;
+            /** Net */
+            net: string;
+            /**
+             * Required
+             * @default false
+             */
+            required: boolean;
+            /** V Max */
+            v_max?: number | null;
+            /** V Max Param */
+            v_max_param?: string | null;
+            /** V Min */
+            v_min?: number | null;
+            /** V Min Param */
+            v_min_param?: string | null;
+            /** Voltage */
+            voltage?: number | null;
+            /** Voltage From */
+            voltage_from?: string | null;
+            /** Voltage Param */
+            voltage_param?: string | null;
+        };
         /** PowerSummary */
         PowerSummary: {
             /** Known Current Ma */
@@ -3838,6 +4223,7 @@ export interface components {
             confirmed_checks?: string[];
             /** Connections */
             connections?: components["schemas"]["Connection"][];
+            custom_board?: components["schemas"]["CustomBoard"] | null;
             documentation?: components["schemas"]["Documentation"];
             enclosure?: components["schemas"]["EnclosureConfig"] | null;
             firmware?: components["schemas"]["Firmware"];
@@ -3966,6 +4352,31 @@ export interface components {
             /** Is User Edited */
             is_user_edited: boolean;
             report: components["schemas"]["CompatibilityReport"];
+        };
+        /**
+         * Rail
+         * @description A supply net: its source, its voltage range and the current asked of it.
+         */
+        Rail: {
+            /** Demand A */
+            demand_a: number;
+            /** Limit A */
+            limit_a: number | null;
+            /** Net */
+            net: string;
+            /** Source */
+            source: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "error" | "unknown" | "pass";
+            /** Unquantified */
+            unquantified: string[];
+            /** Voltage Max */
+            voltage_max: number;
+            /** Voltage Min */
+            voltage_min: number;
         };
         /** RecommendRequest */
         RecommendRequest: {
@@ -4110,6 +4521,24 @@ export interface components {
             name: string;
             /** Version */
             version: string | null;
+        };
+        /** Source */
+        Source: {
+            /** Document */
+            document: string;
+            /** Key */
+            key: string;
+            /** Publisher */
+            publisher: string;
+            /** Revision */
+            revision: string;
+            /** Title */
+            title: string;
+            /**
+             * Url
+             * Format: uri
+             */
+            url: string;
         };
         /** SourceFile */
         SourceFile: {
@@ -5216,6 +5645,169 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CircuitReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    blocks_api_v1_custom_board_blocks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                ardiground_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockDef"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_api_v1_custom_board_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                ardiground_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomBoard"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardCheck"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    fabricate_board_api_v1_custom_board_fabricate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                ardiground_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomBoard"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": unknown;
+                };
+            };
+            /** @description Not possible */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    kicad_api_v1_custom_board_kicad_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                ardiground_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomBoard"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": unknown;
+                };
+            };
+            /** @description Board errors */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    starter_api_v1_custom_board_starter_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                ardiground_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomBoard"];
                 };
             };
             /** @description Validation Error */

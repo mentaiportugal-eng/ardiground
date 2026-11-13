@@ -14,6 +14,17 @@ export type ProjectCreate = Schemas['ProjectCreate'];
 export type ProjectUpdate = Schemas['ProjectUpdate'];
 export type ProjectSpec = Schemas['ProjectSpec'];
 export type ExtraBoard = Schemas['ExtraBoard'];
+export type CustomBoard = Schemas['CustomBoard'];
+export type BoardNet = Schemas['BoardNet'];
+export type BlockInstance = Schemas['BlockInstance'];
+export type BoardPart = Schemas['BoardPart'];
+export type BlockDef = Schemas['BlockDef'];
+export type PortDef = Schemas['PortDef'];
+export type ParameterDef = Schemas['ParameterDef'];
+export type PartDef = Schemas['PartDef'];
+export type BoardCheck = Schemas['BoardCheck'];
+export type BoardFinding = Schemas['Finding'];
+export type BoardRail = Schemas['Rail'];
 export type Firmware = Schemas['Firmware'];
 export type BoardValidation = Schemas['BoardValidation'];
 
@@ -537,5 +548,35 @@ export class LibrariesApi {
   /** The library at that version and everything it needs, each at an exact version. */
   resolve(name: string, version: string): Observable<LibraryResolution> {
     return this.http.get<LibraryResolution>(`${this.base}/resolve`, { params: { name, version } });
+  }
+}
+
+/** Custom boards: the block library, the design checks and the KiCad export. */
+@Injectable({ providedIn: 'root' })
+export class CustomBoardApi {
+  private readonly http = inject(HttpClient);
+  private readonly base = `${API}/custom-board`;
+
+  blocks(): Observable<BlockDef[]> {
+    return this.http.get<BlockDef[]>(`${this.base}/blocks`);
+  }
+
+  /** A working board to start from. */
+  starter(): Observable<CustomBoard> {
+    return this.http.get<CustomBoard>(`${this.base}/starter`);
+  }
+
+  check(board: CustomBoard): Observable<BoardCheck> {
+    return this.http.post<BoardCheck>(`${this.base}/check`, board);
+  }
+
+  /** The board as a KiCad project (a zip). Refused while the checks report errors. */
+  kicad(board: CustomBoard): Observable<Blob> {
+    return this.http.post(`${this.base}/kicad`, board, { responseType: 'blob' });
+  }
+
+  /** Routes the board and returns the factory files (a zip). Takes about a minute. */
+  fabricate(board: CustomBoard): Observable<Blob> {
+    return this.http.post(`${this.base}/fabricate`, board, { responseType: 'blob' });
   }
 }

@@ -36,3 +36,14 @@ Technical capabilities, from the [CI docs](https://docs.wokwi.com/wokwi-ci/getti
 ## OpenSCAD: technically ready, licence of output unconfirmed
 
 [GPL-2.0](https://openscad.org/about.html), and packaging notes a CGAL-related exception. Neither the project's about page nor its FAQ addresses the licence of designs or exports. Run it as a separate sandboxed process and don't bundle GPL libraries into generated files without review. Not installed on the development machine.
+
+## KiCad libraries and kicad-cli: in use
+
+The custom-board export (docs/CUSTOM_BOARDS.md) embeds symbols and footprints from the [KiCad libraries](https://gitlab.com/kicad/libraries), copied at tag 8.0.9 into `backend/app/custom_board/kicad/parts/` with their LICENSE.md. They are CC BY-SA 4.0 with an exception: designs and files generated with them are not bound by the licence. The copied files themselves are redistributed under CC BY-SA, so keep the licence and attribution with them and share changes to them alike.
+
+KiCad itself (`kicad-cli`, GPL-3.0) is meant to run as a separate program for ERC, DRC and Gerber output, as Arduino CLI is. KiCad 10.0.8 is installed on the development machine and checks the export in the tests.
+
+## Freerouting: in use for custom-board fabrication
+
+[Freerouting](https://github.com/freerouting/freerouting) 2.5.0 (GPL-3.0) autoroutes custom boards. It runs as a separate Java program (`java -jar`), exchanging Specctra DSN and SES files with KiCad, and is never linked into Ardiground, the same arrangement as Arduino CLI and kicad-cli. `scripts/setup_fabrication.py` installs the jar into `backend/.tools` and checks its SHA-256. Include it in the legal review before a commercial launch.
+

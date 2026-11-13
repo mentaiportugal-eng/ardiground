@@ -1,0 +1,141 @@
+{
+  "slug": "mcu-atmega328p",
+  "name": "ATmega328P core, 16 MHz",
+  "summary": "An ATmega328P (TQFP-32) on 5 V with a 16 MHz crystal, decoupling, the ADC supply filter, a protected reset line and a 6-pin ISP header. Code builds as for an Arduino UNO.",
+  "category": "mcu",
+  "sources": [
+    {
+      "key": "mchp-atmega328p",
+      "title": "ATmega48A/PA/88A/PA/168A/PA/328/P megaAVR Data Sheet",
+      "publisher": "Microchip Technology",
+      "document": "DS40002061B",
+      "revision": "2020",
+      "url": "https://ww1.microchip.com/downloads/en/DeviceDoc/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf"
+    },
+    {
+      "key": "mchp-an2519",
+      "title": "AN2519 AVR Microcontroller Hardware Design Considerations",
+      "publisher": "Microchip Technology",
+      "document": "DS00002519B",
+      "revision": "2018",
+      "url": "https://ww1.microchip.com/downloads/en/Appnotes/AN2519-AVR-Microcontroller-Hardware-Design-Considerations-00002519B.pdf"
+    },
+    {
+      "key": "arduino-avr-core",
+      "title": "ArduinoCore-avr, standard variant pin definitions",
+      "publisher": "Arduino",
+      "document": "variants/standard/pins_arduino.h",
+      "revision": "1.8.8",
+      "url": "https://github.com/arduino/ArduinoCore-avr/blob/1.8.8/variants/standard/pins_arduino.h"
+    },
+    {
+      "key": "diodes-1n4148w",
+      "title": "1N4148W Surface Mount Fast Switching Diode",
+      "publisher": "Diodes Incorporated",
+      "document": "DS30086",
+      "revision": "Rev. 32 - 2",
+      "url": "https://www.diodes.com/assets/Datasheets/ds30086.pdf"
+    }
+  ],
+  "parts": [
+    {
+      "ref": "U1",
+      "symbol": "MCU_Microchip_ATmega:ATmega328P-A",
+      "footprint": "Package_QFP:TQFP-32_7x7mm_P0.8mm",
+      "value": "ATmega328P-AU",
+      "mpn": "ATMEGA328P-AU",
+      "pins": {
+        "1": "PD3", "2": "PD4", "3": "GND", "4": "VCC", "5": "GND", "6": "VCC",
+        "7": "XTAL1", "8": "XTAL2", "9": "PD5", "10": "PD6", "11": "PD7",
+        "12": "PB0", "13": "PB1", "14": "PB2", "15": "PB3", "16": "PB4", "17": "PB5",
+        "18": "AVCC", "19": "ADC6", "20": "AREF", "21": "GND", "22": "ADC7",
+        "23": "PC0", "24": "PC1", "25": "PC2", "26": "PC3", "27": "PC4", "28": "PC5",
+        "29": "RESET", "30": "PD0", "31": "PD1", "32": "PD2"
+      },
+      "cite": { "source": "mchp-atmega328p", "where": "Section 1, pin configurations (32-pin TQFP)" }
+    },
+    {
+      "ref": "Y1",
+      "symbol": "Device:Crystal",
+      "footprint": "Crystal:Crystal_SMD_HC49-SD",
+      "value": "16MHz",
+      "pins": { "1": "XTAL1", "2": "XTAL2" },
+      "cite": { "source": "mchp-atmega328p", "where": "Section 9.4, Table 9-3: 8.0–16.0 MHz crystal" },
+      "to_choose": "A 16 MHz crystal whose specified load capacitance suits C1 = C2 = 22 pF plus the board's stray capacitance.",
+      "note": "The footprint is a placeholder until a product is chosen."
+    },
+    { "ref": "C1", "symbol": "Device:C", "footprint": "Capacitor_SMD:C_0603_1608Metric", "value": "22pF C0G", "pins": { "1": "XTAL1", "2": "GND" }, "cite": { "source": "mchp-atmega328p", "where": "Table 9-3: C1 and C2 12–22 pF for 8.0–16.0 MHz, always equal" } },
+    { "ref": "C2", "symbol": "Device:C", "footprint": "Capacitor_SMD:C_0603_1608Metric", "value": "22pF C0G", "pins": { "1": "XTAL2", "2": "GND" }, "cite": { "source": "mchp-atmega328p", "where": "Table 9-3: C1 and C2 12–22 pF for 8.0–16.0 MHz, always equal" } },
+    { "ref": "C3", "symbol": "Device:C", "footprint": "Capacitor_SMD:C_0603_1608Metric", "value": "100nF X7R", "pins": { "1": "VCC", "2": "GND" }, "cite": { "source": "mchp-an2519", "where": "Section 2.1: a decoupling capacitor for every pair of power and ground pins; Section 2.2: typically 100 nF" }, "note": "At pins 4 and 3." },
+    { "ref": "C4", "symbol": "Device:C", "footprint": "Capacitor_SMD:C_0603_1608Metric", "value": "100nF X7R", "pins": { "1": "VCC", "2": "GND" }, "cite": { "source": "mchp-an2519", "where": "Section 2.1: a decoupling capacitor for every pair of power and ground pins" }, "note": "At pins 6 and 5." },
+    { "ref": "L1", "symbol": "Device:L", "footprint": "Inductor_SMD:L_0805_2012Metric", "value": "10µH", "pins": { "1": "VCC", "2": "AVCC" }, "cite": { "source": "mchp-atmega328p", "where": "Section 24.6.2 and Figure 24-9: AVCC from VCC through an LC network, 10 µH" } },
+    { "ref": "C5", "symbol": "Device:C", "footprint": "Capacitor_SMD:C_0603_1608Metric", "value": "100nF X7R", "pins": { "1": "AVCC", "2": "GND" }, "cite": { "source": "mchp-atmega328p", "where": "Figure 24-9: 100 nF on AVCC" } },
+    { "ref": "C6", "symbol": "Device:C", "footprint": "Capacitor_SMD:C_0603_1608Metric", "value": "100nF X7R", "pins": { "1": "AREF", "2": "GND" }, "cite": { "source": "mchp-an2519", "where": "Section 2.2: AREF must also be decoupled, typically 100 nF" } },
+    { "ref": "R1", "symbol": "Device:R", "footprint": "Resistor_SMD:R_0603_1608Metric", "value": "10k", "pins": { "1": "VCC", "2": "RESET" }, "cite": { "source": "mchp-an2519", "where": "Section 3: reset pull-up at least 4.7 kΩ for STK600 programming, and not below 10 kΩ for debugWIRE" } },
+    {
+      "ref": "D1",
+      "symbol": "Diode:1N4148W",
+      "footprint": "Diode_SMD:D_SOD-123",
+      "value": "1N4148W",
+      "mpn": "1N4148W-7-F",
+      "pins": { "1": "VCC", "2": "RESET" },
+      "cite": { "source": "mchp-an2519", "where": "Section 3: without high-voltage programming, add an ESD protection diode from RESET to VCC" },
+      "note": "Cathode (pin 1) to VCC. No reset capacitor, because AN2519 Section 3 notes it stops debugWIRE working."
+    },
+    {
+      "ref": "J1",
+      "symbol": "Connector:AVR-ISP-6",
+      "footprint": "Connector_PinHeader_2.54mm:PinHeader_2x03_P2.54mm_Vertical",
+      "value": "ISP",
+      "pins": { "1": "PB4", "2": "VCC", "3": "PB5", "4": "PB3", "5": "RESET", "6": "GND" },
+      "cite": { "source": "mchp-an2519", "where": "Figure 4-1, 6-pin ISP header: 1 MISO, 2 VTG, 3 SCK, 4 MOSI, 5 RST, 6 GND" },
+      "note": "MISO, SCK and MOSI are PB4, PB5 and PB3 (Section 1, pin descriptions)."
+    }
+  ],
+  "ports": [
+    {
+      "name": "VCC",
+      "kind": "power_in",
+      "net": "VCC",
+      "description": "5 V supply.",
+      "required": true,
+      "v_min": 4.5,
+      "v_max": 5.5,
+      "draw_a": 0.2,
+      "cite": { "source": "mchp-atmega328p", "where": "Features, speed grade 0–20 MHz at 4.5–5.5 V; Section 30.1, absolute maximum DC current on VCC and GND pins 200 mA, used as the worst case" }
+    },
+    { "name": "GND", "kind": "ground", "net": "GND", "description": "Ground.", "required": true },
+    { "name": "PB0", "kind": "digital_io", "net": "PB0", "description": "Digital pin 8." },
+    { "name": "PB1", "kind": "digital_io", "net": "PB1", "description": "Digital pin 9, PWM." },
+    { "name": "PB2", "kind": "digital_io", "net": "PB2", "description": "Digital pin 10, PWM, SPI SS." },
+    { "name": "PB3", "kind": "digital_io", "net": "PB3", "description": "Digital pin 11, PWM, SPI MOSI. Shared with the ISP header: other SPI devices need series resistors (AN2519 Section 4.1.1)." },
+    { "name": "PB4", "kind": "digital_io", "net": "PB4", "description": "Digital pin 12, SPI MISO. Shared with the ISP header." },
+    { "name": "PB5", "kind": "digital_io", "net": "PB5", "description": "Digital pin 13, SPI SCK. Shared with the ISP header." },
+    { "name": "PC0", "kind": "digital_io", "net": "PC0", "description": "A0, analog input or digital pin 14." },
+    { "name": "PC1", "kind": "digital_io", "net": "PC1", "description": "A1, analog input or digital pin 15." },
+    { "name": "PC2", "kind": "digital_io", "net": "PC2", "description": "A2, analog input or digital pin 16." },
+    { "name": "PC3", "kind": "digital_io", "net": "PC3", "description": "A3, analog input or digital pin 17." },
+    { "name": "PC4", "kind": "digital_io", "net": "PC4", "description": "A4, analog input, digital pin 18 or I2C SDA." },
+    { "name": "PC5", "kind": "digital_io", "net": "PC5", "description": "A5, analog input, digital pin 19 or I2C SCL." },
+    { "name": "PD0", "kind": "digital_io", "net": "PD0", "description": "Digital pin 0, UART RX." },
+    { "name": "PD1", "kind": "digital_io", "net": "PD1", "description": "Digital pin 1, UART TX." },
+    { "name": "PD2", "kind": "digital_io", "net": "PD2", "description": "Digital pin 2, external interrupt 0." },
+    { "name": "PD3", "kind": "digital_io", "net": "PD3", "description": "Digital pin 3, PWM, external interrupt 1." },
+    { "name": "PD4", "kind": "digital_io", "net": "PD4", "description": "Digital pin 4." },
+    { "name": "PD5", "kind": "digital_io", "net": "PD5", "description": "Digital pin 5, PWM." },
+    { "name": "PD6", "kind": "digital_io", "net": "PD6", "description": "Digital pin 6, PWM." },
+    { "name": "PD7", "kind": "digital_io", "net": "PD7", "description": "Digital pin 7." },
+    { "name": "ADC6", "kind": "analog_in", "net": "ADC6", "description": "A6, analog input only (Section 1.1.9)." },
+    { "name": "ADC7", "kind": "analog_in", "net": "ADC7", "description": "A7, analog input only (Section 1.1.9)." }
+  ],
+  "layout_notes": [
+    "Place C3 and C4 at their VCC and GND pin pairs, and Y1 with C1 and C2 close to pins 7 and 8.",
+    "Run analog tracks over ground and away from switching digital tracks (Section 24.6.2)."
+  ],
+  "mcu": {
+    "fqbn": "arduino:avr:uno",
+    "clock_hz": 16000000,
+    "arduino_pins": { "PD0": "0", "PD1": "1", "PD2": "2", "PD3": "3", "PD4": "4", "PD5": "5", "PD6": "6", "PD7": "7", "PB0": "8", "PB1": "9", "PB2": "10", "PB3": "11", "PB4": "12", "PB5": "13", "PC0": "A0", "PC1": "A1", "PC2": "A2", "PC3": "A3", "PC4": "A4", "PC5": "A5", "ADC6": "A6", "ADC7": "A7" },
+    "cite": { "source": "arduino-avr-core", "where": "digital_pin_to_port_PGM and PIN_A0 to PIN_A7: D0-D7 are PD0-PD7, D8-D13 are PB0-PB5, A0-A5 are PC0-PC5, A6 and A7 are ADC6 and ADC7" }
+  }
+}

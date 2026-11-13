@@ -63,6 +63,13 @@ class Settings(BaseSettings):
     # Declares that this deployment isolates the compiler. Required in production.
     compile_sandboxed: bool = False
     compile_timeout_seconds: int = Field(default=300, ge=10, le=900)
+    # Custom-board fabrication (app/custom_board/kicad/fabricate.py): KiCad's command-line
+    # tool, the Freerouting jar and Java. Left unset, they are looked for in their usual
+    # places on a development machine. Production also needs `compile_sandboxed`.
+    kicad_cli_path: str | None = None
+    freerouting_jar: str | None = None
+    java_path: str | None = None
+    fabrication_timeout_seconds: int = Field(default=600, ge=60, le=1800)
 
     session_ttl_hours: int = 24 * 14
     rate_limit_per_minute: int = 600

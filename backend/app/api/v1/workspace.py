@@ -14,6 +14,7 @@ from app.circuit.board_profiles import PROFILES
 from app.circuit.schemas.circuit import CircuitReport
 from app.circuit.services.circuit_validator import validate_circuit
 from app.core.errors import AppError
+from app.custom_board.kicad.fabricate import fabrication_reason
 from app.firmware.schemas.firmware import CompileResult
 from app.firmware.services.arduino_compiler import (
     build_libraries,
@@ -62,6 +63,8 @@ class Capabilities(BaseModel):
     compile: Capability
     simulation: SimulationCapability
     enclosure_cad: Capability
+    # Routing a custom board and writing its factory files (KiCad, Freerouting, Java).
+    fabrication: Capability = Capability(available=False, reason="Not checked.")
     # Boards whose projects can be exported as Wokwi files (GET /projects/{id}/wokwi).
     wokwi_boards: list[str] = []
 
@@ -71,7 +74,9 @@ def capabilities(settings: AppSettings, _: CurrentUser) -> Capabilities:
     """What the server can actually do. Each flag flips when its integration ships."""
     reason = toolchain_reason(settings)
     boards = sorted(slug for slug, profile in PROFILES.items() if profile.simulator)
+    fabrication = fabrication_reason(settings)
     return Capabilities(
+        fabrication=Capability(available=fabrication is None, reason=fabrication),
         wokwi_boards=sorted(wokwi_export.BOARDS),
         compile=Capability(available=reason is None, reason=reason),
         simulation=SimulationCapability(

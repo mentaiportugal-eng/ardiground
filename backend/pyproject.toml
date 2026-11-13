@@ -39,6 +39,10 @@ build-backend = "setuptools.build_meta"
 [tool.setuptools.packages.find]
 include = ["app*"]
 
+[tool.setuptools.package-data]
+"app.custom_board" = ["blocks/*.json"]
+"app.custom_board.kicad" = ["parts/*.*", "parts/**/*"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]

@@ -2,7 +2,7 @@ import { comboOf, ShortcutId, Shortcuts, typingIn } from '../../../core/shortcut
 import { Spinner } from '../../../shared/loading';
 import { RouterLink } from '@angular/router';
 import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, HostListener, inject, OnDestroy, signal, untracked, viewChild } from '@angular/core';
-import { ComponentDetail, ComponentSummary, Connection, HardwareApi, ProjectSpec, Severity } from '../../../core/api';
+import { apiErrorMessage, ComponentDetail, ComponentSummary, Connection, CustomBoardApi, HardwareApi, ProjectSpec, Severity } from '../../../core/api';
 import { firstValueFrom } from 'rxjs';
 import { LayoutState } from '../../../core/layout-state';
 import { Icon, IconName } from '../../../shared/icon';
@@ -172,7 +172,14 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
               [showBreadboard]="showBreadboard()" [editable]="store.isOwner() && !locked()" [live]="liveParts()" (pressed)="pressPart($event)" (select)="selection.set($event)" (moved)="moveUnit($event)"
               (connect)="connect($event.a, $event.b)" (remove)="removeSelection($event)" />
           } @else {
-            <div class="blank empty"><h2>{{ 'Choose a board to begin' | t }}</h2><p>{{ 'Drag a board or a part here from the library. You can sketch with parts first and add a board later.' | t }}</p></div>
+            <div class="blank empty"><h2>{{ 'Choose a board to begin' | t }}</h2><p>{{ 'Drag a board or a part here from the library. You can sketch with parts first and add a board later.' | t }}</p>
+              @if (canStartCustom()) {
+                <p class="custom-start">{{ 'Or design your own PCB: a microcontroller, power supply and connectors on one board, exported to KiCad.' | t }}</p>
+                <button class="btn" type="button" data-testid="start-custom-board" [disabled]="startingCustom()" (click)="startCustomBoard()">
+                  <app-icon name="chip" [size]="15" /> {{ 'Design a custom board' | t }}</button>
+                @if (customError(); as e) { <p class="small">{{ e | t }}</p> }
+              }
+            </div>
           }
 
           @if (properties(); as p) {
@@ -610,6 +617,27 @@ export class CircuitTab implements OnDestroy {
   private readonly searchBox = viewChild<ElementRef<HTMLInputElement>>('search');
   protected readonly store = inject(ProjectStore);
   protected readonly assistant = inject(AssistantStore);
+  private readonly customBoards = inject(CustomBoardApi);
+  protected readonly startingCustom = signal(false);
+  protected readonly customError = signal<string | null>(null);
+  /** A custom board replaces the dev board and modules, so it's offered only on an empty circuit. */
+  protected readonly canStartCustom = computed(() => {
+    const spec = this.store.spec();
+    return this.store.isOwner() && !!spec && !spec.board && !spec.boards?.length && !spec.components?.length && !spec.connections?.length;
+  });
+
+  protected async startCustomBoard(): Promise<void> {
+    this.startingCustom.set(true);
+    this.customError.set(null);
+    try {
+      const board = await firstValueFrom(this.customBoards.starter());
+      this.store.patchSpec((spec) => ({ ...spec, custom_board: board }));
+    } catch (error) {
+      this.customError.set(apiErrorMessage(error));
+    } finally {
+      this.startingCustom.set(false);
+    }
+  }
   protected readonly sim = inject(SimulationStore);
   private readonly logBox = viewChild<ElementRef<HTMLElement>>('logBox');
   private readonly tone = new ToneOutput();
