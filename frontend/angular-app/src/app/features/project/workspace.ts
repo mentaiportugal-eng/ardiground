@@ -244,14 +244,15 @@ const TABS: { path: string; label: string; icon: IconName; key: WorkspaceTab; sh
       .save { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
       .when { display: none; }
       .tabs a:not(.on) .tab-text { display: none; }
-      .tools .btn:not(.ask) .btn-text { display: none; }
+      /* Hidden from sight only: the text stays the button's name for screen readers. */
+      .tools .btn:not(.ask) .btn-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
       .tools .btn:not(.ask) { width: 34px; padding: 0; justify-content: center; }
     }
     @container ws (max-width: 1180px) {
       .tabs a:not(.on) .tab-text { display: inline; }
       .bar { grid-template-columns: minmax(0, 1fr) auto; }
       .tabs { grid-column: 1 / -1; grid-row: 2; overflow-x: auto; justify-self: start; max-width: 100%; }
-      .btn-text { display: none; }
+      .btn-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
       .ask { width: 34px; padding: 0; justify-content: center; }
     }
     @media (max-width: 720px) {

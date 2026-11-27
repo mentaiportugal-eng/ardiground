@@ -527,7 +527,7 @@ const half = (v: number) => Math.round(v * 2) / 2;
     .top h2 { margin: 0 0 4px; }
     .modes { display: inline-flex; gap: 4px; padding: 3px; margin-bottom: 12px; border: 1.5px solid var(--border); border-radius: var(--radius-pill); }
     .modes button { display: inline-flex; gap: 6px; align-items: center; padding: 5px 14px; border: 0; border-radius: var(--radius-pill); background: none; color: var(--text-2); cursor: pointer; font: inherit; }
-    .modes button.on { background: var(--accent); color: #fff; font-weight: 600; }
+    .modes button.on { background: var(--accent); color: var(--ink); font-weight: 600; }
     .tools { display: flex; flex-wrap: wrap; gap: 6px; }
     .tools .btn { min-height: 30px; padding: 4px 10px; }
     .legend { margin: 10px 0 4px; }

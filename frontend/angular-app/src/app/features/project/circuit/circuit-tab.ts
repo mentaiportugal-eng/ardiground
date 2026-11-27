@@ -539,7 +539,7 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
     .reopen:focus-visible { outline: 2px solid var(--sunflower); outline-offset: 2px; }
     .center { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; padding: 8px 10px 10px; container: circ / inline-size; }
     .workbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 36px; }
-    .work { display: flex; flex: 1; gap: 8px; min-height: 0; }
+    .work { display: flex; flex: 1; gap: 8px; min-height: 240px; }
     .stage-col { display: flex; flex: 1; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }
     .counts {
       position: absolute; bottom: 10px; left: 50%; z-index: 2; display: flex; overflow: hidden; transform: translateX(-50%);
@@ -615,7 +615,7 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
     .details { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 2fr); gap: 8px; }
     .sim {
       display: grid; flex: none; grid-auto-flow: column; grid-template-columns: minmax(180px, 230px) minmax(300px, 360px);
-      grid-auto-columns: minmax(220px, 1fr); gap: 8px; height: 250px;
+      grid-auto-columns: minmax(220px, 1fr); gap: 8px; height: clamp(170px, 30vh, 250px);
     }
     .sim .card { overflow-y: auto; }
     .volts { flex: none; min-width: 64px; color: var(--text); text-align: right; }
@@ -699,7 +699,7 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
     .verify { color: var(--sunflower); white-space: nowrap; }
     .more { align-self: center; margin-top: 10px; }
     .add { display: grid; width: 28px; height: 28px; place-items: center; border: 1px solid var(--border-strong); border-radius: 50%; background: none; color: var(--text); cursor: pointer; transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease); }
-    .add:hover:not(:disabled) { border-color: var(--accent); background: var(--accent); color: #fff; }
+    .add:hover:not(:disabled) { border-color: var(--accent); background: var(--accent); color: var(--ink); }
     .add:disabled { cursor: not-allowed; opacity: 0.45; }
     .conn { margin-bottom: 7px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; transition: border-color var(--fast) var(--ease); }
     .conn:hover { border-color: var(--border-strong); }

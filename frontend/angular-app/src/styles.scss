@@ -23,15 +23,15 @@
   --border-strong: #cfcbc1;
   --text: #1d1c19;
   --text-2: #5a574f;
-  --text-3: #8a867c;
+  --text-3: #6f6b62;
 
   --accent: #ef7300;
-  --accent-text: #c25700;
+  --accent-text: #a84b00;
   --accent-dim: rgb(239 115 0 / 10%);
-  --warn: #b86400;
-  --success: #16a34a;
+  --warn: #9a5400;
+  --success: #15803d;
   --error: #dc2626;
-  --info: #0284c7;
+  --info: #0369a1;
   --danger-ink: #c0262d;
 
   /* Text and marks drawn on top of the accent and on paper: always dark. */
@@ -314,16 +314,17 @@ a:hover {
   opacity: 0.5;
 }
 
+/* Dark text on the orange: white on it is too faint to read comfortably (under 3:1). */
 .btn-primary {
   border-color: var(--accent);
   background: var(--accent);
-  color: #fff;
+  color: var(--ink);
   font-weight: 600;
 }
 
 .btn-primary:hover:not(:disabled) {
-  border-color: var(--accent-text);
-  background: var(--accent-text);
+  border-color: #f78a1d;
+  background: #f78a1d;
 }
 
 .btn-danger:hover:not(:disabled) {

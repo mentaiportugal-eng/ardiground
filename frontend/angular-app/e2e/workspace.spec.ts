@@ -46,7 +46,7 @@ async function wire(page: Page, from: string, to: string): Promise<void> {
 test('every tab opens, and templates start a project idea', async ({ page }) => {
   const errors = trackErrors(page);
   await signIn(page);
-  await page.getByRole('link', { name: 'Examples' }).click();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Examples' }).click();
   await page.locator('[data-template=doorbell]').click();
   await expect(page.getByTestId('prompt')).toHaveValue(/doorbell/);
   await page.getByRole('link', { name: 'Community' }).click();
@@ -94,6 +94,8 @@ test('the project overview presents a responsive studio for building and checkin
   await page.getByTestId('workflow-test').click();
   await expect(page).toHaveURL(/\/playground$/);
   await expect(page.getByTestId('readiness')).toBeVisible();
+  // The finished-device preview is on the Prototype tab: check it fits a phone there.
+  await page.getByRole('navigation', { name: 'Project workspace' }).getByRole('link', { name: 'Prototype' }).click();
 
   await page.setViewportSize({ width: 390, height: 800 });
   await expect(page.getByTestId('model-preview')).toBeVisible();
@@ -435,7 +437,7 @@ test('the circuit editor supports dragging parts and working at full size', asyn
 
 test('an example opens as a project with its circuit and code', async ({ page }) => {
   await signIn(page);
-  await page.getByRole('link', { name: 'Examples' }).click();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Examples' }).click();
   await expect(page.locator('[data-example]')).toHaveCount(7);
   await page.getByRole('button', { name: 'Open example: Doorbell with a light' }).click();
   await expect(page).toHaveURL(/\/playground$/);

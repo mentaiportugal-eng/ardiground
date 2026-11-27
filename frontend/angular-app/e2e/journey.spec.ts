@@ -51,7 +51,8 @@ test('sign in, create, edit, reload, browse hardware, sign out', async ({ page }
   expect(await page.evaluate(() => JSON.stringify(localStorage))).toBe('{}');
 
   // Create from a natural-language prompt, with no manual hardware selection.
-  await page.getByRole('link', { name: 'New project' }).first().click();
+  await page.getByTestId('new-project').first().click();
+  await page.getByTestId('new-project-continue').click();
   await expect(page).toHaveURL(/\/create$/);
   await expect(page.getByRole('heading', { name: 'What do you want to build?' })).toBeVisible();
   await page.screenshot({ path: 'test-results/ai-1-prompt.png' });
@@ -75,7 +76,7 @@ test('sign in, create, edit, reload, browse hardware, sign out', async ({ page }
   await page.getByRole('button', { name: 'Create My Project' }).click();
   await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
   await expect(page.getByTestId('functional')).toContainText('Start and pause with buttons');
-  await expect(page.getByRole('link', { name: /colour TFT/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /colour TFT/ })).toBeVisible();
   await page.screenshot({ path: 'test-results/ai-3-workspace.png', fullPage: true });
 
   // Edit through autosave, including catalogue-backed spec fields.
@@ -93,7 +94,7 @@ test('sign in, create, edit, reload, browse hardware, sign out', async ({ page }
   await expect(page.getByTestId('project-description')).toHaveValue('Tracks air conditions');
   await expect(page.getByTestId('project-requirements')).toHaveValue('Alert above 30 °C');
   await expect(page.getByTestId('board-select')).toHaveValue('esp32-devkitc-v4-wroom-32e');
-  await expect(page.getByRole('link', { name: /AM2302/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /AM2302/ })).toBeVisible();
 
   // Listed and searchable.
   await page.getByRole('link', { name: 'My Projects' }).first().click();

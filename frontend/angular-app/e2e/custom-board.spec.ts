@@ -83,7 +83,7 @@ test('a custom board goes from the starter to a KiCad project', async ({ page },
   await page.locator('[data-block="buck"] select').selectOption({ label: '3.3 V' });
   await expect(page.getByTestId('cb-status')).toHaveText(/errors/, { timeout: 20_000 });
   await expect(page.getByTestId('cb-checks')).toContainText('4.5–5.5 V');
-  await expect(page.getByTestId('kicad-download')).toBeDisabled();
+  await expect(page.getByTestId('kicad-download')).toHaveAttribute('title', /draft/);
   await page.screenshot({ path: testInfo.outputPath('2-error.png'), fullPage: true });
   await page.locator('[data-block="buck"] select').selectOption({ label: '5 V' });
   await expect(page.getByTestId('cb-status')).toHaveText('No errors', { timeout: 20_000 });

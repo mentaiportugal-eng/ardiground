@@ -85,6 +85,14 @@ interface PlacedPin {
   exit: Vector3;
 }
 
+/** True when WebGL is drawn by the CPU (SwiftShader, llvmpipe), as in browsers without a GPU. */
+function softwareRenderer(renderer: WebGLRenderer): boolean {
+  const gl = renderer.getContext();
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  const name = String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+  return /swiftshader|llvmpipe|software|basic render/i.test(name);
+}
+
 /** Clockwise as seen from above, matching the canvas. */
 export function turn(x: number, z: number, degrees: number): { x: number; z: number } {
   const a = (degrees * Math.PI) / 180;
@@ -140,7 +148,7 @@ function pinTop(art: string): number {
     canvas.deleting { cursor: not-allowed; }
     .pin-label { position: absolute; padding: 1px 5px; border-radius: 3px; background: rgb(29 28 25 / 85%); color: #fff; font-size: 12px; transform: translate(-50%, -150%); pointer-events: none; white-space: nowrap; }
     .note {
-      position: absolute; top: 10px; left: 12px; max-width: min(560px, calc(100% - 24px)); margin: 0; padding: 5px 10px;
+      position: absolute; top: 10px; right: 12px; max-width: min(520px, calc(100% - 24px)); margin: 0; padding: 5px 10px;
       border-radius: var(--radius); background: color-mix(in srgb, var(--surface) 82%, transparent); backdrop-filter: blur(6px);
       color: var(--text-2); font-size: 12px; pointer-events: none;
     }
@@ -337,7 +345,8 @@ export class Circuit3D implements AfterViewInit, OnDestroy {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.toneMapping = ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
-    this.renderer.shadowMap.enabled = true;
+    // Soft shadows cost a lot without a GPU (software WebGL): leave them out there.
+    this.renderer.shadowMap.enabled = !softwareRenderer(this.renderer);
     this.renderer.shadowMap.type = PCFSoftShadowMap;
     const environment = new PMREMGenerator(this.renderer);
     this.scene.environment = environment.fromScene(new RoomEnvironment(), 0.04).texture;
