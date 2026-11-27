@@ -4,6 +4,7 @@ import { apiErrorMessage, Build, MAIN_BOARD, WorkspaceApi } from '../../core/api
 import { I18n } from '../../core/i18n';
 import { ProjectStore } from './project-store';
 import { AvrSimulator, SimPinState } from './simulator/avr-simulator';
+import { PinTraces } from './simulator/pin-trace';
 import { ScreenConfig, WasmSimulator } from './simulator/wasm-simulator';
 import { Tm1637Decoder } from './simulator/tm1637-decoder';
 import { SonarDistance } from './simulator/ultrasonic';
@@ -183,6 +184,10 @@ export class SimulationStore {
   readonly serial = signal('');
   readonly log = signal<LogLine[]>([]);
   readonly pins = signal<Record<string, SimPinState>>({});
+  /** Every pin's recent edges, for the oscilloscope and the pin voltmeter. */
+  readonly traces = new PinTraces();
+  /** Time inside the main board's chip, updated with each refresh while running. */
+  readonly simSeconds = signal(0);
   readonly sounding = signal<ReadonlySet<string>>(new Set());
   readonly displays = signal<Readonly<Record<string, DisplayState>>>({});
   /** The measured pitch of each pin that is currently playing a tone. */
@@ -438,6 +443,8 @@ export class SimulationStore {
     }
     if (boards.some((b) => engines[b.id] === 'chip' && !this.builds()[b.id]?.hex)) return;
     if (!this.runs.length) {
+      this.traces.clear();
+      this.simSeconds.set(0);
       const rows = this.rows();
       this.runs = boards.map((board) => {
         const run: BoardRun = {
@@ -802,6 +809,7 @@ export class SimulationStore {
       const last = this.levels[row.pin];
       if (now === last) continue;
       this.levels[row.pin] = now;
+      this.traces.record(row.pin, sim.seconds(), now);
       this.dirty = true;
       if (DISPLAY_SIGNAL.test(row.signal) || this.busPins.has(row.pin)) continue;
       if ((now === 'high' || now === 'low') && (last === 'high' || last === 'low')) {
@@ -902,6 +910,7 @@ export class SimulationStore {
       );
     }
     this.toneHz.set(pitches);
+    this.simSeconds.set(nowSeconds);
     if (this.dirty) {
       this.dirty = false;
       this.pins.set({ ...this.levels });

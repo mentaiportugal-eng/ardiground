@@ -6,6 +6,7 @@ Anything not listed here uses the Brazilian text, which reads the same in Portug
 
 PT_PT = {
     # ---- Navigation, sign-in and settings
+    "This board's logic voltage isn't recorded, so the trace shows HIGH and LOW only.": 'A tensão lógica desta placa não está registada, por isso o traço mostra só HIGH e LOW.',
     'Your bench': 'A sua bancada',
     'Describe it, get a project': 'Descreva-o e receba um projeto',
     'Design your own board': 'Projete a sua própria placa',

@@ -401,6 +401,7 @@ export const PT_PT: Record<string, string> = {
   "These projects, their versions and their builds are deleted. This can't be undone.": "Estes projetos, as suas versões e compilações são eliminados. Isto não pode ser anulado.",
   "They chose Enterprise Custom and are waiting for these limits.": "Escolheram Enterprise Custom e estão a aguardar estes limites.",
   "This account has been disabled. Contact an Ardiground admin if you think this is a mistake.": "Esta conta foi desativada. Contacte um administrador do Ardiground se achar que é um engano.",
+  "This board's logic voltage isn't recorded, so the trace shows HIGH and LOW only.": "A tensão lógica desta placa não está registada, por isso o traço mostra só HIGH e LOW.",
   "This browser can't run the simulator yet. Use Chrome or Edge, or the Ardiground desktop app.": "Este navegador ainda não consegue executar o simulador. Use o Chrome ou o Edge, ou a aplicação desktop do Ardiground.",
   "This file was made by a newer version of Ardiground (format {version}). Update Ardiground to open it.": "Este ficheiro foi criado por uma versão mais recente do Ardiground (formato {version}). Atualize o Ardiground para o abrir.",
   "This is not an Ardiground project file.": "Este não é um ficheiro de projeto do Ardiground.",

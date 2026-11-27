@@ -7,6 +7,17 @@ sentences that have values in them.
 
 PT_BR = {
     # ---- Navigation and page titles
+    'avg': 'média',
+    'Oscilloscope': 'Osciloscópio',
+    'Channel': 'Canal',
+    'Time / div': 'Tempo / div',
+    'Pin on the oscilloscope': 'Pino no osciloscópio',
+    'Time per division': 'Tempo por divisão',
+    'Oscilloscope trace of {pin}': 'Traço do osciloscópio em {pin}',
+    'Average': 'Média',
+    'Duty': 'Ciclo ativo',
+    'Frequency': 'Frequência',
+    "This board's logic voltage isn't recorded, so the trace shows HIGH and LOW only.": 'A tensão lógica desta placa não está registrada, então o traço mostra só HIGH e LOW.',
     'Wires': 'Fios',
     'Explore examples': 'Explorar exemplos',
     'Your bench': 'Sua bancada',

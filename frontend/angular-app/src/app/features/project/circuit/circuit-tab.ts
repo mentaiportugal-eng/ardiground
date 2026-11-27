@@ -1,5 +1,7 @@
 import { SonarControl } from '../simulator/sonar-control';
 import { FaultPanel } from '../simulator/fault-panel';
+import { Oscilloscope } from '../simulator/oscilloscope';
+import { formatVolts, logicVoltage } from '../simulator/pin-trace';
 import { FirmwareProblemPanel } from '../firmware-problem';
 import { PartValue } from '../part-value';
 import { comboOf, ShortcutId, Shortcuts, typingIn } from '../../../core/shortcuts';
@@ -91,7 +93,7 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
 
 @Component({
   selector: 'app-circuit-tab',
-  imports: [CircuitCanvas, Circuit3D, Icon, PartArt, RouterLink, TranslatePipe, Spinner, SonarControl, FirmwareProblemPanel, PartValue, FaultPanel],
+  imports: [CircuitCanvas, Circuit3D, Icon, PartArt, RouterLink, TranslatePipe, Spinner, SonarControl, FirmwareProblemPanel, PartValue, FaultPanel, Oscilloscope],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="layout enter" [class.side-open]="sideOpen() && !locked()" [class.max]="layout.focus()">
@@ -285,6 +287,7 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
                   <span [class]="'led ' + sim.stateOf(row.pin)"></span>
                   <span class="mono small name">{{ row.signal | t }}</span>
                   <span class="faint small mono">{{ sim.stateOf(row.pin) | t }}</span>
+                  <span class="volts mono small" data-testid="pin-volts">@if (pinReadings()[row.pin]; as r) { {{ r.volts }}@if (r.avg) { <span class="faint"> {{ 'avg' | t }}</span> } }</span>
                   @if (row.isButton) {
                     <button type="button" class="btn hold" [disabled]="!sim.running()" (pointerdown)="sim.press(row, true)" (pointerup)="sim.press(row, false)" (pointerleave)="sim.press(row, false)">{{ 'Hold' | t }}</button>
                   }
@@ -292,6 +295,12 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
               }
             </ul>
           </section>
+          @if (sim.rows().length) {
+            <section class="card sim-scope" data-testid="oscilloscope">
+              <h2>{{ 'Oscilloscope' | t }}</h2>
+              <app-oscilloscope />
+            </section>
+          }
           @if (sim.sonars().length) {
             <section class="card sim-sonar">
               <h2>{{ 'Proximity sensor' | t }}</h2>
@@ -587,10 +596,15 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
     .swatch { display: inline-block; flex: none; width: 10px; height: 10px; border: 1px solid var(--border-strong); border-radius: 50%; }
     .constraint { margin-top: 4px; color: var(--sunflower); }
     .details { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 2fr); gap: 8px; }
-    .sim { display: grid; flex: none; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: 8px; height: 190px; }
+    .sim {
+      display: grid; flex: none; grid-auto-flow: column; grid-template-columns: minmax(180px, 230px) minmax(300px, 360px);
+      grid-auto-columns: minmax(220px, 1fr); gap: 8px; height: 250px;
+    }
+    .sim .card { overflow-y: auto; }
+    .volts { flex: none; min-width: 64px; color: var(--text); text-align: right; }
     .fw-slot { display: block; flex: none; margin-top: 8px; }
     .sim .card { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-    .sim.with-sonar { grid-template-columns: minmax(200px, 260px) minmax(260px, 340px) minmax(0, 1fr); height: 250px; }
+    
     .sim-sonar, .sim-faults { overflow-y: auto; }
     .sim h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; }
     .sim h2 .btn, .sim h2 .badge { white-space: nowrap; }
@@ -692,7 +706,7 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
     }
     /* The room the circuit has, not the window: the library panel and the main menu take some. */
     @container circ (max-width: 1000px) {
-      .sim, .sim.with-sonar { grid-template-columns: repeat(2, minmax(0, 1fr)); height: auto; }
+      .sim, .sim.with-sonar { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); height: auto; }
       .sim .card { max-height: 230px; }
       .sim-log { grid-column: 1 / -1; }
     }
@@ -1091,6 +1105,22 @@ export class CircuitTab implements OnDestroy {
   protected readonly boardName = computed(() => {
     const board = this.store.boardDetail();
     return board ? shortTitle(board) : 'None';
+  });
+  /**
+   * A voltmeter on every simulated pin: the level in volts, or the average over the last
+   * 100 ms when it switches (PWM). Blank when the board's logic voltage isn't recorded.
+   */
+  protected readonly pinReadings = computed(() => {
+    const now = this.sim.simSeconds();
+    const volts = logicVoltage(this.store.boardDetail()?.specifications);
+    const out: Record<string, { volts: string; avg: boolean } | null> = {};
+    for (const row of this.sim.rows()) {
+      const m = this.sim.traces.measure(row.pin, Math.max(0, now - 0.1), now);
+      if (m.duty === null || volts === null) out[row.pin] = null;
+      else if (m.duty > 0.02 && m.duty < 0.98 && m.frequency !== null) out[row.pin] = { volts: formatVolts(m.duty * volts), avg: true };
+      else out[row.pin] = { volts: formatVolts(m.level === 'high' ? volts : 0), avg: false };
+    }
+    return out;
   });
   /** Every board, for the summary: "UNO + Remote". */
   protected readonly boardsText = computed(() => {
