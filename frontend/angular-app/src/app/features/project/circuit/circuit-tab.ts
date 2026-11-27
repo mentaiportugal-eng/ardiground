@@ -96,31 +96,17 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
   template: `
     <div class="layout enter" [class.side-open]="sideOpen() && !locked()" [class.max]="layout.focus()">
       <section class="center">
-        <div class="toolbar panel-line" role="toolbar" [attr.aria-label]="'Circuit tools' | t">
+        <div class="workbar">
           @if (locked()) {
             <span class="run-mode" data-testid="run-mode" role="status"><span class="pulse"></span> {{ sim.busy() ? ('Getting ready…' | t) : ('Running' | t) }}<span class="faint"> {{ '· editing is locked' | t }}</span></span>
             <button type="button" class="btn compact" data-testid="run-mode-stop" [disabled]="sim.busy()" (click)="sim.stop()"><app-icon name="stop" [size]="13" /> {{ 'Stop' | t }}</button>
-            <span class="sep"></span>
           }
-          @if (store.isOwner() && !locked()) {
-            @for (t of tools; track t.id) {
-              <button type="button" class="tool" [class.on]="tool() === t.id" [attr.aria-pressed]="tool() === t.id" [attr.aria-label]="(t.label) | t" [title]="keys.hint(t.label | t, t.shortcut)" (click)="setTool(t.id)">
-                <app-icon [name]="t.icon" [size]="20" /><span>{{ t.label | t }}</span>
-              </button>
-            }
-            <button type="button" class="tool" [attr.aria-label]="'Component' | t" [title]="keys.hint('Component' | t, 'circuit.component')" (click)="focusSearch(search)"><app-icon name="plus" [size]="20" /><span>{{ 'Component' | t }}</span></button>
-            <button type="button" class="tool" [class.on]="tool() === 'delete'" [attr.aria-pressed]="tool() === 'delete'" [attr.aria-label]="'Delete' | t" [title]="keys.hint('Delete' | t, 'circuit.delete-tool')" (click)="setTool('delete')"><app-icon name="trash" [size]="20" /><span>{{ 'Delete' | t }}</span></button>
-            <button type="button" class="tool" [attr.aria-label]="'Rotate' | t" [title]="keys.hint('Rotate' | t, 'circuit.rotate')" data-testid="rotate" [disabled]="!canRotate()" (click)="rotateSelected()"><app-icon name="restart" [size]="20" /><span>{{ 'Rotate' | t }}</span></button>
-            <span class="sep"></span>
-            <button type="button" class="tool" [attr.aria-label]="'Undo' | t" [title]="keys.hint('Undo' | t, 'circuit.undo')" data-testid="undo" [disabled]="!past().length" (click)="undo()"><app-icon name="undo" [size]="20" /><span>{{ 'Undo' | t }}</span></button>
-            <button type="button" class="tool" [attr.aria-label]="'Redo' | t" [title]="keys.hint('Redo' | t, 'circuit.redo')" data-testid="redo" [disabled]="!future().length" (click)="redo()"><app-icon name="redo" [size]="20" /><span>{{ 'Redo' | t }}</span></button>
-            <span class="sep"></span>
-          }
-          <button type="button" class="tool" [attr.aria-label]="'Zoom in' | t" [title]="keys.hint('Zoom in' | t, 'circuit.zoom-in')" [disabled]="show3d()" (click)="canvas()?.zoom(0.8)"><app-icon name="plus" [size]="20" /><span>{{ 'Zoom In' | t }}</span></button>
-          <button type="button" class="tool" [attr.aria-label]="'Zoom out' | t" [title]="keys.hint('Zoom out' | t, 'circuit.zoom-out')" [disabled]="show3d()" (click)="canvas()?.zoom(1.25)"><app-icon name="minus" [size]="20" /><span>{{ 'Zoom Out' | t }}</span></button>
-          <button type="button" class="tool" [attr.aria-label]="'Fit to screen' | t" [title]="keys.hint('Fit to screen' | t, 'circuit.fit')" [disabled]="show3d()" (click)="canvas()?.fit()"><app-icon name="fit" [size]="20" /><span>{{ 'Fit' | t }}</span></button>
+          <div class="views" role="radiogroup" [attr.aria-label]="'Circuit view' | t">
+            <button type="button" role="radio" data-testid="view-breadboard" [class.on]="view() === 'breadboard' && !threeD()" [attr.aria-checked]="view() === 'breadboard' && !threeD()" (click)="view.set('breadboard'); threeD.set(false)">{{ 'Physical' | t }}</button>
+            <button type="button" role="radio" data-testid="view-schematic" [disabled]="locked()" [class.on]="view() === 'schematic' && !threeD()" [attr.aria-checked]="view() === 'schematic' && !threeD()" (click)="view.set('schematic'); threeD.set(false)">{{ 'Schematic' | t }}</button>
+            <button type="button" role="radio" data-testid="view-3d" [class.on]="threeD()" [attr.aria-checked]="threeD()" (click)="view.set('breadboard'); threeD.set(true)">{{ '3D' | t }}</button>
+          </div>
           @if (!locked()) {
-          <span class="sep"></span>
           <div class="views surface" role="radiogroup" [attr.aria-label]="'Work surface' | t">
             <button type="button" role="radio" data-testid="surface-breadboard" [title]="'Lay the circuit out on a breadboard' | t" [class.on]="showBreadboard()" [attr.aria-checked]="showBreadboard()" [disabled]="!store.isOwner() || view() === 'schematic'" (click)="setBreadboard(true)">{{ 'Breadboard' | t }}</button>
             <button type="button" role="radio" data-testid="surface-direct" [title]="'Wire parts straight to each other' | t" [class.on]="!showBreadboard()" [attr.aria-checked]="!showBreadboard()" [disabled]="!store.isOwner() || view() === 'schematic'" (click)="setBreadboard(false)">{{ 'No breadboard' | t }}</button>
@@ -128,33 +114,6 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
           }
           <span class="grow"></span>
           @if (layout.focus()) { <span [class]="statusBadge()" data-testid="max-status">{{ statusText() | t }}</span> }
-          @if (!locked()) {
-          <button type="button" class="tool" data-testid="toggle-library" [title]="keys.hint('Library' | t, 'circuit.library')" [class.on]="sideOpen()" [attr.aria-label]="(sideOpen() ? ('Hide' | t) : ('Show' | t)) + (' components library' | t)" [attr.aria-expanded]="sideOpen()" (click)="sideOpen.set(!sideOpen())"><app-icon name="chip" [size]="20" /><span>{{ 'Library' | t }}</span></button>
-          }
-          <button type="button" class="tool" data-testid="maximize" [title]="keys.hint((layout.focus() ? 'Restore' : 'Maximize') | t, 'circuit.maximize')" [attr.aria-label]="layout.focus() ? ('Restore' | t) : ('Maximize' | t)" [attr.aria-pressed]="layout.focus()" (click)="layout.focus.set(!layout.focus())"><app-icon [name]="layout.focus() ? 'minimize' : 'maximize'" [size]="20" /><span>{{ layout.focus() ? ('Restore' | t) : ('Maximize' | t) }}</span></button>
-        </div>
-
-        @if (tool() === 'wire' && store.isOwner() && !locked()) {
-          <div class="wire-colors" role="radiogroup" [attr.aria-label]="'Wire colour' | t" data-testid="wire-colors">
-            <span class="label">{{ 'Wire colour' | t }}</span>
-            @for (c of wireColors; track c.hex) {
-              <button type="button" role="radio" class="dot" [class.on]="wireColor() === c.hex" [attr.aria-checked]="wireColor() === c.hex"
-                [attr.aria-label]="c.name | t" [title]="c.name | t" [style.background]="c.hex" (click)="wireColor.set(c.hex)"></button>
-            }
-            <label class="dot custom" [class.on]="isCustom()" [title]="'Another colour' | t">
-              <input type="color" [attr.aria-label]="'Another colour' | t" [value]="wireColor() ?? '#ffffff'" (input)="wireColor.set($any($event.target).value)" />
-            </label>
-            @if (!wireColor()) { <span class="small need" role="status">{{ 'Choose a colour, then draw the wire.' | t }}</span> }
-          </div>
-        }
-
-        <div class="stage" [class.dropping]="dropping()" data-testid="circuit-stage" (dragover)="dragOver($event)" (dragleave)="dragLeave($event)" (drop)="drop($event)">
-          <div class="float" [class.over-3d]="show3d()">
-          <div class="views" role="radiogroup" [attr.aria-label]="'Circuit view' | t">
-            <button type="button" role="radio" data-testid="view-breadboard" [class.on]="view() === 'breadboard' && !threeD()" [attr.aria-checked]="view() === 'breadboard' && !threeD()" (click)="view.set('breadboard'); threeD.set(false)">{{ 'Physical' | t }}</button>
-            <button type="button" role="radio" data-testid="view-schematic" [disabled]="locked()" [class.on]="view() === 'schematic' && !threeD()" [attr.aria-checked]="view() === 'schematic' && !threeD()" (click)="view.set('schematic'); threeD.set(false)">{{ 'Schematic' | t }}</button>
-            <button type="button" role="radio" data-testid="view-3d" [class.on]="threeD()" [attr.aria-checked]="threeD()" (click)="view.set('breadboard'); threeD.set(true)">{{ '3D' | t }}</button>
-          </div>
           @if (!locked()) {
           <details class="menu" #actions>
             <summary class="btn compact" data-testid="actions-menu">{{ 'Actions' | t }}</summary>
@@ -174,7 +133,50 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
           }
           <button type="button" class="btn btn-primary compact" data-testid="circuit-ask" (click)="assistant.open.set(true)"><app-icon name="chat" [size]="14" /> {{ 'Ask Ardiground' | t }}</button>
           }
+        </div>
+        <div class="work">
+        <div class="toolbar" role="toolbar" aria-orientation="vertical" [attr.aria-label]="'Circuit tools' | t">
+          @if (store.isOwner() && !locked()) {
+            @for (t of tools; track t.id) {
+              <button type="button" class="tool" [class.on]="tool() === t.id" [attr.aria-pressed]="tool() === t.id" [attr.aria-label]="(t.label) | t" [title]="keys.hint(t.label | t, t.shortcut)" (click)="setTool(t.id)">
+                <app-icon [name]="t.icon" [size]="19" /><span class="tip">{{ t.label | t }}</span>
+              </button>
+            }
+            <button type="button" class="tool" [attr.aria-label]="'Component' | t" [title]="keys.hint('Component' | t, 'circuit.component')" (click)="focusSearch(search)"><app-icon name="plus" [size]="19" /><span class="tip">{{ 'Component' | t }}</span></button>
+            <button type="button" class="tool" [class.on]="tool() === 'delete'" [attr.aria-pressed]="tool() === 'delete'" [attr.aria-label]="'Delete' | t" [title]="keys.hint('Delete' | t, 'circuit.delete-tool')" (click)="setTool('delete')"><app-icon name="trash" [size]="19" /><span class="tip">{{ 'Delete' | t }}</span></button>
+            <button type="button" class="tool" [attr.aria-label]="'Rotate' | t" [title]="keys.hint('Rotate' | t, 'circuit.rotate')" data-testid="rotate" [disabled]="!canRotate()" (click)="rotateSelected()"><app-icon name="restart" [size]="19" /><span class="tip">{{ 'Rotate' | t }}</span></button>
+            <span class="sep" aria-hidden="true"></span>
+            <button type="button" class="tool" [attr.aria-label]="'Undo' | t" [title]="keys.hint('Undo' | t, 'circuit.undo')" data-testid="undo" [disabled]="!past().length" (click)="undo()"><app-icon name="undo" [size]="19" /><span class="tip">{{ 'Undo' | t }}</span></button>
+            <button type="button" class="tool" [attr.aria-label]="'Redo' | t" [title]="keys.hint('Redo' | t, 'circuit.redo')" data-testid="redo" [disabled]="!future().length" (click)="redo()"><app-icon name="redo" [size]="19" /><span class="tip">{{ 'Redo' | t }}</span></button>
+            <span class="sep" aria-hidden="true"></span>
+          }
+          <button type="button" class="tool" [attr.aria-label]="'Zoom in' | t" [title]="keys.hint('Zoom in' | t, 'circuit.zoom-in')" [disabled]="show3d()" (click)="canvas()?.zoom(0.8)"><app-icon name="plus" [size]="19" /><span class="tip">{{ 'Zoom In' | t }}</span></button>
+          <button type="button" class="tool" [attr.aria-label]="'Zoom out' | t" [title]="keys.hint('Zoom out' | t, 'circuit.zoom-out')" [disabled]="show3d()" (click)="canvas()?.zoom(1.25)"><app-icon name="minus" [size]="19" /><span class="tip">{{ 'Zoom Out' | t }}</span></button>
+          <button type="button" class="tool" [attr.aria-label]="'Fit to screen' | t" [title]="keys.hint('Fit to screen' | t, 'circuit.fit')" [disabled]="show3d()" (click)="canvas()?.fit()"><app-icon name="fit" [size]="19" /><span class="tip">{{ 'Fit' | t }}</span></button>
+          <span class="grow"></span>
+          @if (!locked()) {
+          <button type="button" class="tool" data-testid="toggle-library" [title]="keys.hint('Library' | t, 'circuit.library')" [class.on]="sideOpen()" [attr.aria-label]="(sideOpen() ? ('Hide' | t) : ('Show' | t)) + (' components library' | t)" [attr.aria-expanded]="sideOpen()" (click)="sideOpen.set(!sideOpen())"><app-icon name="chip" [size]="19" /><span class="tip">{{ 'Library' | t }}</span></button>
+          }
+          <button type="button" class="tool" data-testid="maximize" [title]="keys.hint((layout.focus() ? 'Restore' : 'Maximize') | t, 'circuit.maximize')" [attr.aria-label]="layout.focus() ? ('Restore' | t) : ('Maximize' | t)" [attr.aria-pressed]="layout.focus()" (click)="layout.focus.set(!layout.focus())"><app-icon [name]="layout.focus() ? 'minimize' : 'maximize'" [size]="19" /><span class="tip">{{ layout.focus() ? ('Restore' | t) : ('Maximize' | t) }}</span></button>
+        </div>
+        <div class="stage-col">
+
+        @if (tool() === 'wire' && store.isOwner() && !locked()) {
+          <div class="wire-colors" role="radiogroup" [attr.aria-label]="'Wire colour' | t" data-testid="wire-colors">
+            <span class="label">{{ 'Wire colour' | t }}</span>
+            @for (c of wireColors; track c.hex) {
+              <button type="button" role="radio" class="dot" [class.on]="wireColor() === c.hex" [attr.aria-checked]="wireColor() === c.hex"
+                [attr.aria-label]="c.name | t" [title]="c.name | t" [style.background]="c.hex" (click)="wireColor.set(c.hex)"></button>
+            }
+            <label class="dot custom" [class.on]="isCustom()" [title]="'Another colour' | t">
+              <input type="color" [attr.aria-label]="'Another colour' | t" [value]="wireColor() ?? '#ffffff'" (input)="wireColor.set($any($event.target).value)" />
+            </label>
+            @if (!wireColor()) { <span class="small need" role="status">{{ 'Choose a colour, then draw the wire.' | t }}</span> }
           </div>
+        }
+
+        <div class="stage" [class.dropping]="dropping()" data-testid="circuit-stage" (dragover)="dragOver($event)" (dragleave)="dragLeave($event)" (drop)="drop($event)">
+          <div class="counts" aria-hidden="true"><span><b>{{ store.partCount() }}</b> {{ 'Parts' | t }}</span><span><b>{{ store.connections().length }}</b> {{ 'Wires' | t }}</span></div>
           @if (hint()) { <span class="hint hand">{{ hint() | t }}</span> }
           @if (notice(); as text) { <p class="notice banner banner-warn small" role="status">{{ text | t }}</p> }
           @if (show3d() && units().length) {
@@ -268,6 +270,8 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
               @if (w.message) { <p class="small faint">{{ w.message | t }}</p> }
             </aside>
           }
+        </div>
+        </div>
         </div>
 
         @if (sim.panelOpen()) {
@@ -499,16 +503,26 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
     .layout { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 310px; height: 100%; min-height: 560px; }
     .reopen {
       position: absolute; top: 50%; right: 0; z-index: 9; display: flex; flex-direction: column; align-items: center; gap: 6px;
-      padding: 12px 6px; border: 1.5px solid var(--tangerine); border-right: 0; border-radius: 12px 0 0 12px / 14px 0 0 10px;
-      background: var(--bg-2); color: var(--tangerine); font: 700 15px var(--hand); cursor: pointer;
-      box-shadow: -3px 3px 0 var(--ink); transform: translateY(-50%);
+      padding: 12px 6px; border: 1px solid var(--border); border-right: 0; border-radius: var(--radius-lg) 0 0 var(--radius-lg);
+      background: var(--surface); color: var(--accent-text); font: 600 12.5px var(--sans); cursor: pointer;
+      box-shadow: var(--shadow); transform: translateY(-50%);
       transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease), padding var(--fast) var(--ease);
     }
     .reopen span { writing-mode: vertical-rl; transform: rotate(180deg); }
-    .reopen:hover { padding-right: 10px; background: var(--tangerine); color: var(--ink); }
+    .reopen:hover { padding-right: 10px; background: var(--accent-dim); }
     .reopen:focus-visible { outline: 2px solid var(--sunflower); outline-offset: 2px; }
-    .center { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; padding: 8px 8px 8px 10px; container: circ / inline-size; }
-    .wire-colors { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; padding: 5px 10px; border: 1.5px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-2); }
+    .center { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; padding: 8px 10px 10px; container: circ / inline-size; }
+    .workbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 36px; }
+    .work { display: flex; flex: 1; gap: 8px; min-height: 0; }
+    .stage-col { display: flex; flex: 1; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }
+    .counts {
+      position: absolute; bottom: 10px; left: 50%; z-index: 2; display: flex; overflow: hidden; transform: translateX(-50%);
+      border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-sm); pointer-events: none;
+    }
+    .counts span { padding: 5px 12px; color: var(--text-3); font: 500 10.5px/1.4 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; }
+    .counts span + span { border-left: 1px solid var(--border); }
+    .counts b { margin-right: 4px; color: var(--text); font: 650 13px var(--sans); letter-spacing: 0; }
+    .wire-colors { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
     .dot { position: relative; display: inline-block; flex: none; width: 22px; height: 22px; padding: 0; border: 2px solid var(--border-strong); border-radius: 50%; cursor: pointer; }
     .dot.small-dot { width: 16px; height: 16px; margin-right: 3px; }
     .dot.on { border-color: var(--text); box-shadow: 0 0 0 2px var(--accent); }
@@ -516,37 +530,46 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
     .dot.custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
     .wire-colors .need { color: var(--sunflower); }
     .colour-edit { display: flex; flex-wrap: wrap; align-items: center; }
-    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 1px; padding: 3px 8px; border: 1.5px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-2); }
-    .tool { display: flex; flex-direction: column; align-items: center; gap: 0; min-width: 44px; padding: 3px 4px; border: 1.5px solid transparent; border-radius: var(--radius); background: none; color: var(--text-2); font: 12.5px var(--hand); cursor: pointer; transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease); }
-    .tool:hover:not(:disabled) { background: var(--surface); color: var(--text); }
-    .tool.on { border-color: var(--tangerine); color: var(--tangerine); }
+    .toolbar {
+      display: flex; flex: none; flex-direction: column; align-items: center; gap: 2px; width: 46px; padding: 6px 4px; overflow-y: auto;
+      border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-sm);
+    }
+    .tool {
+      position: relative; display: grid; flex: none; width: 36px; height: 36px; place-items: center; padding: 0; border: 1px solid transparent;
+      border-radius: var(--radius); background: none; color: var(--text-2); cursor: pointer;
+      transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+    }
+    .tool .tip { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .tool:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
+    .tool.on { border-color: color-mix(in srgb, var(--accent) 40%, transparent); background: var(--accent-dim); color: var(--accent-text); }
     .tool:disabled { cursor: not-allowed; opacity: 0.42; }
     .tool.check { justify-content: center; }
     .tool.check input { margin: 2px 0 3px; }
-    .sep { width: 1.5px; height: 28px; margin: 0 3px; background: var(--border); }
+    .sep { flex: none; width: 24px; height: 1px; margin: 4px 0; background: var(--border); }
     .grow { flex: 1; }
     .compact { min-height: 28px; padding: 0 10px; font-size: 12px; }
-    .views { display: inline-flex; margin-right: 5px; overflow: hidden; border: 1.5px solid var(--border-strong); border-radius: var(--radius); }
-    .views button { padding: 4px 10px; border: 0; background: none; color: var(--text-2); font: 12px var(--sans); cursor: pointer; }
-    .views .on { background: var(--tangerine); color: var(--ink); font-weight: 650; }
+    .views { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
+    .views button { padding: 4px 12px; border: 0; border-radius: 6px; background: none; color: var(--text-2); font: 500 12.5px var(--sans); cursor: pointer; }
+    .views button:hover:not(:disabled):not(.on) { color: var(--text); }
+    .views .on { background: var(--surface); box-shadow: var(--shadow-sm), inset 0 0 0 1px var(--border); color: var(--text); font-weight: 600; }
     .views button:disabled { cursor: not-allowed; opacity: 0.45; }
-    .surface { align-self: center; margin-right: 0; }
-    .menu { position: relative; margin-right: 5px; }
+    .surface { align-self: center; }
+    .menu { position: relative; }
     .menu summary { list-style: none; }
     .menu summary::-webkit-details-marker { display: none; }
-    .menu-list { position: absolute; top: calc(100% + 4px); right: 0; z-index: 20; display: flex; flex-direction: column; min-width: 210px; padding: 5px; border: 1.5px solid var(--border-strong); border-radius: var(--radius); background: var(--bg-2); }
+    .menu-list { position: absolute; top: calc(100% + 4px); right: 0; z-index: 20; display: flex; flex-direction: column; min-width: 210px; padding: 5px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-lg); }
     .menu-list button { padding: 6px 9px; border: 0; border-radius: var(--radius); background: none; color: var(--text); font: 13px var(--sans); text-align: left; cursor: pointer; }
     .menu-list button:hover:not(:disabled) { background: var(--surface-2); }
     .menu-list button:disabled { color: var(--text-3); cursor: not-allowed; }
     .stage.dropping { border-color: var(--tangerine); box-shadow: inset 0 0 0 1.5px var(--tangerine); }
     .stage { position: relative; flex: 1; min-height: 0; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--canvas); }
-    .hint { position: absolute; top: 8px; left: 14px; z-index: 2; color: var(--sunflower); font-size: 16px; pointer-events: none; }
-    .notice { position: absolute; top: 34px; left: 10px; z-index: 2; }
+    .hint { position: absolute; top: 10px; left: 14px; z-index: 2; padding: 3px 9px; border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-sm); color: var(--text-2); font-size: 12.5px; pointer-events: none; }
+    .notice { position: absolute; top: 42px; left: 10px; z-index: 2; }
     .blank { margin: 40px; }
-    .inspect { position: absolute; right: 10px; bottom: 10px; z-index: 3; width: 250px; padding: 9px 12px 10px; border: 1.5px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--bg-2); }
-    .inspect h3 { font-size: 18px; }
+    .inspect { position: absolute; right: 10px; bottom: 10px; z-index: 3; width: 260px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-lg); }
+    .inspect h3 { font-size: 14px; font-weight: 650; }
     /* Below the view switch and Actions menu, which stay usable while it is open. */
-    .props { top: 56px; bottom: auto; width: 290px; max-height: calc(100% - 66px); overflow-y: auto; z-index: 3; }
+    .props { top: 10px; bottom: auto; width: 290px; max-height: calc(100% - 20px); overflow-y: auto; z-index: 3; }
     .props-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
     .props h3 { margin: 0; overflow-wrap: anywhere; }
     .props .own-name { margin: 8px 0 4px; }
@@ -587,7 +610,7 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
     .line.pin .text { color: var(--text-2); }
     .line.serial .text { color: var(--sunflower); }
     .caveat { margin-top: 2px; }
-    .run-mode { display: inline-flex; align-items: center; gap: 7px; margin: 0 8px 0 4px; color: var(--text); font: 700 18px var(--hand); white-space: nowrap; }
+    .run-mode { display: inline-flex; align-items: center; gap: 7px; margin: 0 4px; color: var(--text); font: 650 14px var(--sans); white-space: nowrap; }
     .run-mode .faint { font: 400 13px var(--sans); }
     .pulse { width: 10px; height: 10px; border-radius: 50%; background: var(--success); animation: run-pulse 1.1s ease-in-out infinite; }
     @keyframes run-pulse { 50% { opacity: 0.35; } }
@@ -595,16 +618,16 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
     .loading-3d { padding: 16px; }
     .float.over-3d .views { background: var(--surface); border-radius: var(--radius); }
     .float { position: absolute; top: 8px; right: 8px; z-index: 4; display: flex; align-items: center; gap: 2px; }
-    .card { padding: 5px 12px 7px; border: 1.5px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-2); }
-    .card h2 { display: flex; align-items: center; gap: 7px; }
+    .card { padding: 10px 14px 12px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-sm); }
+    .card h2 { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 650; }
     .state { font-family: var(--sans); font-weight: 400; color: var(--text-3); }
     .state.good { color: var(--success); }
     .groups { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-    .group { display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 7px; border: 1.5px solid var(--border-strong); border-radius: var(--radius); background: none; color: var(--text-2); font: 12px var(--sans); cursor: pointer; }
+    .group { display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 7px; border: 1px solid var(--border-strong); border-radius: var(--radius-pill); background: none; color: var(--text-2); font: 12px var(--sans); cursor: pointer; }
     .group.sev-ok { border-color: var(--success); color: var(--success); }
     .group.sev-warning { border-color: var(--sunflower); color: var(--sunflower); }
     .group.sev-error { border-color: var(--error); background: var(--error); color: #fff; }
-    .group.open { outline: 1.5px solid var(--vanilla); outline-offset: 1px; }
+    .group.open { outline: 2px solid var(--accent-dim); outline-offset: 1px; }
     .checks { display: flex; flex-direction: column; gap: 3px; max-height: 92px; margin: 6px 0 0; padding: 0; overflow-y: auto; list-style: none; font-size: 12px; }
     .checks li { padding-left: 9px; border-left: 3px solid var(--border-strong); color: var(--text-2); }
     .checks .sev-error { border-color: var(--flag-red); color: var(--text); }
@@ -613,38 +636,41 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
     .confirm { min-height: 22px; margin-left: 8px; padding: 0 7px; font-size: 11px; }
     .build { margin-top: 3px; }
     .err { color: var(--danger-ink); }
-    .side { display: flex; flex-direction: column; min-height: 0; background: var(--bg-2); border-left: 1.5px solid var(--border); }
+    .side { display: flex; flex-direction: column; min-height: 0; background: var(--surface); border-left: 1px solid var(--border); }
     .side-head { display: flex; align-items: center; padding: 6px 10px 0; }
     .side-tabs { display: flex; align-items: center; }
-    .side-tabs [role=tab] { padding: 6px 10px 8px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--text-2); font: 700 17px var(--hand); cursor: pointer; }
-    .side-tabs .on { border-color: var(--tangerine); color: var(--text); }
+    .side-tabs [role=tab] { padding: 8px 10px 9px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--text-3); font: 600 13px var(--sans); cursor: pointer; }
+    .side-tabs [role=tab]:hover { color: var(--text); }
+    .side-tabs .on { border-color: var(--accent); color: var(--text); }
     .close { margin-left: auto; }
     .tab-body { display: flex; flex: 1; flex-direction: column; min-height: 0; }
     .tab-body[hidden] { display: none; }
     .search { display: flex; align-items: center; gap: 7px; margin: 8px 12px 6px; color: var(--text-3); }
     .filters { display: flex; flex-wrap: wrap; gap: 3px; padding: 0 12px 6px; }
-    .filters button { padding: 2px 9px; border: 0; border-radius: var(--radius); background: none; color: var(--text-2); font: 14px var(--hand); cursor: pointer; }
-    .filters .on { background: var(--tangerine); color: var(--ink); font-weight: 700; }
+    .filters button { padding: 3px 10px; border: 1px solid var(--border); border-radius: var(--radius-pill); background: none; color: var(--text-2); font: 12px var(--sans); cursor: pointer; }
+    .filters button:hover { border-color: var(--border-strong); color: var(--text); }
+    .filters .on, .filters .on:hover { border-color: var(--accent); background: var(--accent-dim); color: var(--accent-text); font-weight: 600; }
     .list { display: flex; flex: 1; flex-direction: column; min-height: 0; padding: 2px 12px 12px; overflow-y: auto; }
-    .item { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; align-items: center; gap: 9px; padding: 8px 2px; background: var(--squiggle) left bottom repeat-x; }
-    .item.used .item-name { color: var(--sunflower); }
+    .item { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 7px 6px; border-radius: var(--radius); }
+    .item:hover { background: var(--surface-2); }
+    .item.used .item-name { color: var(--accent-text); }
     .item.can-drag { cursor: grab; }
-    .thumb { width: 58px; height: 46px; }
-    .thumb-3d { display: block; border-radius: 6px; background: #eceee9; pointer-events: none; }
+    .thumb { width: 52px; height: 42px; }
+    .thumb-3d { display: block; border: 1px solid var(--border); border-radius: 6px; background: #f1f0ec; pointer-events: none; }
     .item-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
-    .item-name { overflow: hidden; font: 700 15px var(--hand); text-overflow: ellipsis; white-space: nowrap; }
-    .others-head { margin-top: 14px; padding-top: 10px; border-top: 1.5px dashed var(--border); }
+    .item-name { overflow: hidden; font: 600 13px var(--sans); text-overflow: ellipsis; white-space: nowrap; }
+    .others-head { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border); }
     .others-head h3 { margin: 0 0 4px; font-size: 14px; }
     .others-head p { margin: 0 0 4px; }
     .other .item-name { color: var(--text-2); }
     .other a.item-text { text-decoration: none; }
-    .other-thumb { display: grid; place-items: center; width: 58px; height: 44px; border: 1.5px dashed var(--border); border-radius: var(--radius); color: var(--text-3); }
+    .other-thumb { display: grid; place-items: center; width: 52px; height: 42px; border: 1px dashed var(--border); border-radius: var(--radius); color: var(--text-3); }
     .verify { color: var(--sunflower); white-space: nowrap; }
     .more { align-self: center; margin-top: 10px; }
-    .add { display: grid; width: 30px; height: 30px; place-items: center; border: 1.5px solid var(--border-strong); border-radius: 50%; background: none; color: var(--text); cursor: pointer; transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease); }
-    .add:hover:not(:disabled) { border-color: var(--tangerine); background: var(--tangerine); color: var(--ink); }
+    .add { display: grid; width: 28px; height: 28px; place-items: center; border: 1px solid var(--border-strong); border-radius: 50%; background: none; color: var(--text); cursor: pointer; transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease); }
+    .add:hover:not(:disabled) { border-color: var(--accent); background: var(--accent); color: #fff; }
     .add:disabled { cursor: not-allowed; opacity: 0.45; }
-    .conn { margin-bottom: 7px; padding: 7px 8px; border: 1.5px solid var(--border); border-radius: var(--radius); cursor: pointer; transition: border-color var(--fast) var(--ease); }
+    .conn { margin-bottom: 7px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; transition: border-color var(--fast) var(--ease); }
     .conn:hover { border-color: var(--border-strong); }
     .conn.selected { border-color: var(--tangerine); }
     .conn-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
@@ -653,7 +679,7 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
     .conn-pins select { width: 92px; min-height: 26px; padding: 1px 4px; font: 11px var(--mono); }
     .conn-meta { display: flex; align-items: center; gap: 5px; margin-top: 3px; }
     .mini { width: 22px; height: 22px; margin-left: auto; }
-    .new { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px 12px; background: var(--squiggle) left top repeat-x; }
+    .new { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px 12px; border-top: 1px solid var(--border); }
     .new select { font-size: 12px; }
     @media (min-width: 1181px) {
       .layout:not(.side-open) { grid-template-columns: minmax(0, 1fr); }

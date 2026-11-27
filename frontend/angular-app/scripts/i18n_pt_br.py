@@ -7,6 +7,7 @@ sentences that have values in them.
 
 PT_BR = {
     # ---- Navigation and page titles
+    'Wires': 'Fios',
     'Explore examples': 'Explorar exemplos',
     'Your bench': 'Sua bancada',
     'Shortcuts': 'Atalhos',

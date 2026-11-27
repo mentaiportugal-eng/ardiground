@@ -1520,6 +1520,7 @@ export const PT_BR: Record<string, string> = {
   "Wire parts on a canvas. Pins, voltages and currents are checked against values taken from datasheets, so mistakes show up before anything gets hot.": "Ligue peças numa tela. Pinos, tensões e correntes são verificados com valores tirados de datasheets, para que os erros apareçam antes de algo esquentar.",
   "Wire parts straight to each other": "Ligar as peças diretamente entre si",
   "Wire tool": "Ferramenta Fio",
+  "Wires": "Fios",
   "Wiring": "Ligação",
   "Wiring checks passed": "Verificações da fiação aprovadas",
   "Wokwi is a separate service, free for personal use. Parts without a Wokwi match are listed in the README to add by hand.": "O Wokwi é um serviço à parte, gratuito para uso pessoal. Peças sem equivalente no Wokwi aparecem no README para adicionar à mão.",
