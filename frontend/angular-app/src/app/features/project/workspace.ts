@@ -194,21 +194,13 @@ const TABS: { path: string; label: string; icon: IconName; key: WorkspaceTab; sh
     .open-note { display: inline-flex; align-items: center; gap: 4px; max-width: 300px; color: var(--sunflower); }
     .open-note .mini { width: 20px; height: 20px; }
     .file { display: inline-flex; align-items: center; gap: 4px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    :host {
-      /* The workspace is a dark, neutral studio; its panels and every tab inside inherit these. */
-      --bg: #0b0d0c; --bg-2: #111412; --surface: #151917; --surface-2: #202622;
-      --border: rgb(229 236 224 / 11%); --border-strong: rgb(229 236 224 / 21%);
-      --text: #edf2e9; --text-2: #aab3a5; --text-3: #7d8779;
-      --accent: #a9e86a; --accent-dim: rgb(169 232 106 / 12%); --tangerine: #a9e86a;
-      --sunflower: #c9ef9a; --success: #74d394; --ink: #10150e;
-      display: block; height: 100vh; background: var(--bg); color: var(--text);
-    }
+    :host { display: block; height: 100vh; background: var(--bg); color: var(--text); }
     .frame { display: grid; grid-template-columns: minmax(0, 1fr); height: 100%; transition: grid-template-columns var(--medium) var(--ease); }
     .frame.with-assistant { grid-template-columns: minmax(0, 1fr) 370px; }
     .column { display: flex; flex-direction: column; min-width: 0; min-height: 0; container: ws / inline-size; }
     .bar {
       display: grid; flex: none; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 14px;
-      padding: 8px 12px; border-bottom: 1px solid var(--border);
+      padding: 8px 12px; border-bottom: 1px solid var(--border); background: var(--surface);
     }
     .id { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .back-link { flex: none; width: 30px; height: 30px; transform: scaleX(-1); }
@@ -224,13 +216,13 @@ const TABS: { path: string; label: string; icon: IconName; key: WorkspaceTab; sh
     .share { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 8px 12px 0; }
     .share input { flex: 1; min-width: 200px; font: 12px var(--mono); }
     /* The views, as one pill group in the middle of the bar. */
-    .tabs { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); }
+    .tabs { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
     .tabs a {
-      display: flex; align-items: center; gap: 6px; padding: 6px 13px; border-radius: 999px; color: var(--text-2);
+      display: flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 6px; color: var(--text-2);
       font-size: 12.5px; white-space: nowrap; transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
     }
     .tabs a:hover { color: var(--text); text-decoration: none; }
-    .tabs a.on, .tabs a.on:hover { background: var(--surface-2); color: var(--text); font-weight: 650; box-shadow: inset 0 0 0 1px var(--border-strong); }
+    .tabs a.on, .tabs a.on:hover { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: var(--shadow-sm), inset 0 0 0 1px var(--border); }
     .tabs a.on app-icon { color: var(--accent); }
     .checks-pill {
       display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border: 1px solid var(--border-strong);
@@ -239,7 +231,7 @@ const TABS: { path: string; label: string; icon: IconName; key: WorkspaceTab; sh
     .checks-pill:hover { background: var(--surface-2); text-decoration: none; }
     .checks-pill app-icon { color: var(--success); }
     .checks-pill.has-issues app-icon { color: var(--sunflower); }
-    .checks-pill .count { padding: 0 6px; border-radius: 999px; background: var(--sunflower); color: var(--ink); font-size: 11px; font-weight: 700; }
+    .checks-pill .count { padding: 0 6px; border-radius: 999px; background: var(--warn); color: #fff; font-size: 11px; font-weight: 700; }
     .inline-alert { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 10px 18px 0; }
     .outlet { flex: 1; min-height: 0; overflow-y: auto; }
     .back { margin-top: 12px; }

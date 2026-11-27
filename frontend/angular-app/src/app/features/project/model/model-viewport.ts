@@ -91,7 +91,7 @@ interface Label {
   styles: `
     :host { position: relative; display: block; width: 100%; height: 100%; overflow: hidden; }
     canvas { display: block; width: 100%; height: 100%; touch-action: none; }
-    .label { position: absolute; padding: 0 4px; border-radius: 3px; background: rgb(0 38 59 / 80%); color: var(--sunflower); font-size: 11px; transform: translate(-50%, -50%); pointer-events: none; white-space: nowrap; }
+    .label { position: absolute; padding: 0 4px; border-radius: 3px; background: rgb(29 28 25 / 82%); color: #fff; font-size: 11px; transform: translate(-50%, -50%); pointer-events: none; white-space: nowrap; }
     .none { padding: 16px; }
   `,
 })

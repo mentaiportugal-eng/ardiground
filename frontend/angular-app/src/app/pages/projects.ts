@@ -155,7 +155,7 @@ const SORTS: Record<string, Pick<ProjectQuery, 'sort' | 'order'>> = {
     .head-actions label:focus-within { outline: 2px solid var(--sunflower); outline-offset: 2px; }
     .head-actions .busy { opacity: 0.6; pointer-events: none; }
     .filters { display: grid; grid-template-columns: minmax(0, 1fr) 140px 160px; gap: 10px; margin-bottom: 18px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
     .pager { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 22px; }
     .banner { margin-bottom: 16px; }
     @media (max-width: 720px) { .filters { grid-template-columns: 1fr 1fr; } .filters input { grid-column: 1 / -1; } }

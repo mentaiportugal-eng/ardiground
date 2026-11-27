@@ -6,6 +6,9 @@ Anything not listed here uses the Brazilian text, which reads the same in Portug
 
 PT_PT = {
     # ---- Navigation, sign-in and settings
+    'Your bench': 'A sua bancada',
+    'Describe it, get a project': 'Descreva-o e receba um projeto',
+    'Design your own board': 'Projete a sua própria placa',
     'AI Project Creator': 'Criador de projetos com IA',
     'My Projects': 'Os meus projetos',
     'Settings': 'Definições',

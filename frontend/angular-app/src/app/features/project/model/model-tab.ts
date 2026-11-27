@@ -386,7 +386,7 @@ const round2 = (v: number) => Math.round(v * 100) / 100;
     .tool:disabled { cursor: not-allowed; opacity: 0.4; }
     .rule { flex: none; width: 24px; height: 1.5px; margin: 4px 0; background: var(--border); }
     .viewer { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg); }
-    .viewer:fullscreen { background: var(--deep-space); }
+    .viewer:fullscreen { background: var(--bg); }
     .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 6px 10px; }
     .modes { display: inline-flex; margin-right: 6px; overflow: hidden; border: 1.5px solid var(--border-strong); border-radius: var(--radius); }
     .modes button { padding: 4px 11px; border: 0; background: none; color: var(--text-2); font: 12.5px var(--sans); cursor: pointer; }

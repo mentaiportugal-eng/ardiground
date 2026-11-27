@@ -22,14 +22,35 @@ function readFlag(key: string): boolean {
   }
 }
 
-const NAV: { path: string; label: string; icon: IconName }[] = [
-  { path: '/dashboard', label: 'Home', icon: 'home' },
-  { path: '/create', label: 'AI Project Creator', icon: 'bulb' },
-  { path: '/projects', label: 'My Projects', icon: 'folder' },
-  { path: '/hardware', label: 'Hardware Library', icon: 'chip' },
-  { path: '/templates', label: 'Examples', icon: 'template' },
-  { path: '/community', label: 'Community', icon: 'people' },
-  { path: '/settings', label: 'Settings', icon: 'gear' },
+interface NavItem {
+  path: string;
+  label: string;
+  icon: IconName;
+  exact?: boolean;
+}
+
+/** The main menu, in sections. */
+const NAV: { label: string; items: NavItem[] }[] = [
+  {
+    label: 'General',
+    items: [
+      { path: '/dashboard', label: 'Home', icon: 'home' },
+      { path: '/projects', label: 'My Projects', icon: 'folder' },
+      { path: '/templates', label: 'Examples', icon: 'template' },
+      { path: '/community', label: 'Community', icon: 'compass' },
+    ],
+  },
+  {
+    label: 'Create',
+    items: [
+      { path: '/create', label: 'AI Project Creator', icon: 'bulb', exact: true },
+      { path: '/create/board', label: 'Custom PCB', icon: 'chip', exact: true },
+    ],
+  },
+  {
+    label: 'Library',
+    items: [{ path: '/hardware', label: 'Hardware Library', icon: 'cube' }],
+  },
 ];
 
 @Component({
@@ -59,18 +80,26 @@ const NAV: { path: string; label: string; icon: IconName }[] = [
         </button>
       </div>
       <nav [attr.aria-label]="'Main' | t">
-        @for (item of nav; track item.path) {
-          <a [routerLink]="item.path" routerLinkActive="on" [attr.title]="(item.label) | t" (click)="menuOpen.set(false)">
-            <app-icon [name]="item.icon" />
-            <span class="text">{{ item.label | t }}</span>
-          </a>
+        @for (group of nav; track group.label) {
+          <span class="group eyebrow">{{ group.label | t }}</span>
+          @for (item of group.items; track item.path) {
+            <a [routerLink]="item.path" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: !!item.exact }" [attr.title]="item.label | t" (click)="menuOpen.set(false)">
+              <app-icon [name]="item.icon" />
+              <span class="text">{{ item.label | t }}</span>
+            </a>
+          }
         }
+        <span class="group eyebrow">{{ 'Account' | t }}</span>
         @if (auth.account()?.organization; as org) {
           <a routerLink="/organization" routerLinkActive="on" data-testid="nav-organization" [attr.title]="org.name" (click)="menuOpen.set(false)">
             <app-icon name="building" />
             <span class="text">{{ 'Organization' | t }}</span>
           </a>
         }
+        <a routerLink="/settings" routerLinkActive="on" [attr.title]="'Settings' | t" (click)="menuOpen.set(false)">
+          <app-icon name="gear" />
+          <span class="text">{{ 'Settings' | t }}</span>
+        </a>
       </nav>
       <app-ai-meter class="ai-meter" [compact]="true" />
       <div class="who">
@@ -84,8 +113,12 @@ const NAV: { path: string; label: string; icon: IconName }[] = [
             <span class="handle">{{ user.display_name ?? user.username | t }}</span>
             <span class="account mono">{{ user.username | t }}</span>
           </div>
+          <button type="button" class="icon-btn" data-testid="theme-toggle" [attr.aria-label]="(layout.theme() === 'dark' ? 'Light theme' : 'Dark theme') | t"
+            [title]="(layout.theme() === 'dark' ? 'Light theme' : 'Dark theme') | t" (click)="layout.toggleTheme()">
+            <app-icon [name]="layout.theme() === 'dark' ? 'sun' : 'moon'" [size]="17" />
+          </button>
           <button type="button" class="icon-btn" [attr.aria-label]="'Sign out' | t" [title]="'Sign out' | t" (click)="signOut()">
-            <app-icon name="logout" />
+            <app-icon name="logout" [size]="17" />
           </button>
         }
       </div>
@@ -132,8 +165,8 @@ const NAV: { path: string; label: string; icon: IconName }[] = [
     }
     .rail {
       position: sticky; top: 0; z-index: 30; display: flex; flex-direction: column; height: 100vh;
-      padding: 14px 10px 10px; background: var(--bg-2); overflow-x: hidden;
-      border-right: 1.5px solid var(--border);
+      padding: 14px 12px 10px; background: var(--surface); overflow-x: hidden; overflow-y: auto;
+      border-right: 1px solid var(--border);
       transition: padding 240ms var(--ease);
     }
     /* Labels fade out before they are removed, and fade in once the menu has room again. */
@@ -144,29 +177,31 @@ const NAV: { path: string; label: string; icon: IconName }[] = [
     }
     .top { display: flex; align-items: center; justify-content: space-between; }
     .brand {
-      display: flex; align-items: center; gap: 9px; padding: 2px 6px 14px; color: var(--vanilla);
+      display: flex; align-items: center; gap: 9px; padding: 2px 6px 10px; color: var(--text);
     }
     .brand:hover { text-decoration: none; }
-    .word { font: 700 23px/1 var(--hand); }
+    .word { font: 700 18px/1 var(--sans); letter-spacing: -0.02em; }
     .menu { display: none; }
-    nav { display: flex; flex-direction: column; gap: 2px; }
+    nav { display: flex; flex-direction: column; gap: 1px; }
+    .group { padding: 16px 10px 6px; font-size: 10.5px; white-space: nowrap; }
+    .group:first-child { padding-top: 8px; }
     nav a {
-      display: flex; align-items: center; gap: 11px; padding: 8px 10px; border-radius: var(--radius);
+      position: relative; display: flex; align-items: center; gap: 11px; padding: 7px 10px; border-radius: var(--radius);
       color: var(--text-2); font-size: 13.5px;
       transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease), transform var(--fast) var(--ease), padding 240ms var(--ease);
     }
-    nav a:hover { background: var(--surface); color: var(--text); text-decoration: none; transform: translateX(2px); }
-    nav a.on { background: var(--tangerine); color: var(--ink); font-weight: 650; }
-    nav a.on:hover { background: var(--tangerine); color: var(--ink); }
+    nav a:hover { background: var(--surface-2); color: var(--text); text-decoration: none; }
+    nav a.on { background: var(--accent-dim); color: var(--accent-text); font-weight: 600; }
+    nav a.on::before { content: ''; position: absolute; top: 7px; bottom: 7px; left: -12px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
     .ai-meter { display: block; margin: auto 0 6px; }
     .ai-meter + .who { margin-top: 0; }
     .who {
-      display: flex; align-items: center; gap: 9px; margin-top: auto; padding: 12px 4px 2px;
-      background: var(--squiggle) left top repeat-x;
+      display: flex; align-items: center; gap: 6px; margin-top: auto; padding: 12px 2px 2px;
+      border-top: 1px solid var(--border);
     }
     .who img, .initial { flex: none; width: 30px; height: 30px; border-radius: 50%; }
     .initial {
-      display: grid; place-items: center; background: var(--sunflower); color: var(--ink); font: 700 15px var(--hand);
+      display: grid; place-items: center; background: var(--accent-dim); color: var(--accent-text); font: 650 13px var(--sans);
     }
     .id { display: flex; flex: 1; flex-direction: column; min-width: 0; line-height: 1.25; }
     .handle, .account { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -186,7 +221,8 @@ const NAV: { path: string; label: string; icon: IconName }[] = [
       :host(.collapsed) .ai-meter + .who { margin-top: auto; }
       :host(.collapsed) .brand { padding: 2px 0; }
       :host(.collapsed) nav a { padding: 9px; }
-      :host(.collapsed) nav a:hover { transform: none; }
+      :host(.collapsed) .group { display: none; }
+      :host(.collapsed) nav a.on::before { left: -8px; }
       :host(.collapsed) .who { flex-direction: column; }
     }
 
@@ -198,13 +234,14 @@ const NAV: { path: string; label: string; icon: IconName }[] = [
       .ai-meter + .who { margin-top: auto; }
       .brand { padding-inline: 0; }
       nav a { padding: 9px; }
-      nav a:hover { transform: none; }
+      .group { display: none; }
+      nav a.on::before { left: -8px; }
       .who { flex-direction: column; }
       .toggle { display: none; }
     }
     @media (max-width: 720px) {
       :host { display: block; }
-      .rail { position: static; align-items: stretch; height: auto; padding: 8px 12px; border-right: 0; border-bottom: 1.5px solid var(--border); }
+      .rail { position: static; align-items: stretch; height: auto; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--border); }
       .brand { padding: 2px 0; }
       .word { display: inline; }
       .menu { display: inline-grid; }
@@ -213,6 +250,8 @@ const NAV: { path: string; label: string; icon: IconName }[] = [
       .open .ai-meter { display: block; margin-top: 8px; }
       .open .text, .open .id { display: inline-flex; }
       .open nav { margin-top: 6px; }
+      .open .group { display: block; }
+      nav a.on::before { display: none; }
       .open .who { flex-direction: row; margin-top: 8px; }
     }
     @media (prefers-reduced-motion: reduce) {

@@ -7,6 +7,16 @@ sentences that have values in them.
 
 PT_BR = {
     # ---- Navigation and page titles
+    'Explore examples': 'Explorar exemplos',
+    'Your bench': 'Sua bancada',
+    'Shortcuts': 'Atalhos',
+    'Describe it, get a project': 'Descreva e receba um projeto',
+    'Design your own board': 'Projete sua própria placa',
+    'Parts with datasheet values': 'Peças com valores do datasheet',
+    'Projects others shared': 'Projetos que outros compartilharam',
+    'General': 'Geral',
+    'Dark theme': 'Tema escuro',
+    'Light theme': 'Tema claro',
     'Home': 'Início',
     'AI Project Creator': 'Criador de projetos com IA',
     'My Projects': 'Meus projetos',

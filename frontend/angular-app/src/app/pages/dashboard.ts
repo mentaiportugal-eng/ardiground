@@ -6,88 +6,130 @@ import { apiErrorMessage, ProjectsApi, ProjectStats, ProjectSummary } from '../c
 import { AuthService } from '../core/auth';
 import { NewProjectDialog } from '../shared/new-project-dialog';
 import { ProjectCard } from '../shared/project-card';
-import { TranslatePipe } from '../core/i18n';
+import { LocalDatePipe, TranslatePipe } from '../core/i18n';
+import { Icon, IconName } from '../shared/icon';
 
 @Component({
   selector: 'app-dashboard',
-  imports: [RouterLink, ProjectCard, TranslatePipe, SkeletonFiles, NewProjectDialog],
+  imports: [RouterLink, ProjectCard, TranslatePipe, LocalDatePipe, Icon, SkeletonFiles, NewProjectDialog],
   template: `
     <div class="page">
-      <header class="page-head">
+      <section class="hero">
         <div>
-          <h1><span class="scribble">{{ 'Welcome back,' | t }} {{ auth.user()?.display_name ?? auth.user()?.username | t }}</span></h1>
+          <span class="eyebrow">{{ 'Overview' | t }} · {{ today | localDate: 'EEEE, d MMM' }}</span>
+          <h1>{{ 'Welcome back,' | t }} {{ auth.user()?.display_name ?? auth.user()?.username | t }}</h1>
           <p>{{ 'Here\\'s what\\'s on your bench.' | t }}</p>
         </div>
-        <button type="button" class="btn btn-primary" data-testid="new-project" (click)="newOpen.set(true)">{{ 'New project' | t }}</button>
-      </header>
+        <div class="hero-actions">
+          <a class="btn" routerLink="/templates"><app-icon name="template" [size]="16" /> {{ 'Explore examples' | t }}</a>
+          <button type="button" class="btn btn-primary" data-testid="new-project" (click)="newOpen.set(true)"><app-icon name="plus" [size]="16" /> {{ 'New project' | t }}</button>
+        </div>
+      </section>
 
       @if (error(); as message) {
         <p class="banner banner-error" role="alert">{{ message | t }}</p>
       }
 
-      @if (!stats() && !error()) {
-        <dl class="stats" aria-hidden="true">
-          @for (_ of [1, 2, 3, 4]; track $index) {
-            <div><dt><span class="skeleton sk-label"></span></dt><dd><span class="skeleton sk-number"></span></dd></div>
+      <div class="layout">
+        <div class="main">
+          @if (!recent() && !error()) {
+            <div class="section-head"><span class="skeleton sk-heading"></span></div>
+            <div class="grid"><app-skeleton-files [count]="6" /></div>
           }
-        </dl>
-      }
-      @if (stats(); as s) {
-        <dl class="stats">
-          <div><dt>{{ 'Projects' | t }}</dt><dd class="mono">{{ s.total | t }}</dd></div>
-          <div><dt>{{ 'Active' | t }}</dt><dd class="mono">{{ s.active | t }}</dd></div>
-          <div><dt>{{ 'Archived' | t }}</dt><dd class="mono">{{ s.archived | t }}</dd></div>
-          <div><dt>{{ 'Boards in use' | t }}</dt><dd class="mono">{{ s.boards_in_use | t }}</dd></div>
-        </dl>
-      }
-
-      @if (!recent() && !error()) {
-        <div class="section-head"><span class="skeleton sk-heading"></span></div>
-        <div class="grid"><app-skeleton-files [count]="6" /></div>
-      }
-      @if (recent(); as projects) {
-        <div class="section-head">
-          <h2>{{ 'Recent projects' | t }}</h2>
-          @if (projects.length) {
-            <a routerLink="/projects">{{ 'View all' | t }}</a>
+          @if (recent(); as projects) {
+            <div class="section-head">
+              <span class="eyebrow">{{ 'Recent projects' | t }}</span>
+              @if (projects.length) {
+                <a class="more" routerLink="/projects">{{ 'View all' | t }} →</a>
+              }
+            </div>
+            @if (projects.length) {
+              <div class="grid">
+                @for (project of projects; track project.id) {
+                  <app-project-card [project]="project" />
+                }
+              </div>
+            } @else {
+              <div class="empty">
+                <h2>{{ 'Start your first project' | t }}</h2>
+                <p>{{ 'Describe an idea and Ardiground will suggest compatible hardware.' | t }}</p>
+                <button type="button" class="btn btn-primary" data-testid="new-project" (click)="newOpen.set(true)">{{ 'New project' | t }}</button>
+              </div>
+            }
           }
         </div>
-        @if (projects.length) {
-          <div class="grid">
-            @for (project of projects; track project.id) {
-              <app-project-card [project]="project" />
+
+        <aside class="side">
+          <section class="card">
+            <span class="eyebrow">{{ 'Your bench' | t }}</span>
+            @if (stats(); as s) {
+              <dl class="stats">
+                <div><dt>{{ 'Projects' | t }}</dt><dd>{{ s.total | t }}</dd></div>
+                <div><dt>{{ 'Active' | t }}</dt><dd>{{ s.active | t }}</dd></div>
+                <div><dt>{{ 'Archived' | t }}</dt><dd>{{ s.archived | t }}</dd></div>
+                <div><dt>{{ 'Boards in use' | t }}</dt><dd>{{ s.boards_in_use | t }}</dd></div>
+              </dl>
+            } @else if (!error()) {
+              <dl class="stats" aria-hidden="true">
+                @for (_ of [1, 2, 3, 4]; track $index) {
+                  <div><dt><span class="skeleton sk-label"></span></dt><dd><span class="skeleton sk-number"></span></dd></div>
+                }
+              </dl>
             }
-          </div>
-        } @else {
-          <div class="empty">
-            <h2>{{ 'Start your first project' | t }}</h2>
-            <p>{{ 'Describe an idea and Ardiground will suggest compatible hardware.' | t }}</p>
-            <button type="button" class="btn btn-primary" data-testid="new-project" (click)="newOpen.set(true)">{{ 'New project' | t }}</button>
-          </div>
-        }
-      }
+          </section>
+
+          <section class="card">
+            <span class="eyebrow">{{ 'Shortcuts' | t }}</span>
+            <nav class="shortcuts">
+              @for (s of shortcuts; track s.path) {
+                <a [routerLink]="s.path">
+                  <span class="sc-icon"><app-icon [name]="s.icon" [size]="18" /></span>
+                  <span class="sc-text"><strong>{{ s.label | t }}</strong><span>{{ s.hint | t }}</span></span>
+                </a>
+              }
+            </nav>
+          </section>
+        </aside>
+      </div>
       <app-new-project-dialog [open]="newOpen()" (closed)="newOpen.set(false)" />
     </div>
   `,
   styles: `
-    .stats {
-      display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 0 28px;
-      border: 1.5px solid var(--border); border-radius: var(--radius-lg); background: var(--surface);
+    .hero {
+      display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 24px; padding: 24px 26px;
+      border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);
+      background:
+        radial-gradient(circle, color-mix(in srgb, var(--text) 9%, transparent) 1px, transparent 1.2px) 0 0 / 16px 16px,
+        linear-gradient(120deg, var(--surface) 40%, color-mix(in srgb, var(--accent) 9%, var(--surface)));
     }
-    .stats div { padding: 12px 16px; }
-    .stats div + div { border-left: 1.5px dashed var(--border); }
-    dt { color: var(--text-2); font-size: 12px; }
-    dd { margin: 2px 0 0; color: var(--sunflower); font-size: 24px; font-weight: 600; }
-    .section-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 12px; }
+    .hero h1 { margin-top: 8px; font-size: 28px; }
+    .hero p { margin-top: 4px; color: var(--text-2); }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
+    .section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .more { font-size: 13px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
+    .side { display: flex; flex-direction: column; gap: 16px; }
+    .card { padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-sm); }
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin: 12px 0 0; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: var(--border); }
+    .stats div { padding: 10px 12px; background: var(--surface); }
+    dt { color: var(--text-3); font-size: 11.5px; }
+    dd { margin: 2px 0 0; font: 650 22px/1.2 var(--sans); letter-spacing: -0.02em; }
+    .shortcuts { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; }
+    .shortcuts a { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: var(--radius); color: var(--text); }
+    .shortcuts a:hover { background: var(--surface-2); text-decoration: none; }
+    .sc-icon { display: grid; flex: none; width: 34px; height: 34px; place-items: center; border-radius: var(--radius); background: var(--accent-dim); color: var(--accent-text); }
+    .sc-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+    .sc-text strong { font-size: 13px; font-weight: 600; }
+    .sc-text span { color: var(--text-3); font-size: 12px; }
     .sk-label { display: block; width: 60%; height: 11px; margin-top: 3px; }
     .sk-number { display: block; width: 40px; height: 24px; margin-top: 6px; }
-    .sk-heading { display: block; width: 160px; height: 20px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+    .sk-heading { display: block; width: 160px; height: 14px; }
     .banner { margin-bottom: 16px; }
+    @media (max-width: 1080px) { .layout { grid-template-columns: 1fr; } .side { display: grid; grid-template-columns: 1fr 1fr; } }
     @media (max-width: 720px) {
-      .stats { grid-template-columns: repeat(2, 1fr); }
-      .stats div:nth-child(3) { border-left: 0; }
-      .stats div:nth-child(n + 3) { border-top: 1px solid var(--border); }
+      .hero { flex-direction: column; align-items: flex-start; padding: 18px; }
+      .side { grid-template-columns: 1fr; }
     }
   `,
 })
@@ -96,6 +138,13 @@ export class DashboardPage implements OnInit {
   private readonly projects = inject(ProjectsApi);
 
   protected readonly newOpen = signal(false);
+  protected readonly today = new Date().toISOString();
+  protected readonly shortcuts: { path: string; label: string; hint: string; icon: IconName }[] = [
+    { path: '/create', label: 'AI Project Creator', hint: 'Describe it, get a project', icon: 'bulb' },
+    { path: '/create/board', label: 'Custom PCB', hint: 'Design your own board', icon: 'chip' },
+    { path: '/hardware', label: 'Hardware Library', hint: 'Parts with datasheet values', icon: 'cube' },
+    { path: '/community', label: 'Community', icon: 'compass', hint: 'Projects others shared' },
+  ];
   protected readonly stats = signal<ProjectStats | null>(null);
   protected readonly recent = signal<ProjectSummary[] | null>(null);
   protected readonly error = signal<string | null>(null);

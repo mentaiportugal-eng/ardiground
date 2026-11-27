@@ -351,42 +351,38 @@ type Busy = 'analyzing' | 'recommending' | 'saving' | null;
   `,
   styles: `
     .hero { max-width: 780px; margin: 0 auto; padding: 8vh 32px 56px; }
-    .hero h1 { font-size: 46px; }
+    .hero h1 { font-size: 40px; letter-spacing: -0.03em; }
     .lede { margin: 12px 0 26px; color: var(--text-2); font-size: 16px; }
     .hero .banner { margin-bottom: 16px; }
     .note { position: relative; }
     .note textarea {
-      display: block; padding: 7px 18px 28px; border: 2px solid var(--ink); border-radius: var(--radius-lg);
-      background: repeating-linear-gradient(transparent 0 30px, rgb(0 48 73 / 16%) 30px 31px) local, var(--paper);
-      box-shadow: 3px 4px 0 var(--ink); color: var(--ink); font: 19px/31px var(--hand); resize: vertical;
+      display: block; min-height: 180px; padding: 16px 18px; border: 1px solid var(--border-strong); border-radius: var(--radius-lg);
+      background: var(--surface); box-shadow: var(--shadow); color: var(--text); font: 16px/1.6 var(--sans); resize: vertical;
     }
-    .note textarea::selection { background: var(--highlight-on-paper); color: var(--ink); }
-    .note textarea { --scrollbar-thumb: rgb(0 38 59 / 28%); --scrollbar-thumb-hover: rgb(0 38 59 / 50%); color-scheme: light; }
-    .note textarea::placeholder { color: rgb(0 48 73 / 60%); }
-    .note textarea:focus { border-color: var(--tangerine); }
-    .doodle { position: absolute; top: 26px; left: calc(100% + 6px); width: 110px; color: var(--sunflower); transform: scaleY(-1) rotate(6deg); }
-    .aside { position: absolute; top: 88px; left: calc(100% + 12px); width: 170px; color: var(--sunflower); font-size: 16px; line-height: 1.2; }
+    .doodle { display: none; }
+    .aside { display: block; margin-top: 8px; color: var(--text-3); font: 13px/1.4 var(--sans); }
+    .aside br { display: none; }
     .submit { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; }
     .go { min-height: 44px; padding: 0 24px; font-size: 15px; }
     .examples { margin-top: 30px; }
     .examples .label { display: block; margin-bottom: 8px; }
     .chips { display: flex; flex-wrap: wrap; gap: 8px; }
     .example {
-      display: inline-flex; align-items: center; min-height: 32px; padding: 0 14px; border: 1.5px solid var(--border-strong);
-      border-radius: var(--radius-pill); background: none; color: var(--text-2); font: 13px var(--sans); cursor: pointer;
+      display: inline-flex; align-items: center; min-height: 32px; padding: 0 14px; border: 1px solid var(--border-strong);
+      border-radius: var(--radius-pill); background: var(--surface); color: var(--text-2); font: 13px var(--sans); cursor: pointer;
       transition: border-color var(--fast) var(--ease), color var(--fast) var(--ease);
     }
-    .example:hover { border-color: var(--sunflower); color: var(--text); text-decoration: none; }
+    .example:hover { border-color: var(--accent); color: var(--text); text-decoration: none; }
     .example.on { border-color: var(--tangerine); background: var(--accent-dim); color: var(--text); }
     .more { border-style: dashed; }
     .stage { max-width: 620px; padding-top: 11vh; }
     .stage .banner { margin-top: 16px; }
-    .note-quote { margin-top: 10px; color: var(--sunflower); font: 18px/1.35 var(--hand); }
+    .note-quote { margin-top: 10px; color: var(--text-2); font: italic 16px/1.5 var(--sans); }
     .progress { display: flex; flex-direction: column; gap: 13px; margin: 26px 0 20px; padding: 0; list-style: none; }
     .progress li { display: flex; align-items: center; gap: 11px; color: var(--text-3); transition: color var(--medium) var(--ease); }
     .dot {
       display: grid; flex: none; width: 22px; height: 22px; place-items: center; border: 1.5px solid var(--border-strong);
-      border-radius: 50% 46% 52% 48%; transition: background-color var(--medium) var(--ease);
+      border-radius: 50%; transition: background-color var(--medium) var(--ease);
     }
     .progress .active { color: var(--text); font-weight: 600; }
     .progress .active .dot { border-color: var(--tangerine); animation: pulse 1.2s infinite; background: var(--tangerine); }
@@ -421,7 +417,7 @@ type Busy = 'analyzing' | 'recommending' | 'saving' | null;
     .wide { width: 100%; }
     .ack { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; color: var(--text-2); }
     .ack input { margin-top: 3px; }
-    @media (max-width: 1320px) { .doodle, .aside { display: none; } }
+    
     @media (max-width: 960px) {
       .cols { grid-template-columns: 1fr; }
       .side { position: static; }

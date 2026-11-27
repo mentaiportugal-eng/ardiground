@@ -70,7 +70,7 @@ import { I18n, LocalDatePipe, TranslatePipe } from '../core/i18n';
     .compact:hover { background: var(--surface); text-decoration: none; }
     .row { display: flex; justify-content: space-between; gap: 8px; }
     .value { color: var(--text); }
-    .track { display: block; height: 6px; overflow: hidden; border-radius: 3px; background: rgb(234 226 183 / 12%); }
+    .track { display: block; height: 6px; overflow: hidden; border-radius: 3px; background: var(--surface-2); }
     .fill { display: block; height: 100%; border-radius: 3px; background: var(--sunflower); transition: width var(--medium) var(--ease); }
     .level-warn .fill { background: var(--tangerine); }
     .level-full .fill { background: var(--flag-red, #e5383b); }

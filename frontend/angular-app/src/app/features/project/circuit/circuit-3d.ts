@@ -103,7 +103,7 @@ function pinTop(art: string): number {
     canvas:active { cursor: grabbing; }
     canvas.wiring { cursor: crosshair; }
     canvas.deleting { cursor: not-allowed; }
-    .pin-label { position: absolute; padding: 1px 5px; border-radius: 3px; background: #00263b; color: #fcbf49; font-size: 12px; transform: translate(-50%, -150%); pointer-events: none; white-space: nowrap; }
+    .pin-label { position: absolute; padding: 1px 5px; border-radius: 3px; background: rgb(29 28 25 / 85%); color: #fff; font-size: 12px; transform: translate(-50%, -150%); pointer-events: none; white-space: nowrap; }
     .note { position: absolute; left: 12px; bottom: 10px; max-width: calc(100% - 230px); margin: 0; color: #2c3a3c; }
     .fail { padding: 16px; color: #2c3a3c; }
     .tools { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 6px; }

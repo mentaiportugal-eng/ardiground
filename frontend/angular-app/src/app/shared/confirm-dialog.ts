@@ -36,7 +36,7 @@ import { Spinner } from './loading';
   styles: `
     .confirm {
       width: min(440px, calc(100vw - 32px)); padding: 0; border: 1.5px solid var(--border-strong); border-radius: var(--radius-lg);
-      background: var(--surface); color: var(--text); box-shadow: 0 24px 60px rgb(0 0 0 / 45%);
+      background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg);
     }
     .confirm::backdrop { background: rgb(0 20 31 / 62%); backdrop-filter: blur(2px); }
     .confirm[open] { animation: pop var(--medium) var(--ease); }

@@ -78,10 +78,10 @@ let nextId = 0;
       (pointerleave)="pointerUp($event)" (wheel)="wheel($event)">
       <defs>
         <pattern [attr.id]="uid + 'g'" width="20" height="20" patternUnits="userSpaceOnUse">
-          <path d="M20 0H0V20" fill="none" stroke="#eae2b7" stroke-opacity=".07" />
+          <path d="M20 0H0V20" fill="none" style="stroke: var(--text)" stroke-opacity=".06" />
         </pattern>
         <pattern [attr.id]="uid + 'G'" width="100" height="100" patternUnits="userSpaceOnUse">
-          <path d="M100 0H0V100" fill="none" stroke="#eae2b7" stroke-opacity=".13" />
+          <path d="M100 0H0V100" fill="none" style="stroke: var(--text)" stroke-opacity=".11" />
         </pattern>
         <radialGradient [attr.id]="uid + 'lit'">
           <stop offset="0" stop-color="#ff5a45" stop-opacity=".85" />
@@ -200,26 +200,26 @@ let nextId = 0;
   styles: `
     :host { display: block; width: 100%; height: 100%; }
     svg { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; }
-    .sheet { fill: #00263b; }
+    .sheet { fill: var(--canvas); }
     .tool-select .unit { cursor: grab; }
     .tool-move .unit { cursor: grab; }
     .tool-delete .unit, .tool-delete .wire { cursor: not-allowed; }
     .tool-select, .tool-move { cursor: grab; }
     .static { pointer-events: none; }
-    .breadboard path { fill: #e9e0b6; stroke: #00263b; stroke-width: 1.4; }
+    .breadboard path { fill: #f3f1ea; stroke: #b9b4a7; stroke-width: 1.4; }
     .rail { stroke-width: 3; }
-    .rail-label { fill: #00263b; font: 700 13px var(--hand); }
+    .rail-label { fill: #5a574f; font: 600 12px var(--mono); }
     .wire .hit { fill: none; stroke: transparent; stroke-width: 12; pointer-events: stroke; }
-    .casing { fill: none; stroke: #eae2b7; stroke-opacity: .28; stroke-width: 5.5; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+    .casing { fill: none; stroke: var(--text); stroke-opacity: .18; stroke-width: 5.5; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
     .line { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; transition: stroke-width var(--fast) var(--ease); }
     .wire:hover .line, .wire.selected .line { stroke-width: 4.6; }
     .wire:hover .casing, .wire.selected .casing { stroke-opacity: .7; stroke-width: 8; }
-    .tag { fill: var(--vanilla); font: 10px var(--mono); opacity: 0; pointer-events: none; paint-order: stroke; stroke: #00263b; stroke-width: 3px; }
+    .tag { fill: var(--vanilla); font: 10px var(--mono); opacity: 0; pointer-events: none; paint-order: stroke; stroke: var(--canvas); stroke-width: 3px; }
     .tag.end { text-anchor: end; }
     .wire:hover .tag, .wire.selected .tag, .mode-schematic .tag { opacity: 1; }
     .flag path { fill: none; stroke: var(--vanilla); stroke-width: 2; stroke-linecap: round; }
     .flag text { fill: var(--vanilla); font: 10px var(--mono); text-anchor: middle; }
-    .note text { fill: var(--vanilla); font: 700 19px var(--hand); paint-order: stroke; stroke: #00263b; stroke-width: 5px; stroke-linejoin: round; }
+    .note text { fill: var(--vanilla); font: 700 19px var(--hand); paint-order: stroke; stroke: var(--canvas); stroke-width: 5px; stroke-linejoin: round; }
     .note text { white-space: pre; }
     .note path { fill: none; stroke: var(--sunflower); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; animation: draw-arrow 260ms var(--ease) both; }
     /* Each letter is traced as a thin pen line, then inked in. */
@@ -227,7 +227,7 @@ let nextId = 0;
     @keyframes write-letter {
       0% { fill-opacity: 0; stroke: var(--vanilla); stroke-width: 0.9px; stroke-dasharray: 44 400; stroke-dashoffset: 44; }
       65% { fill-opacity: 0; stroke: var(--vanilla); stroke-width: 0.9px; stroke-dasharray: 44 400; stroke-dashoffset: 0; }
-      100% { fill-opacity: 1; stroke: #00263b; stroke-width: 5px; stroke-dasharray: 400 0; stroke-dashoffset: 0; }
+      100% { fill-opacity: 1; stroke: var(--canvas); stroke-width: 5px; stroke-dasharray: 400 0; stroke-dashoffset: 0; }
     }
     @keyframes draw-arrow { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
     @media (prefers-reduced-motion: reduce) {
@@ -249,7 +249,7 @@ let nextId = 0;
     .pin-dot { fill: transparent; stroke: transparent; stroke-width: 1.6; transition: r var(--fast) var(--ease); }
     .tool-wire .pin { cursor: crosshair; }
     .tool-wire .pin-dot { fill: rgb(252 191 73 / 55%); stroke: var(--sunflower); }
-    .tool-wire .pin:hover .pin-dot, .pin.armed .pin-dot { r: 6.5; fill: var(--tangerine); stroke: var(--vanilla); }
+    .tool-wire .pin:hover .pin-dot, .pin.armed .pin-dot { r: 6.5; fill: var(--accent); stroke: var(--canvas); }
     .pin { pointer-events: none; }
     .tool-wire .pin { pointer-events: auto; }
     .rubber { fill: none; stroke: var(--tangerine); stroke-width: 3; stroke-dasharray: 7 6; pointer-events: none; }

@@ -175,7 +175,9 @@ export class LocalDatePipe implements PipeTransform {
     if (!formatter) {
       const time = format.includes('HH');
       const year = format.includes('y');
+      const weekday = format.includes('EEEE');
       formatter = new Intl.DateTimeFormat(locale, {
+        ...(weekday ? { weekday: 'long' } : {}),
         month: 'short',
         day: 'numeric',
         ...(year ? { year: 'numeric' } : {}),

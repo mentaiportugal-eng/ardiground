@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   effect,
+  inject,
   ElementRef,
   input,
   OnDestroy,
@@ -11,6 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { TranslatePipe } from '../../../core/i18n';
+import { LayoutState } from '../../../core/layout-state';
 
 interface MonacoEditor {
   getValue(): string;
@@ -23,6 +25,7 @@ interface Monaco {
   editor: {
     create(element: HTMLElement, options: Record<string, unknown>): MonacoEditor;
     defineTheme(name: string, theme: Record<string, unknown>): void;
+    setTheme(name: string): void;
   };
 }
 type AmdRequire = ((deps: string[], ok: (m: Monaco) => void, fail: (e: unknown) => void) => void) & {
@@ -43,20 +46,39 @@ function loadMonaco(): Promise<Monaco> {
       amd.config({ paths: { vs: new URL(VS, document.baseURI).href.replace(/\/$/, '') } });
       amd(['vs/editor/editor.main'], (monaco) => {
         monaco.editor.defineTheme('ardiground', {
+          base: 'vs',
+          inherit: true,
+          rules: [
+            { token: 'keyword', foreground: 'c25700' },
+            { token: 'comment', foreground: '8a867c' },
+            { token: 'string', foreground: '15803d' },
+            { token: 'number', foreground: '0369a1' },
+          ],
+          colors: {
+            'editor.background': '#ffffff',
+            'editor.foreground': '#1d1c19',
+            'editorLineNumber.foreground': '#b3afa5',
+            'editor.lineHighlightBackground': '#f7f5f0',
+            'editor.selectionBackground': '#ef730033',
+            'editorCursor.foreground': '#ef7300',
+          },
+        });
+        monaco.editor.defineTheme('ardiground-dark', {
           base: 'vs-dark',
           inherit: true,
           rules: [
-            { token: 'keyword', foreground: 'f77f00' },
-            { token: 'comment', foreground: '9fb0a0' },
-            { token: 'string', foreground: 'fcbf49' },
-            { token: 'number', foreground: '38bdf8' },
+            { token: 'keyword', foreground: 'fbae5c' },
+            { token: 'comment', foreground: '87857c' },
+            { token: 'string', foreground: '86d39b' },
+            { token: 'number', foreground: '7cc7f2' },
           ],
           colors: {
-            'editor.background': '#00263b',
-            'editor.foreground': '#eae2b7',
-            'editorLineNumber.foreground': '#6f8a8c',
-            'editor.selectionBackground': '#f77f0055',
-            'editorCursor.foreground': '#f77f00',
+            'editor.background': '#1e1e1c',
+            'editor.foreground': '#ecebe6',
+            'editorLineNumber.foreground': '#5f5d56',
+            'editor.lineHighlightBackground': '#242422',
+            'editor.selectionBackground': '#f78a1d44',
+            'editorCursor.foreground': '#f78a1d',
           },
         });
         resolve(monaco);
@@ -95,6 +117,9 @@ export class MonacoEditorComponent implements OnInit, OnDestroy {
   private readonly editor = signal<MonacoEditor | null>(null);
   private applying = false;
   private destroyed = false;
+  private readonly layout = inject(LayoutState);
+  private readonly monaco = signal<Monaco | null>(null);
+  private readonly themeName = () => (this.layout.theme() === 'dark' ? 'ardiground-dark' : 'ardiground');
 
   constructor() {
     // Follows file switches and applied proposals, without echoing the user's own typing back.
@@ -109,6 +134,8 @@ export class MonacoEditorComponent implements OnInit, OnDestroy {
       }
     });
     effect(() => this.editor()?.updateOptions({ readOnly: this.readOnly() }));
+    // Follows the light/dark switch in the main menu.
+    effect(() => this.monaco()?.editor.setTheme(this.themeName()));
   }
 
   ngOnInit(): void {
@@ -118,7 +145,7 @@ export class MonacoEditorComponent implements OnInit, OnDestroy {
         const editor = monaco.editor.create(this.host().nativeElement, {
           value: this.value(),
           language: 'cpp',
-          theme: 'ardiground',
+          theme: this.themeName(),
           readOnly: this.readOnly(),
           automaticLayout: true,
           minimap: { enabled: false },
@@ -130,6 +157,7 @@ export class MonacoEditorComponent implements OnInit, OnDestroy {
           if (!this.applying) this.changed.emit(editor.getValue());
         });
         this.editor.set(editor);
+        this.monaco.set(monaco);
       },
       () => this.failed.set(true),
     );

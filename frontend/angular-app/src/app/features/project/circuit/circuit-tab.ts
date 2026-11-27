@@ -539,7 +539,7 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
     .menu-list button:hover:not(:disabled) { background: var(--surface-2); }
     .menu-list button:disabled { color: var(--text-3); cursor: not-allowed; }
     .stage.dropping { border-color: var(--tangerine); box-shadow: inset 0 0 0 1.5px var(--tangerine); }
-    .stage { position: relative; flex: 1; min-height: 0; overflow: hidden; border: 1.5px solid var(--border); border-radius: var(--radius-lg); background: #00263b; }
+    .stage { position: relative; flex: 1; min-height: 0; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--canvas); }
     .hint { position: absolute; top: 8px; left: 14px; z-index: 2; color: var(--sunflower); font-size: 16px; pointer-events: none; }
     .notice { position: absolute; top: 34px; left: 10px; z-index: 2; }
     .blank { margin: 40px; }
@@ -593,7 +593,7 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
     @keyframes run-pulse { 50% { opacity: 0.35; } }
     @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
     .loading-3d { padding: 16px; }
-    .float.over-3d .views { background: #00263b; border-radius: var(--radius); }
+    .float.over-3d .views { background: var(--surface); border-radius: var(--radius); }
     .float { position: absolute; top: 8px; right: 8px; z-index: 4; display: flex; align-items: center; gap: 2px; }
     .card { padding: 5px 12px 7px; border: 1.5px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-2); }
     .card h2 { display: flex; align-items: center; gap: 7px; }

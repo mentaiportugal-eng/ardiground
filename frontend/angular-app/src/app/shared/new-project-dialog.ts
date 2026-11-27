@@ -86,7 +86,7 @@ const STARTERS: { kind: StarterKind | 'blank'; title: string; blurb: string }[] 
   styles: `
     .np {
       width: min(640px, calc(100vw - 24px)); max-height: calc(100vh - 24px); padding: 0; overflow: auto; border: 1.5px solid var(--border-strong);
-      border-radius: var(--radius-lg); background: var(--surface); color: var(--text); box-shadow: 0 24px 60px rgb(0 0 0 / 45%);
+      border-radius: var(--radius-lg); background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg);
     }
     .np::backdrop { background: rgb(0 20 31 / 62%); backdrop-filter: blur(2px); }
     .box { display: flex; flex-direction: column; gap: 16px; padding: 20px 22px 18px; }

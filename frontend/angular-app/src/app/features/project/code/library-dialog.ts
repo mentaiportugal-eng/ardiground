@@ -77,7 +77,7 @@ function architecturesFor(architecture: string | null | undefined): string[] {
     .libs {
       width: min(640px, calc(100vw - 32px)); max-height: min(720px, calc(100vh - 48px)); padding: 0;
       border: 1.5px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--surface); color: var(--text);
-      box-shadow: 0 24px 60px rgb(0 0 0 / 45%);
+      box-shadow: var(--shadow-lg);
     }
     .libs::backdrop { background: rgb(0 20 31 / 62%); backdrop-filter: blur(2px); }
     .libs[open] { display: flex; animation: pop var(--medium) var(--ease); }

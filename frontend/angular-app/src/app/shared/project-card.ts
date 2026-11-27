@@ -5,9 +5,8 @@ import { ProjectSummary } from '../core/api';
 import { I18n, LocalDatePipe, TranslatePipe } from '../core/i18n';
 
 /**
- * A project shown like a file in a file browser: the project icon, its name as a file name in
- * Ardiground's project format (.ardg), and when it last changed. Board and parts are in the
- * hover text.
+ * A project as a card: a small board drawing with the board's name, the project name, when it
+ * last changed and how many parts it has.
  */
 @Component({
   selector: 'app-project-card',
@@ -25,36 +24,64 @@ import { I18n, LocalDatePipe, TranslatePipe } from '../core/i18n';
       </a>
     }
     <ng-template #body>
-      <img class="icon" src="images/project-file.svg" alt="" width="68" height="80" loading="lazy" decoding="async" />
-      <span class="name"><span class="base">{{ project().name | t }}</span><span class="ext">.ardg</span></span>
-      <span class="meta">{{ project().updated_at | localDate: 'MMM d, y, HH:mm' }}</span>
-      @if (project().status === 'archived') { <span class="badge">{{ 'archived' | t }}</span> }
+      <span class="thumb" aria-hidden="true">
+        <svg viewBox="0 0 120 72" width="120" height="72">
+          <rect x="34" y="14" width="52" height="44" rx="4" class="pcb" />
+          <rect x="50" y="26" width="20" height="20" rx="2" class="ic" />
+          <path d="M34 24H18M34 36H12M34 48H20M86 24h14M86 36h20M86 48h12M56 14V6M64 14V8M56 58v8M64 58v6" class="trace" />
+          <circle cx="18" cy="24" r="2.4" class="pad" /><circle cx="12" cy="36" r="2.4" class="pad" /><circle cx="20" cy="48" r="2.4" class="pad" />
+          <circle cx="100" cy="24" r="2.4" class="pad" /><circle cx="106" cy="36" r="2.4" class="pad" /><circle cx="98" cy="48" r="2.4" class="pad" />
+        </svg>
+        @if (project().board; as board) { <span class="board">{{ board.name | t }}</span> }
+      </span>
+      <span class="info">
+        <span class="name">{{ project().name | t }}</span>
+        <span class="meta">
+          <span>{{ project().updated_at | localDate: 'MMM d, y' }}</span>
+          <span class="dot-sep">·</span>
+          <span>{{ project().component_count }} {{ (project().component_count === 1 ? 'component' : 'components') | t }}</span>
+          @if (project().status === 'archived') { <span class="badge">{{ 'archived' | t }}</span> }
+        </span>
+      </span>
     </ng-template>
   `,
   styles: `
     .file {
-      display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; padding: 14px 10px 12px;
-      border: 1.5px solid transparent; border-radius: var(--radius-lg); color: inherit; text-align: center;
-      transition: background-color var(--fast) var(--ease), border-color var(--fast) var(--ease);
+      display: flex; flex-direction: column; height: 100%; overflow: hidden;
+      border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-sm);
+      color: inherit; text-align: left;
+      transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease), transform var(--fast) var(--ease);
     }
-    button.file { position: relative; width: 100%; background: none; font: inherit; cursor: pointer; }
-    .file:hover { background: var(--surface); border-color: var(--border); text-decoration: none; }
-    .file.selected { background: var(--accent-dim); border-color: var(--tangerine); }
+    button.file { position: relative; width: 100%; padding: 0; font: inherit; cursor: pointer; }
+    .file:hover { border-color: var(--border-strong); box-shadow: var(--shadow); text-decoration: none; transform: translateY(-1px); }
+    .file.selected { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
     .tick {
-      position: absolute; top: 10px; left: 10px; display: grid; place-items: center; width: 20px; height: 20px;
-      border: 1.5px solid var(--border-strong); border-radius: 5px 3px 6px 3px / 3px 6px 3px 5px; background: var(--bg-2); color: var(--ink);
+      position: absolute; top: 10px; left: 10px; z-index: 1; display: grid; place-items: center; width: 20px; height: 20px;
+      border: 1px solid var(--border-strong); border-radius: 4px; background: var(--surface); color: #fff;
     }
-    .selected .tick { border-color: var(--tangerine); background: var(--tangerine); }
-    .file:focus-visible { outline: 2px solid var(--tangerine); outline-offset: 2px; }
-    .icon { display: block; width: 68px; height: auto; margin-bottom: 4px; transition: transform var(--fast) var(--ease); }
-    .file:hover .icon { transform: translateY(-2px); }
+    .selected .tick { border-color: var(--accent); background: var(--accent); }
+    .file:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .thumb {
+      position: relative; display: grid; place-items: center; height: 108px; border-bottom: 1px solid var(--border);
+      background: radial-gradient(circle, color-mix(in srgb, var(--text) 10%, transparent) 1px, transparent 1.2px) 0 0 / 14px 14px, var(--canvas);
+    }
+    .thumb svg { width: 120px; height: auto; }
+    .pcb { fill: color-mix(in srgb, var(--accent) 12%, var(--surface)); stroke: color-mix(in srgb, var(--accent) 55%, transparent); stroke-width: 1.2; }
+    .ic { fill: var(--text); opacity: 0.82; }
+    .trace { fill: none; stroke: color-mix(in srgb, var(--accent) 55%, transparent); stroke-width: 1.4; stroke-linecap: round; }
+    .pad { fill: var(--surface); stroke: color-mix(in srgb, var(--accent) 70%, transparent); stroke-width: 1.3; }
+    .board {
+      position: absolute; right: 8px; bottom: 8px; max-width: calc(100% - 16px); overflow: hidden; padding: 1px 7px;
+      border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface);
+      color: var(--text-2); font: 500 10.5px/1.6 var(--mono); text-overflow: ellipsis; white-space: nowrap;
+    }
+    .info { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px 12px; min-width: 0; }
     .name {
-      display: -webkit-box; overflow: hidden; max-width: 100%; font-size: 13.5px; font-weight: 600; line-height: 1.3;
+      display: -webkit-box; overflow: hidden; font-size: 13.5px; font-weight: 600; line-height: 1.3;
       overflow-wrap: anywhere; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
     }
-    .ext { color: var(--text-3); font-weight: 400; }
-    .meta { color: var(--text-3); font-size: 11.5px; }
-    .archived .icon { opacity: 0.45; filter: grayscale(0.6); }
+    .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; color: var(--text-3); font-size: 11.5px; }
+    .archived .thumb { opacity: 0.5; filter: grayscale(0.8); }
   `,
 })
 export class ProjectCard {

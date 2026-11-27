@@ -158,7 +158,7 @@ import { COLON_X, DIGIT_X, DIGIT_Y, SEGMENT_PATHS } from './seven-segment';
     .smd { fill: #d8d2bd; }
     .glass { fill: #0c0f12; }
     .screen { fill: #05131f; stroke: #1e3a50; }
-    .hole { fill: #00263b; stroke: #d9a84e; stroke-width: 1.5; }
+    .hole { fill: var(--canvas); stroke: #d9a84e; stroke-width: 1.5; }
     .metal { fill: #b6bdc3; stroke: #6c747a; stroke-width: 1.5; }
     .mesh { fill: #5b6268; stroke: #2f3438; }
     .cap { fill: #1d1f22; stroke: #000; }
