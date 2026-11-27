@@ -138,6 +138,16 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/community').then((m) => m.CommunityPage),
       },
       {
+        path: 'challenges',
+        title: 'Challenges · Ardiground',
+        loadComponent: () => import('./pages/challenges').then((m) => m.ChallengesPage),
+      },
+      {
+        path: 'challenges/:id',
+        title: 'Challenge · Ardiground',
+        loadComponent: () => import('./pages/challenge').then((m) => m.ChallengePage),
+      },
+      {
         path: 'organization',
         title: 'Organization · Ardiground',
         loadComponent: () => import('./pages/organization').then((m) => m.OrganizationPage),

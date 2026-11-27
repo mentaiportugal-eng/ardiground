@@ -6,6 +6,21 @@ Anything not listed here uses the Brazilian text, which reads the same in Portug
 
 PT_PT = {
     # ---- Navigation, sign-in and settings
+    'Your project': 'O seu projeto',
+    'Controls': 'Controlos',
+    'Move the controls until the circuit does what each mission asks. Ardiground checks it as you go.': 'Mexa nos controlos até o circuito fazer o que cada missão pede. O Ardiground confere enquanto mexe.',
+    'Play again': 'Jogar outra vez',
+    'Start over': 'Recomeçar',
+    'Pick the resistor that keeps an LED bright and safe on an Arduino pin.': 'Escolha a resistência que deixa um LED brilhante e seguro num pino do Arduino.',
+    'Get the output between 3.0 V and 3.3 V.': 'Ponha a saída entre 3,0 V e 3,3 V.',
+    'Make it bright: between 12 and 16 mA.': 'Torne-o brilhante: entre 12 e 16 mA.',
+    'Make it run a full day (24 h).': 'Faça-o durar um dia inteiro (24 h).',
+    'Turn it fully off without changing the resistor to nothing.': 'Desligue-o por completo sem retirar a resistência.',
+    'Resistor': 'Resistência',
+    'The LED resistor': 'A resistência do LED',
+    'Across the resistor': 'Na resistência',
+    'Resistor heat': 'Calor na resistência',
+    'intermediate': 'intermédio',
     "This board's logic voltage isn't recorded, so the trace shows HIGH and LOW only.": 'A tensão lógica desta placa não está registada, por isso o traço mostra só HIGH e LOW.',
     'Your bench': 'A sua bancada',
     'Describe it, get a project': 'Descreva-o e receba um projeto',

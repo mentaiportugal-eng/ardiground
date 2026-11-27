@@ -48,6 +48,10 @@ const NAV: { label: string; items: NavItem[] }[] = [
     ],
   },
   {
+    label: 'Learn',
+    items: [{ path: '/challenges', label: 'Challenges', icon: 'target' }],
+  },
+  {
     label: 'Library',
     items: [{ path: '/hardware', label: 'Hardware Library', icon: 'cube' }],
   },
