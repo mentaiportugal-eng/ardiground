@@ -16,6 +16,13 @@ export interface PinMeasure {
   level: SimPinState;
 }
 
+/** Switching at least this fast reads as an average (PWM); slower is a blink a person sees. */
+export const PWM_MIN_HZ = 50;
+
+export function isPwm(m: PinMeasure): boolean {
+  return m.frequency !== null && m.frequency >= PWM_MIN_HZ && m.duty !== null && m.duty > 0 && m.duty < 1;
+}
+
 /** Enough for a few seconds of a fast PWM pin; the oldest edges go first. */
 const MAX_EDGES = 6000;
 

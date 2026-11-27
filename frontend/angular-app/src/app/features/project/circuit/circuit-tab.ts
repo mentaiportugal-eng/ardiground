@@ -1,7 +1,8 @@
 import { SonarControl } from '../simulator/sonar-control';
 import { FaultPanel } from '../simulator/fault-panel';
 import { Oscilloscope } from '../simulator/oscilloscope';
-import { formatVolts, logicVoltage } from '../simulator/pin-trace';
+import { formatVolts, isPwm, logicVoltage } from '../simulator/pin-trace';
+import { ledReading, specLow } from '../simulator/led-meter';
 import { FirmwareProblemPanel } from '../firmware-problem';
 import { PartValue } from '../part-value';
 import { comboOf, ShortcutId, Shortcuts, typingIn } from '../../../core/shortcuts';
@@ -19,7 +20,7 @@ import { SimulationStore } from '../simulation-store';
 import { ToneOutput } from '../simulator/tone-output';
 import { Circuit3D, type Circuit3DApi } from './circuit-3d';
 import { PartThumbnails } from './part-thumbnails';
-import { CircuitCanvas, CircuitTool, CircuitView, Selection } from './circuit-canvas';
+import { CircuitCanvas, CircuitTool, CircuitView, LivePart, Selection } from './circuit-canvas';
 import {
   autoPositions,
   BOARD_ID,
@@ -889,6 +890,7 @@ export class CircuitTab implements OnDestroy {
             sounding: link.art === 'buzzer' && link.grounded && sounding.has(link.pin),
             pressable: link.art === 'button',
             ...(link.art === 'tm1637' ? this.displayState(link) : {}),
+            ...(link.art === 'led' && link.grounded ? { meter: this.ledMeter(link) } : {}),
           },
         ]),
       ),
@@ -906,6 +908,34 @@ export class CircuitTab implements OnDestroy {
     const buzzer = this.simLinks().find((l) => live[l.key]?.sounding);
     return buzzer ? (this.sim.toneHz()[buzzer.pin] ?? null) : null;
   });
+
+  /** The current through a wired LED over the last 100 ms of emulated time, for its label. */
+  private ledMeter(link: SimLink): LivePart['meter'] {
+    const now = this.sim.simSeconds();
+    const unit = this.units().find((u) => u.key === link.key);
+    const led = unit ? this.store.details()[unit.slug] : undefined;
+    const board = this.store.boardDetail()?.specifications;
+    let ohms: number | null = null;
+    if (link.resistor) {
+      const part = this.store.spec()?.components?.find((c) => c.instance_id === link.resistor!.instanceId);
+      ohms = (part ? this.store.valueOf(part) : null) ?? specLow(this.store.details()[link.resistor.slug]?.specifications, 'resistance');
+      if (ohms === null) return null;
+    }
+    const m = this.sim.traces.measure(link.pin, Math.max(0, now - 0.1), now);
+    // Fast switching (PWM) reads as its average, as a meter would; a slow blink reads as it is now.
+    const duty = isPwm(m) ? (m.duty ?? 0) : m.level === 'high' ? 1 : 0;
+    const reading = ledReading(
+      {
+        logic: logicVoltage(board),
+        forward: specLow(led?.specifications, 'forward_voltage'),
+        maxMa: specLow(led?.specifications, 'forward_current_max'),
+        pinLimitMa: specLow(board, 'ioh'),
+        ohms,
+      },
+      duty,
+    );
+    return reading ? { text: reading.text, level: reading.level } : null;
+  }
 
   /** Dark until the firmware switches it on, and only if the module has its ground wire. */
   private displayState(link: SimLink): { segments: readonly number[] | null; brightness: number } {
@@ -1108,7 +1138,7 @@ export class CircuitTab implements OnDestroy {
   });
   /**
    * A voltmeter on every simulated pin: the level in volts, or the average over the last
-   * 100 ms when it switches (PWM). Blank when the board's logic voltage isn't recorded.
+   * 100 ms when it switches fast (PWM). Blank when the board's logic voltage isn't recorded.
    */
   protected readonly pinReadings = computed(() => {
     const now = this.sim.simSeconds();
@@ -1117,7 +1147,7 @@ export class CircuitTab implements OnDestroy {
     for (const row of this.sim.rows()) {
       const m = this.sim.traces.measure(row.pin, Math.max(0, now - 0.1), now);
       if (m.duty === null || volts === null) out[row.pin] = null;
-      else if (m.duty > 0.02 && m.duty < 0.98 && m.frequency !== null) out[row.pin] = { volts: formatVolts(m.duty * volts), avg: true };
+      else if (isPwm(m)) out[row.pin] = { volts: formatVolts(m.duty * volts), avg: true };
       else out[row.pin] = { volts: formatVolts(m.level === 'high' ? volts : 0), avg: false };
     }
     return out;

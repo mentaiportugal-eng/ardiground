@@ -471,6 +471,8 @@ export interface SimLink {
   signal: string;
   pin: string;
   grounded: boolean;
+  /** The resistor in series between the board pin and the part, when there is one. */
+  resistor?: { instanceId: string; slug: string };
 }
 
 export function simulationLinks(units: CircuitUnit[], wires: CircuitWire[], assignments: SimAssignment[]): SimLink[] {
@@ -505,6 +507,7 @@ export function simulationLinks(units: CircuitUnit[], wires: CircuitWire[], assi
         signal: assignment.signal,
         pin: assignment.arduino_pin!,
         grounded: touching.some((w) => w.rail === 'GND'),
+        ...(through ? { resistor: { instanceId: through.instanceId, slug: through.slug } } : {}),
       },
     ];
   });

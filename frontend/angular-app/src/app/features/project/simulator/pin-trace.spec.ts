@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatHz, formatVolts, logicVoltage, PinTraces } from './pin-trace';
+import { formatHz, formatVolts, isPwm, logicVoltage, PinTraces } from './pin-trace';
 
 describe('PinTraces', () => {
   it('measures a PWM-like square wave', () => {
@@ -58,5 +58,13 @@ describe('formatting', () => {
     expect(formatHz(490.2)).toBe('490 Hz');
     expect(formatHz(1020)).toBe('1.02 kHz');
     expect(formatHz(2.5)).toBe('2.5 Hz');
+  });
+});
+
+describe('isPwm', () => {
+  it('tells PWM from a blink a person can see', () => {
+    expect(isPwm({ duty: 0.25, frequency: 490, level: 'low' })).toBe(true);
+    expect(isPwm({ duty: 0.5, frequency: 2, level: 'high' })).toBe(false);
+    expect(isPwm({ duty: 1, frequency: null, level: 'high' })).toBe(false);
   });
 });

@@ -40,6 +40,8 @@ export interface LivePart {
   brightness?: number;
   /** What a simulated display shows, as an image URL. */
   screen?: string | null;
+  /** A live reading shown on the part, such as an LED's current. */
+  meter?: { text: string; level: 'ok' | 'warn' | 'over' } | null;
 }
 export type Selection = { kind: 'wire'; index: number } | { kind: 'unit'; key: string } | null;
 
@@ -143,6 +145,12 @@ let nextId = 0;
             @if (state.sounding) {
               <g class="sound" pointer-events="none"><circle cx="46" cy="44" r="46" /><circle cx="46" cy="44" r="46" /></g>
             }
+            @if (state.meter; as meter) {
+              <g [class]="'meter meter-' + meter.level" pointer-events="none" [attr.transform]="'translate(' + unit.width / 2 + ' -16)'" [attr.data-meter]="unit.key">
+                <rect [attr.x]="-(meter.text.length * 3.7 + 9)" y="-10" [attr.width]="meter.text.length * 7.4 + 18" height="19" rx="9.5" />
+                <text y="4" text-anchor="middle">{{ meter.text | t }}</text>
+              </g>
+            }
           }
           @if (isUnit(unit.key)) {
             <rect class="halo" x="-7" y="-7" [attr.width]="unit.width + 14" [attr.height]="unit.height + 14" rx="10" />
@@ -198,6 +206,12 @@ let nextId = 0;
     </svg>
   `,
   styles: `
+    .meter rect { fill: var(--surface); stroke: var(--border-strong); stroke-width: 1; }
+    .meter text { fill: var(--text); font: 600 11.5px var(--mono); }
+    .meter-warn rect { fill: #fff7e6; stroke: var(--warn); }
+    .meter-warn text { fill: #8a4b00; }
+    .meter-over rect { fill: var(--error); stroke: var(--error); }
+    .meter-over text { fill: #fff; }
     :host { display: block; width: 100%; height: 100%; }
     svg { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; }
     .sheet { fill: var(--canvas); }

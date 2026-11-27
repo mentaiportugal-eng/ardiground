@@ -1649,6 +1649,7 @@ export const PT_BR: Record<string, string> = {
   "no AI limit": "sem limite de IA",
   "no electronics knowledge needed.": "não precisa saber eletrônica.",
   "no member limit": "sem limite de membros",
+  "no resistor": "sem resistor",
   "no verified size": "sem tamanho verificado",
   "none yet": "nenhum ainda",
   "not available": "não disponível",
