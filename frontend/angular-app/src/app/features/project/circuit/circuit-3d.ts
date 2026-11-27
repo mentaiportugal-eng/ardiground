@@ -1,18 +1,18 @@
 import { AfterViewInit, ChangeDetectionStrategy, Component, computed, effect, ElementRef, HostListener, inject, input, OnDestroy, output, signal, untracked, viewChild } from '@angular/core';
 import {
+  ACESFilmicToneMapping,
   Box3,
   Box3Helper,
   BoxGeometry,
   CanvasTexture,
-  Color,
   CubicBezierCurve3,
-  DirectionalLight,
   Group,
   Material,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
   Object3D,
+  PCFSoftShadowMap,
   PerspectiveCamera,
   Plane,
   PMREMGenerator,
@@ -35,8 +35,27 @@ import { CircuitUnit, CircuitWire, PinEnd, PinSide, Placement, placedBox, UnitPi
 import { HIGHLIGHT, LiveHandles, MODULE_PIN_TOP_MM, PartBuilder, pinLocalMm, UNITS_PER_MM } from './part-models';
 import { segmentsToText } from './seven-segment';
 import { I18n, Params, TranslatePipe } from '../../../core/i18n';
+import { LayoutState } from '../../../core/layout-state';
+import { Icon } from '../../../shared/icon';
+import { BenchScene } from './bench-scene';
 
-const VIEW_DIRECTION = new Vector3(0.1, 0.85, 0.75).normalize();
+/** Where the camera looks from, for each preset. */
+const VIEWS = {
+  iso: new Vector3(0.1, 0.85, 0.75).normalize(),
+  top: new Vector3(0, 1, 0.0001).normalize(),
+  front: new Vector3(0, 0.32, 1).normalize(),
+  side: new Vector3(1, 0.32, 0.02).normalize(),
+} as const;
+type View = keyof typeof VIEWS;
+const VIEW_BUTTONS: { id: View; label: string }[] = [
+  { id: 'iso', label: '3/4' },
+  { id: 'top', label: 'Top' },
+  { id: 'front', label: 'Front' },
+  { id: 'side', label: 'Side' },
+];
+const FLIGHT_MS = 650;
+/** A live LED's light on its surroundings (candela, the scene being in millimetres). */
+const LED_LIGHT = 650;
 const FLOOR_ART = new Set(['led', 'button', 'buzzer']);
 const HEADER_TOP_MM = 10.1;
 const FLOOR_PIN_MM = 0.8;
@@ -80,33 +99,76 @@ function pinTop(art: string): number {
 /** The 3D view of the circuit. It draws the same data as the other views and reports the same edits. */
 @Component({
   selector: 'app-circuit-3d',
-  imports: [TranslatePipe],
+  imports: [TranslatePipe, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <canvas #canvas data-testid="circuit-3d-canvas" role="application" [attr.aria-label]="'3D view of the circuit' | t" [class.wiring]="tool() === 'wire'" [class.deleting]="tool() === 'delete'" [hidden]="failed()"
       (pointerdown)="down($event)" (pointermove)="move($event)" (pointerup)="up($event)" (pointercancel)="up($event)" (pointerleave)="leave()"></canvas>
+    @for (l of labels(); track l.key) {
+      <span class="tag" [style.left.px]="l.x" [style.top.px]="l.y" [attr.data-label]="l.key">
+        @if (l.name) { <span class="tag-name">{{ l.name | t }}</span> }
+        @if (l.meter; as m) { <span [class]="'tag-meter mono ' + m.level" [attr.data-meter3d]="l.key">{{ m.text | t }}</span> }
+      </span>
+    }
     @if (pinLabel(); as label) { <span class="pin-label mono" data-testid="circuit-3d-pin" [style.left.px]="label.x" [style.top.px]="label.y">{{ label.text | t }}</span> }
     @if (failed()) { <p class="fail small">{{ 'This browser couldn\\'t start 3D graphics (WebGL).' | t }}</p> }
     @else {
       <p class="visually-hidden" data-testid="circuit-3d-status">{{ status() | t }}</p>
       <p class="note small" data-testid="circuit-3d-note">{{ help() | t }} {{ note() | t }}</p>
-      <div class="tools">
-        <button type="button" class="btn compact" [attr.aria-label]="'Zoom in' | t" (click)="zoom(0.8)">+</button>
-        <button type="button" class="btn compact" [attr.aria-label]="'Zoom out' | t" (click)="zoom(1.25)">−</button>
-        <button type="button" class="btn compact" data-testid="circuit-3d-reset" (click)="frame()">{{ 'Reset view' | t }}</button>
+      <div class="dock" role="toolbar" [attr.aria-label]="'3D view' | t">
+        <div class="seg" role="radiogroup" [attr.aria-label]="'Camera' | t">
+          @for (v of viewButtons; track v.id) {
+            <button type="button" role="radio" [class.on]="view() === v.id" [attr.aria-checked]="view() === v.id" [attr.data-testid]="'circuit-3d-view-' + v.id" (click)="setView(v.id)">{{ v.label | t }}</button>
+          }
+        </div>
+        <span class="sep" aria-hidden="true"></span>
+        <button type="button" class="dock-btn" data-testid="circuit-3d-spin" [class.on]="spinning()" [attr.aria-pressed]="spinning()" (click)="toggleSpin()"><app-icon name="restart" [size]="14" /> {{ 'Rotate' | t }}</button>
+        <button type="button" class="dock-btn" data-testid="circuit-3d-labels" [class.on]="showLabels()" [attr.aria-pressed]="showLabels()" (click)="toggleLabels()"><app-icon name="doc" [size]="14" /> {{ 'Labels' | t }}</button>
+        <span class="sep" aria-hidden="true"></span>
+        <button type="button" class="dock-btn square" [attr.aria-label]="'Zoom out' | t" [title]="'Zoom out' | t" (click)="zoom(1.25)"><app-icon name="minus" [size]="14" /></button>
+        <button type="button" class="dock-btn square" [attr.aria-label]="'Zoom in' | t" [title]="'Zoom in' | t" (click)="zoom(0.8)"><app-icon name="plus" [size]="14" /></button>
+        <button type="button" class="dock-btn" data-testid="circuit-3d-reset" [attr.aria-label]="'Reset view' | t" [title]="'Reset view' | t" (click)="setView(view())"><app-icon name="fit" [size]="14" /> {{ 'Fit' | t }}</button>
       </div>
     }
   `,
   styles: `
-    :host { position: absolute; inset: 0; display: block; overflow: hidden; background: #eceee9; }
+    :host { position: absolute; inset: 0; display: block; overflow: hidden; background: #e7e4dc; }
+    :host-context([data-theme='dark']) { background: #1a1a18; }
     canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
     canvas:active { cursor: grabbing; }
     canvas.wiring { cursor: crosshair; }
     canvas.deleting { cursor: not-allowed; }
     .pin-label { position: absolute; padding: 1px 5px; border-radius: 3px; background: rgb(29 28 25 / 85%); color: #fff; font-size: 12px; transform: translate(-50%, -150%); pointer-events: none; white-space: nowrap; }
-    .note { position: absolute; left: 12px; bottom: 10px; max-width: calc(100% - 230px); margin: 0; color: #2c3a3c; }
-    .fail { padding: 16px; color: #2c3a3c; }
-    .tools { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 6px; }
+    .note {
+      position: absolute; top: 10px; left: 12px; max-width: min(560px, calc(100% - 24px)); margin: 0; padding: 5px 10px;
+      border-radius: var(--radius); background: color-mix(in srgb, var(--surface) 82%, transparent); backdrop-filter: blur(6px);
+      color: var(--text-2); font-size: 12px; pointer-events: none;
+    }
+    .fail { padding: 16px; color: var(--text-2); }
+    .dock {
+      position: absolute; bottom: 12px; left: 50%; display: flex; align-items: center; gap: 4px; max-width: calc(100% - 24px); padding: 5px;
+      overflow-x: auto; transform: translateX(-50%); border: 1px solid var(--border); border-radius: 999px;
+      background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(10px); box-shadow: var(--shadow-lg);
+    }
+    .seg { display: flex; gap: 2px; padding: 2px; border-radius: 999px; background: var(--surface-2); }
+    .seg button, .dock-btn {
+      display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px; border: 0; border-radius: 999px;
+      background: none; color: var(--text-2); font: 500 12.5px var(--sans); white-space: nowrap; cursor: pointer;
+      transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+    }
+    .seg button:hover, .dock-btn:hover { color: var(--text); }
+    .seg button.on { background: var(--surface); box-shadow: var(--shadow-sm); color: var(--text); font-weight: 600; }
+    .dock-btn.on { background: var(--accent-dim); color: var(--accent-text); }
+    .dock-btn.square { width: 30px; padding: 0; justify-content: center; }
+    .sep { flex: none; width: 1px; height: 20px; margin: 0 2px; background: var(--border); }
+    .tag { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 3px; transform: translate(-50%, -100%); pointer-events: none; }
+    .tag-name {
+      padding: 2px 8px; border: 1px solid var(--border); border-radius: 999px; background: color-mix(in srgb, var(--surface) 92%, transparent);
+      box-shadow: var(--shadow-sm); color: var(--text); font: 600 11.5px var(--sans); white-space: nowrap;
+    }
+    .tag-meter { padding: 2px 8px; border-radius: 999px; background: var(--surface); box-shadow: var(--shadow-sm); color: var(--text); font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+    .tag-meter.warn { background: #fff4dc; color: #8a4b00; }
+    .tag-meter.over { background: var(--error); color: #fff; }
   `,
 })
 export class Circuit3D implements AfterViewInit, OnDestroy {
@@ -132,8 +194,22 @@ export class Circuit3D implements AfterViewInit, OnDestroy {
   readonly pressed = output<{ key: string; down: boolean }>();
   readonly ready = output<Circuit3DApi>();
 
+  /** A settable part's value (a resistor's ohms), by instance id, for its colour bands. */
+  readonly partValues = input<Record<string, number>>({});
+
   private readonly i18n = inject(I18n);
+  private readonly layout = inject(LayoutState);
   protected readonly failed = signal(false);
+  protected readonly viewButtons = VIEW_BUTTONS;
+  protected readonly view = signal<View>('iso');
+  protected readonly spinning = signal(false);
+  protected readonly showLabels = signal(false);
+  protected readonly labels = signal<{ key: string; x: number; y: number; name: string | null; meter: LivePart['meter'] }[]>([]);
+  private bench?: BenchScene;
+  private flight: { from: Vector3; to: Vector3; fromTarget: Vector3; toTarget: Vector3; start: number } | null = null;
+  private motionRequest = 0;
+  /** Set once the person turns or zooms the view, so a late model doesn't move the camera. */
+  private touched = false;
   protected readonly pinLabel = signal<{ text: string; x: number; y: number } | null>(null);
   private readonly armed = signal<PlacedPin | null>(null);
   private readonly held = signal<string | null>(null);
@@ -212,14 +288,21 @@ export class Circuit3D implements AfterViewInit, OnDestroy {
   private drag: { key: string; offset: Vector3; startX: number; startY: number; moved: boolean; pos: Placement } | null = null;
 
   constructor() {
-    this.scene.background = new Color(0xeceee9);
     this.scene.add(this.content, this.links, this.pinMarks);
+    effect(() => {
+      const dark = this.layout.theme() === 'dark';
+      if (this.started()) untracked(() => {
+        this.bench?.setTheme(dark);
+        this.render();
+      });
+    });
     effect(() => {
       this.units();
       this.wires();
       this.positions();
       this.showBreadboard();
       this.modelUrls();
+      this.partValues();
       if (this.started()) untracked(() => this.build());
     });
     effect(() => {
@@ -252,15 +335,26 @@ export class Circuit3D implements AfterViewInit, OnDestroy {
       return;
     }
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.toneMapping = ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = PCFSoftShadowMap;
     const environment = new PMREMGenerator(this.renderer);
     this.scene.environment = environment.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.75;
+    this.scene.environmentIntensity = 0.55;
     environment.dispose();
-    const key = new DirectionalLight(0xffffff, 1.0);
-    key.position.set(-1, 2, 1.5);
-    this.scene.add(key);
+    this.bench = new BenchScene(this.scene);
+    this.bench.setTheme(this.layout.theme() === 'dark');
     this.controls = new OrbitControls(this.camera, canvas);
+    this.controls.enableDamping = false;
+    this.controls.maxPolarAngle = Math.PI / 2 - 0.04;
+    this.controls.autoRotateSpeed = 1.4;
     this.controls.addEventListener('change', () => this.render());
+    // Turning the view by hand ends a camera flight.
+    this.controls.addEventListener('start', () => {
+      this.flight = null;
+      this.touched = true;
+    });
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(canvas.parentElement!);
     this.resize();
@@ -271,7 +365,9 @@ export class Circuit3D implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.builds++;
     cancelAnimationFrame(this.frameRequest);
+    cancelAnimationFrame(this.motionRequest);
     this.observer?.disconnect();
+    this.bench?.dispose();
     this.controls?.dispose();
     this.clear();
     this.clearGroup(this.links);
@@ -282,6 +378,7 @@ export class Circuit3D implements AfterViewInit, OnDestroy {
   }
 
   protected zoom(factor: number): void {
+    this.touched = true;
     const target = this.controls?.target ?? this.centre;
     const offset = this.camera.position.clone().sub(target);
     this.camera.position.copy(target).addScaledVector(offset, factor);
@@ -289,21 +386,76 @@ export class Circuit3D implements AfterViewInit, OnDestroy {
     this.render();
   }
 
-  protected frame(): void {
+  /** Works out the middle of the circuit and how far away the camera must be to see all of it. */
+  private measure(): boolean {
     const box = new Box3().setFromObject(this.content).expandByObject(this.links);
-    if (box.isEmpty()) return;
+    if (box.isEmpty()) return false;
     box.getCenter(this.centre);
     const radius = box.getSize(new Vector3()).length() / 2;
     const aspect = Math.max(this.camera.aspect, 0.2);
     const halfFov = (this.camera.fov * Math.PI) / 360;
     this.distance = (radius / Math.sin(Math.min(halfFov, Math.atan(Math.tan(halfFov) * aspect)))) * 0.78;
-    this.camera.position.copy(this.centre).addScaledVector(VIEW_DIRECTION, this.distance);
+    this.bench?.fit(box);
+    return true;
+  }
+
+  /** Puts the camera at the chosen view straight away (the first time the circuit is shown). */
+  protected frame(): void {
+    if (!this.measure()) return;
+    this.camera.position.copy(this.centre).addScaledVector(VIEWS[this.view()], this.distance);
     this.camera.lookAt(this.centre);
     if (this.controls) {
       this.controls.target.copy(this.centre);
       this.controls.update();
     }
     this.render();
+  }
+
+  /** Flies the camera to a preset view of the whole circuit. */
+  protected setView(view: View): void {
+    this.view.set(view);
+    if (!this.measure() || !this.controls) return;
+    this.flight = {
+      from: this.camera.position.clone(),
+      to: this.centre.clone().addScaledVector(VIEWS[view], this.distance),
+      fromTarget: this.controls.target.clone(),
+      toTarget: this.centre.clone(),
+      start: performance.now(),
+    };
+    this.startMotion();
+  }
+
+  protected toggleSpin(): void {
+    this.spinning.set(!this.spinning());
+    if (this.controls) this.controls.autoRotate = this.spinning();
+    this.startMotion();
+  }
+
+  protected toggleLabels(): void {
+    this.showLabels.set(!this.showLabels());
+    this.render();
+  }
+
+  private startMotion(): void {
+    cancelAnimationFrame(this.motionRequest);
+    this.motionRequest = requestAnimationFrame((time) => this.motion(time));
+  }
+
+  /** Camera flights and turning on its own: runs only while one of them is going on. */
+  private motion(time: number): void {
+    const controls = this.controls;
+    if (!controls) return;
+    if (this.flight) {
+      const f = this.flight;
+      const t = Math.min(1, (time - f.start) / FLIGHT_MS);
+      const ease = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+      this.camera.position.lerpVectors(f.from, f.to, ease);
+      controls.target.lerpVectors(f.fromTarget, f.toTarget, ease);
+      if (t >= 1) this.flight = null;
+    }
+    controls.update();
+    this.render();
+    if (this.flight || this.spinning()) this.motionRequest = requestAnimationFrame((next) => this.motion(next));
   }
 
   /** Builds from scratch. Circuits are small, and this keeps the view exactly in step with the data. */
@@ -324,9 +476,11 @@ export class Circuit3D implements AfterViewInit, OnDestroy {
       this.content.add(part);
       this.parts.set(unit.key, part);
       if (url) this.addModel(part, unit, url, build);
-      else this.builder.simplified(part, unit);
+      else this.builder.simplified(part, this.withValue(unit));
     }
     this.buildLinks(places);
+    this.bench?.shade(this.content);
+    this.bench?.shade(this.links);
     this.showSelection();
     this.applyLive();
     if (!this.framed) {
@@ -335,6 +489,10 @@ export class Circuit3D implements AfterViewInit, OnDestroy {
     } else {
       this.render();
     }
+  }
+
+  private withValue(unit: CircuitUnit): CircuitUnit & { value: number | null } {
+    return { ...unit, value: this.partValues()[unit.instanceId] ?? null };
   }
 
   private placePart(part: Group, unit: CircuitUnit, place: Placement): void {
@@ -358,6 +516,7 @@ export class Circuit3D implements AfterViewInit, OnDestroy {
       this.pinMarks.add(dot);
     }
     this.pinMarks.visible = this.tool() === 'wire' && this.editable();
+    this.bench?.shade(this.links);
   }
 
   private clearGroup(group: Group): void {
@@ -469,6 +628,7 @@ export class Circuit3D implements AfterViewInit, OnDestroy {
         handles.led.material.emissive.set(state?.lit ? 0xff1a10 : 0x000000);
         handles.led.material.emissiveIntensity = state?.lit ? 1.6 : 0;
         handles.led.halo.visible = Boolean(state?.lit);
+        if (handles.led.light) handles.led.light.intensity = state?.lit ? LED_LIGHT : 0;
       }
       handles.draw?.(state?.segments ?? null, state?.brightness ?? 0);
       handles.screen?.(state?.screen ?? null);
@@ -684,6 +844,10 @@ export class Circuit3D implements AfterViewInit, OnDestroy {
         instance.scale.setScalar(1000); // GLB files are in metres.
         instance.userData['shared'] = true;
         part.add(instance);
+        this.bench?.shade(instance);
+        // The board arrived after the first framing: frame again unless the view was moved.
+        if (this.touched) this.measure();
+        else this.frame();
         this.addBoardLight(part, instance, 'LED_ON', 'power', 0x46ff5e, '#46ff5e');
         this.addBoardLight(part, instance, 'LED_L', 'l', 0xffa41f, '#ffa41f');
         this.showSelection();
@@ -692,7 +856,8 @@ export class Circuit3D implements AfterViewInit, OnDestroy {
       () => {
         this.models.delete(url);
         if (build === this.builds) {
-          this.builder.simplified(part, unit);
+          this.builder.simplified(part, this.withValue(unit));
+          this.bench?.shade(part);
           this.render();
         }
       },
@@ -802,6 +967,34 @@ export class Circuit3D implements AfterViewInit, OnDestroy {
   }
 
   private render(): void {
-    this.renderer?.render(this.scene, this.camera);
+    if (!this.renderer) return;
+    this.renderer.render(this.scene, this.camera);
+    this.placeLabels();
+  }
+
+  /** Part names (when Labels is on) and live readings, floating above each part. */
+  private placeLabels(): void {
+    const live = this.live();
+    const names = this.showLabels();
+    if (!names && !live) {
+      if (this.labels().length) this.labels.set([]);
+      return;
+    }
+    const canvas = this.canvas().nativeElement;
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    const out: { key: string; x: number; y: number; name: string | null; meter: LivePart['meter'] }[] = [];
+    for (const unit of this.placed) {
+      const meter = live?.[unit.key]?.meter ?? null;
+      if (!names && !meter) continue;
+      const part = this.parts.get(unit.key);
+      if (!part) continue;
+      const box = new Box3().setFromObject(part);
+      if (box.isEmpty()) continue;
+      const top = new Vector3((box.min.x + box.max.x) / 2, box.max.y + 3, (box.min.z + box.max.z) / 2).project(this.camera);
+      if (top.z > 1 || top.z < -1) continue;
+      out.push({ key: unit.key, x: ((top.x + 1) / 2) * width, y: ((1 - top.y) / 2) * height - 4, name: names ? unit.title : null, meter });
+    }
+    this.labels.set(out);
   }
 }

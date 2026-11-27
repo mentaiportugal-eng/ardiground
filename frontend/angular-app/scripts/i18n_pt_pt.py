@@ -6,6 +6,9 @@ Anything not listed here uses the Brazilian text, which reads the same in Portug
 
 PT_PT = {
     # ---- Navigation, sign-in and settings
+    'Camera': 'Câmara',
+    'Labels': 'Etiquetas',
+    'Rotate': 'Rodar',
     'Skip': 'Saltar',
     'Next': 'Seguinte',
     'Take a quick tour': 'Faça uma visita rápida',

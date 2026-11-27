@@ -7,6 +7,9 @@ sentences that have values in them.
 
 PT_BR = {
     # ---- Navigation and page titles
+    '3D view': 'Vista 3D',
+    'Labels': 'Rótulos',
+    '3/4': '3/4',
     '{n} of {total}': '{n} de {total}',
     'Skip': 'Pular',
     'Take a quick tour': 'Faça um tour rápido',

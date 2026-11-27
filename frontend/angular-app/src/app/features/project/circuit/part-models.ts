@@ -9,11 +9,14 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
+  PointLight,
+  Quaternion,
   RingGeometry,
   Sprite,
   SpriteMaterial,
   SRGBColorSpace,
   Texture,
+  Vector3,
 } from 'three';
 import { COLON_X, colonOn, DIGIT_X, DIGIT_Y, SEGMENT_PATHS } from './seven-segment';
 
@@ -31,11 +34,26 @@ export interface ModelUnit {
   width: number;
   height: number;
   pins: { x: number; y: number }[];
+  /** A settable part's value, such as a resistor's ohms. */
+  value?: number | null;
+}
+
+/** The colours of resistor bands, digit 0 to 9. */
+const BAND = ['#1b1b1b', '#7a4a1e', '#c62828', '#ef6c00', '#f9c80e', '#2e7d32', '#1565c0', '#7b1fa2', '#8a8a8a', '#f5f5f5'];
+const GOLD = '#c9a227';
+
+/** The four bands of a resistor: two digits, the multiplier and gold for 5 %. Null for odd values. */
+export function resistorBands(ohms: number | null | undefined): string[] | null {
+  if (!ohms || !Number.isFinite(ohms) || ohms < 1) return null;
+  const exponent = Math.floor(Math.log10(ohms)) - 1;
+  const digits = Math.round(ohms / 10 ** exponent);
+  if (digits >= 100 || exponent < 0 || exponent > 9) return null;
+  return [BAND[Math.floor(digits / 10)], BAND[digits % 10], BAND[exponent], GOLD];
 }
 
 /** The handles a running simulation changes on one part. */
 export interface LiveHandles {
-  led?: { material: MeshStandardMaterial; halo: Sprite };
+  led?: { material: MeshStandardMaterial; halo: Sprite; light?: PointLight };
   cap?: { mesh: Mesh; y: number };
   draw?: (segments: readonly number[] | null, brightness: number) => void;
   /** Shows what a simulated display draws (an image URL), or nothing. */
@@ -113,6 +131,60 @@ export class PartBuilder {
     this.add(part, new CylinderGeometry(r, r, h, 32), this.solid(color, roughness, metalness), x, y + h / 2, z);
   }
 
+  /** A round rod from a to b, such as a component lead. */
+  rod(part: Group, a: Vector3, b: Vector3, r: number, material: Material): Mesh {
+    const length = a.distanceTo(b);
+    const mesh = new Mesh(new CylinderGeometry(r, r, length, 10), material);
+    mesh.position.copy(a).add(b).multiplyScalar(0.5);
+    mesh.quaternion.copy(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), b.clone().sub(a).normalize()));
+    part.add(mesh);
+    return mesh;
+  }
+
+  /**
+   * An axial resistor between its two pins: a tan body with its value's colour bands, lying
+   * a few millimetres up, and leads bent down to the pins.
+   */
+  private resistor(part: Group, pins: { x: number; z: number }[], ohms: number | null | undefined): void {
+    const [p0, p1] = pins.length >= 2 ? pins : [{ x: -5, z: 0 }, { x: 5, z: 0 }];
+    const a = new Vector3(p0.x, 0, p0.z);
+    const b = new Vector3(p1.x, 0, p1.z);
+    const span = a.distanceTo(b);
+    const axis = b.clone().sub(a).normalize();
+    const mid = a.clone().add(b).multiplyScalar(0.5);
+    const lift = 3.2;
+    const length = Math.min(6.3, span * 0.6);
+    const radius = 1.15;
+    const body = new Mesh(new CylinderGeometry(radius, radius, length, 24), this.solid('#d9c7a1', 0.55));
+    body.position.copy(mid).setY(lift);
+    body.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), axis);
+    part.add(body);
+    // Rounded shoulders at both ends, a little wider than the body, as on a real part.
+    for (const side of [-1, 1]) {
+      const cap = new Mesh(new CylinderGeometry(radius * 1.12, radius * 1.12, length * 0.2, 24), this.solid('#d9c7a1', 0.55));
+      cap.position.copy(mid).addScaledVector(axis, side * length * 0.38).setY(lift);
+      cap.quaternion.copy(body.quaternion);
+      part.add(cap);
+    }
+    const bands = resistorBands(ohms) ?? [];
+    const at = [-0.26, -0.12, 0.02, 0.3];
+    bands.forEach((colour, i) => {
+      const band = new Mesh(new CylinderGeometry(radius * 1.03, radius * 1.03, length * 0.07, 24), this.solid(colour, colour === GOLD ? 0.3 : 0.5, colour === GOLD ? 0.8 : 0));
+      band.position.copy(mid).addScaledVector(axis, at[i] * length).setY(lift);
+      band.quaternion.copy(body.quaternion);
+      part.add(band);
+    });
+    const lead = this.solid('#c9c5b8', 0.35, 1);
+    const endA = mid.clone().addScaledVector(axis, -length / 2).setY(lift);
+    const endB = mid.clone().addScaledVector(axis, length / 2).setY(lift);
+    const kneeA = a.clone().setY(lift);
+    const kneeB = b.clone().setY(lift);
+    this.rod(part, endA, kneeA, 0.3, lead);
+    this.rod(part, endB, kneeB, 0.3, lead);
+    this.rod(part, kneeA, a, 0.3, lead);
+    this.rod(part, kneeB, b, 0.3, lead);
+  }
+
   /** A recognisable stand-in, drawn from the same footprint as the 2D artwork. */
   simplified(part: Group, unit: ModelUnit): void {
     const w = unit.width / UNITS_PER_MM;
@@ -120,9 +192,12 @@ export class PartBuilder {
     const pcbY = 8;
     const pins = unit.pins.map((p) => pinLocalMm(unit, p));
     switch (unit.art) {
+      case 'resistor':
+        this.resistor(part, pins, unit.value);
+        return;
       case 'led': {
         const z = pins[0]?.z ?? 0;
-        const lens = this.solid('#c41f1f', 0.25);
+        const lens = new MeshStandardMaterial({ color: '#d42a22', roughness: 0.18, metalness: 0, transparent: true, opacity: 0.9 });
         this.add(part, new CylinderGeometry(2.5, 2.5, 5.5, 28), lens, 0, 15.75, z);
         this.add(part, new CylinderGeometry(0.9, 2.5, 2.2, 28), lens, 0, 19.6, z);
         this.can(part, 3, 12, 1, '#b81f1f', 0, z, 0.3);
@@ -130,7 +205,11 @@ export class PartBuilder {
         const halo = this.halo('#ff3a2a', 26);
         halo.position.set(0, 17, z);
         part.add(halo);
-        this.handles.set(unit.key, { led: { material: lens, halo } });
+        // A lit LED throws red light on the mat and nearby parts.
+        const light = new PointLight(0xff3020, 0, 60, 2);
+        light.position.set(0, 18, z);
+        part.add(light);
+        this.handles.set(unit.key, { led: { material: lens, halo, light } });
         return;
       }
       case 'button': {

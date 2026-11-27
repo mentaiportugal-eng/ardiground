@@ -193,12 +193,14 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
         }
 
         <div class="stage" data-tour="stage" [class.dropping]="dropping()" data-testid="circuit-stage" (dragover)="dragOver($event)" (dragleave)="dragLeave($event)" (drop)="drop($event)">
+          @if (!show3d()) {
           <div class="counts" aria-hidden="true"><span><b>{{ store.partCount() }}</b> {{ 'Parts' | t }}</span><span><b>{{ store.connections().length }}</b> {{ 'Wires' | t }}</span></div>
+          }
           @if (hint()) { <span class="hint hand">{{ hint() | t }}</span> }
           @if (notice(); as text) { <p class="notice banner banner-warn small" role="status">{{ text | t }}</p> }
           @if (show3d() && units().length) {
             @defer (on immediate) {
-              <app-circuit-3d [units]="units()" [wires]="wires()" [positions]="positions()" [showBreadboard]="showBreadboard()" [modelUrls]="modelUrls()" [tool]="locked() ? 'select' : tool()" [selection]="selection()" [editable]="store.isOwner() && !locked()" [running]="locked()" [live]="liveParts()" [boardLeds]="boardLeds()" (pressed)="pressPart($event)"
+              <app-circuit-3d [units]="units()" [wires]="wires()" [positions]="positions()" [showBreadboard]="showBreadboard()" [modelUrls]="modelUrls()" [tool]="locked() ? 'select' : tool()" [selection]="selection()" [editable]="store.isOwner() && !locked()" [running]="locked()" [live]="liveParts()" [boardLeds]="boardLeds()" [partValues]="partValues()" (pressed)="pressPart($event)"
                 (select)="selection.set($event)" (moved)="moveUnit($event)" (connect)="connect($event.a, $event.b)" (remove)="removeSelection($event)" (ready)="view3d = $event" />
             } @loading (minimum 200ms) {
               <p class="small faint loading-3d" role="status">{{ 'Loading 3D view…' | t }}</p>
@@ -859,6 +861,15 @@ export class CircuitTab implements OnDestroy {
   });
   protected view3d: Circuit3DApi | null = null;
   protected readonly show3d = computed(() => this.threeD());
+  /** Settable parts' values (a resistor's ohms) by instance id, for the 3D view's colour bands. */
+  protected readonly partValues = computed(() => {
+    const out: Record<string, number> = {};
+    for (const c of this.store.spec()?.components ?? []) {
+      const value = this.store.valueOf(c);
+      if (value !== null) out[c.instance_id] = value;
+    }
+    return out;
+  });
   /** The Uno's own LEDs, when it is the board being simulated. */
   protected readonly boardLeds = computed(() =>
     this.sim.running() ? { power: true, l: this.sim.stateOf('13') === 'high' } : null,
