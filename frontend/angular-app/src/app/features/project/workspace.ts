@@ -121,13 +121,13 @@ const TABS: { path: string; label: string; icon: IconName; key: WorkspaceTab; sh
                 <app-icon name="share" [size]="15" /> <span class="btn-text">{{ 'Share' | t }}</span>
               </button>
               @if (activeTab() === 'circuit') {
-                <button class="btn" type="button" data-testid="run" [disabled]="simulation.busy()" [title]="keys.hint('Run' | t, 'workspace.run')" (click)="toggleRun()">
+                <button class="btn" type="button" data-testid="run" data-tour="run" [disabled]="simulation.busy()" [title]="keys.hint('Run' | t, 'workspace.run')" (click)="toggleRun()">
                   <app-icon [name]="simulation.running() ? 'stop' : 'play'" [size]="15" /> <span class="btn-text">{{ simulation.running() ? ('Stop' | t) : simulation.busy() ? ('Compiling…' | t) : ('Run' | t) }}@if (runKeys()) { <kbd class="key" data-testid="run-keys">{{ runKeys() }}</kbd> }</span>
                 </button>
               } @else {
-                <a class="btn" data-testid="run" routerLink="playground" [title]="keys.hint('Run' | t, 'workspace.run')"><app-icon name="play" [size]="15" /> <span class="btn-text">{{ 'Run' | t }}@if (runKeys()) { <kbd class="key" data-testid="run-keys">{{ runKeys() }}</kbd> }</span></a>
+                <a class="btn" data-testid="run" data-tour="run" routerLink="playground" [title]="keys.hint('Run' | t, 'workspace.run')"><app-icon name="play" [size]="15" /> <span class="btn-text">{{ 'Run' | t }}@if (runKeys()) { <kbd class="key" data-testid="run-keys">{{ runKeys() }}</kbd> }</span></a>
               }
-              <button class="btn btn-primary ask" type="button" data-testid="assistant-toggle" [attr.aria-expanded]="assistant.open()"
+              <button class="btn btn-primary ask" type="button" data-testid="assistant-toggle" data-tour="assistant" [attr.aria-expanded]="assistant.open()"
                 (click)="assistant.open.set(!assistant.open())">
                 <app-icon name="chat" [size]="15" /> <span class="btn-text">{{ 'Ask Ardiground' | t }}</span>
               </button>

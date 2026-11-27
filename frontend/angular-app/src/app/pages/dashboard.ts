@@ -1,5 +1,6 @@
 import { SkeletonFiles } from '../shared/loading';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
+import { TourService } from '../core/tour';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { apiErrorMessage, ProjectsApi, ProjectStats, ProjectSummary } from '../core/api';
@@ -8,6 +9,17 @@ import { NewProjectDialog } from '../shared/new-project-dialog';
 import { ProjectCard } from '../shared/project-card';
 import { LocalDatePipe, TranslatePipe } from '../core/i18n';
 import { Icon, IconName } from '../shared/icon';
+
+const HOME_TOUR = {
+  id: 'home',
+  steps: [
+    { target: 'new-project', title: 'Start a project', text: 'Begin from scratch, open a ready example, or describe what you want and let the AI pick the parts.' },
+    { target: 'recent', title: 'Your projects', text: 'The latest ones you worked on. Each card shows its board and how many parts it has.' },
+    { target: 'shortcuts', title: 'Shortcuts', text: 'Straight to the AI creator, your own PCB, the parts library and what others shared.' },
+    { target: 'menu', title: 'The menu', text: 'Everything is grouped here: your work, creating, learning with challenges, and the parts library.' },
+    { target: 'help', title: 'This tour, any time', text: 'Pages with a tour show this button. Press it to see the tour again.' },
+  ],
+};
 
 @Component({
   selector: 'app-dashboard',
@@ -20,7 +32,7 @@ import { Icon, IconName } from '../shared/icon';
           <h1>{{ 'Welcome back,' | t }} {{ auth.user()?.display_name ?? auth.user()?.username | t }}</h1>
           <p>{{ 'Here\\'s what\\'s on your bench.' | t }}</p>
         </div>
-        <div class="hero-actions">
+        <div class="hero-actions" data-tour="new-project">
           <a class="btn" routerLink="/templates"><app-icon name="template" [size]="16" /> {{ 'Explore examples' | t }}</a>
           <button type="button" class="btn btn-primary" data-testid="new-project" (click)="newOpen.set(true)"><app-icon name="plus" [size]="16" /> {{ 'New project' | t }}</button>
         </div>
@@ -31,7 +43,7 @@ import { Icon, IconName } from '../shared/icon';
       }
 
       <div class="layout">
-        <div class="main">
+        <div class="main" data-tour="recent">
           @if (!recent() && !error()) {
             <div class="section-head"><span class="skeleton sk-heading"></span></div>
             <div class="grid"><app-skeleton-files [count]="6" /></div>
@@ -78,7 +90,7 @@ import { Icon, IconName } from '../shared/icon';
             }
           </section>
 
-          <section class="card">
+          <section class="card" data-tour="shortcuts">
             <span class="eyebrow">{{ 'Shortcuts' | t }}</span>
             <nav class="shortcuts">
               @for (s of shortcuts; track s.path) {
@@ -133,7 +145,8 @@ import { Icon, IconName } from '../shared/icon';
     }
   `,
 })
-export class DashboardPage implements OnInit {
+export class DashboardPage implements OnInit, OnDestroy {
+  private readonly tours = inject(TourService);
   protected readonly auth = inject(AuthService);
   private readonly projects = inject(ProjectsApi);
 
@@ -149,7 +162,12 @@ export class DashboardPage implements OnInit {
   protected readonly recent = signal<ProjectSummary[] | null>(null);
   protected readonly error = signal<string | null>(null);
 
+  ngOnDestroy(): void {
+    this.tours.unregister(HOME_TOUR.id);
+  }
+
   ngOnInit(): void {
+    this.tours.register(HOME_TOUR);
     forkJoin({
       stats: this.projects.stats(),
       recent: this.projects.list({ status: 'active', page_size: 6 }),

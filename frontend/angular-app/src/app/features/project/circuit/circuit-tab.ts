@@ -41,6 +41,7 @@ import {
 } from './circuit-model';
 import { PartArt } from './part-art';
 import { TranslatePipe } from '../../../core/i18n';
+import { TourService } from '../../../core/tour';
 
 type Snapshot = Pick<ProjectSpec, 'board' | 'components' | 'connections' | 'circuit_layout'>;
 const RANK: Record<Severity, number> = { ok: 0, unknown: 1, warning: 2, error: 3 };
@@ -83,6 +84,19 @@ const TOOLS: { id: CircuitTool; icon: IconName; label: string; shortcut: Shortcu
   { id: 'move', icon: 'move', label: 'Move', shortcut: 'circuit.move' },
   { id: 'wire', icon: 'wire', label: 'Wire', shortcut: 'circuit.wire' },
 ];
+const CIRCUIT_TOUR = {
+  id: 'circuit',
+  steps: [
+    { target: 'views', title: 'One circuit, three views', text: 'Physical shows the real parts and wires, Schematic the symbols, and 3D the built board. Changes show in all of them.' },
+    { target: 'tools', title: 'Tools', text: 'Select, move, wire, delete and rotate. Hover a tool to see its keyboard shortcut.' },
+    { target: 'stage', title: 'The bench', text: 'Drag parts here from the library, then click one pin and another to wire them.' },
+    { target: 'library', title: 'Parts library', text: 'Only parts with a verified pinout can be wired, so every connection can be checked.' },
+    { target: 'checks', title: 'Checks', text: 'Ardiground checks pins, voltages, ground and power as you build. Open a group to see why.' },
+    { target: 'run', title: 'Run it', text: 'Compiles the code and simulates the board. Pins get a voltmeter and an oscilloscope, and each LED shows its current.' },
+    { target: 'assistant', title: 'Ask Ardiground', text: 'Ask about the circuit, or have the AI wire it or write the code.' },
+  ],
+};
+
 const SEVERITY_BADGE: Record<Severity, string> = {
   ok: 'badge badge-ok',
   unknown: 'badge',
@@ -104,7 +118,7 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
             <span class="run-mode" data-testid="run-mode" role="status"><span class="pulse"></span> {{ sim.busy() ? ('Getting ready…' | t) : ('Running' | t) }}<span class="faint"> {{ '· editing is locked' | t }}</span></span>
             <button type="button" class="btn compact" data-testid="run-mode-stop" [disabled]="sim.busy()" (click)="sim.stop()"><app-icon name="stop" [size]="13" /> {{ 'Stop' | t }}</button>
           }
-          <div class="views" role="radiogroup" [attr.aria-label]="'Circuit view' | t">
+          <div class="views" role="radiogroup" data-tour="views" [attr.aria-label]="'Circuit view' | t">
             <button type="button" role="radio" data-testid="view-breadboard" [class.on]="view() === 'breadboard' && !threeD()" [attr.aria-checked]="view() === 'breadboard' && !threeD()" (click)="view.set('breadboard'); threeD.set(false)">{{ 'Physical' | t }}</button>
             <button type="button" role="radio" data-testid="view-schematic" [disabled]="locked()" [class.on]="view() === 'schematic' && !threeD()" [attr.aria-checked]="view() === 'schematic' && !threeD()" (click)="view.set('schematic'); threeD.set(false)">{{ 'Schematic' | t }}</button>
             <button type="button" role="radio" data-testid="view-3d" [class.on]="threeD()" [attr.aria-checked]="threeD()" (click)="view.set('breadboard'); threeD.set(true)">{{ '3D' | t }}</button>
@@ -138,7 +152,7 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
           }
         </div>
         <div class="work">
-        <div class="toolbar" role="toolbar" aria-orientation="vertical" [attr.aria-label]="'Circuit tools' | t">
+        <div class="toolbar" role="toolbar" data-tour="tools" aria-orientation="vertical" [attr.aria-label]="'Circuit tools' | t">
           @if (store.isOwner() && !locked()) {
             @for (t of tools; track t.id) {
               <button type="button" class="tool" [class.on]="tool() === t.id" [attr.aria-pressed]="tool() === t.id" [attr.aria-label]="(t.label) | t" [title]="keys.hint(t.label | t, t.shortcut)" (click)="setTool(t.id)">
@@ -178,7 +192,7 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
           </div>
         }
 
-        <div class="stage" [class.dropping]="dropping()" data-testid="circuit-stage" (dragover)="dragOver($event)" (dragleave)="dragLeave($event)" (drop)="drop($event)">
+        <div class="stage" data-tour="stage" [class.dropping]="dropping()" data-testid="circuit-stage" (dragover)="dragOver($event)" (dragleave)="dragLeave($event)" (drop)="drop($event)">
           <div class="counts" aria-hidden="true"><span><b>{{ store.partCount() }}</b> {{ 'Parts' | t }}</span><span><b>{{ store.connections().length }}</b> {{ 'Wires' | t }}</span></div>
           @if (hint()) { <span class="hint hand">{{ hint() | t }}</span> }
           @if (notice(); as text) { <p class="notice banner banner-warn small" role="status">{{ text | t }}</p> }
@@ -347,7 +361,7 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
               <dt>{{ 'Power' | t }}</dt><dd data-testid="power-summary">{{ powerText() | t }}</dd>
             </dl>
           </section>
-          <section class="card validation">
+          <section class="card validation" data-tour="checks">
             <h2>
               <app-icon name="check" [size]="18" /> {{ 'Validation' | t }}
               <span [class]="statusBadge()" data-testid="project-status">{{ statusText() | t }}</span>
@@ -389,7 +403,7 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
           <app-icon name="chip" [size]="18" /><span>{{ 'Library' | t }}</span>
         </button>
       }
-      <aside class="side" [attr.aria-label]="'Library and connections' | t">
+      <aside class="side" data-tour="library" [attr.aria-label]="'Library and connections' | t">
         <div class="side-head">
         <div class="side-tabs" role="tablist">
           <button type="button" role="tab" data-testid="tab-library" [class.on]="sideTab() === 'library'" [attr.aria-selected]="sideTab() === 'library'" (click)="sideTab.set('library')">{{ 'Library' | t }}</button>
@@ -1182,7 +1196,10 @@ export class CircuitTab implements OnDestroy {
     return status ? 'badge badge-warn' : 'badge';
   });
 
+  private readonly tours = inject(TourService);
+
   constructor() {
+    this.tours.register(CIRCUIT_TOUR);
     // On a narrow screen the library covers the simulation: it makes way when the simulation opens.
     effect(() => {
       if (this.sim.panelOpen() && typeof matchMedia !== 'undefined' && matchMedia('(max-width: 1180px)').matches) {
@@ -1236,6 +1253,7 @@ export class CircuitTab implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.tours.unregister(CIRCUIT_TOUR.id);
     this.layout.focus.set(false);
     this.tone.dispose();
   }

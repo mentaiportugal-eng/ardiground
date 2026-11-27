@@ -11,6 +11,8 @@ import { DesktopOffline } from '../core/desktop-offline';
 import { LayoutState } from '../core/layout-state';
 import { Icon, IconName } from '../shared/icon';
 import { LocalDatePipe, TranslatePipe } from '../core/i18n';
+import { TourService } from '../core/tour';
+import { TourOverlay } from '../shared/tour-overlay';
 
 const TRIAL_BANNER_KEY = 'ardiground.trialBannerHidden';
 
@@ -59,7 +61,7 @@ const NAV: { label: string; items: NavItem[] }[] = [
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, TranslatePipe, LocalDatePipe, AiMeter],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, TranslatePipe, LocalDatePipe, AiMeter, TourOverlay],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.collapsed]': 'layout.railCollapsed()', '[class.focus]': 'layout.focus()' },
   template: `
@@ -83,7 +85,7 @@ const NAV: { label: string; items: NavItem[] }[] = [
           <app-icon name="menu" />
         </button>
       </div>
-      <nav [attr.aria-label]="'Main' | t">
+      <nav [attr.aria-label]="'Main' | t" data-tour="menu">
         @for (group of nav; track group.label) {
           <span class="group eyebrow">{{ group.label | t }}</span>
           @for (item of group.items; track item.path) {
@@ -117,6 +119,11 @@ const NAV: { label: string; items: NavItem[] }[] = [
             <span class="handle">{{ user.display_name ?? user.username | t }}</span>
             <span class="account mono">{{ user.username | t }}</span>
           </div>
+          @if (tours.available()) {
+            <button type="button" class="icon-btn" data-testid="tour-start" data-tour="help" [attr.aria-label]="'Tour of this page' | t" [title]="'Tour of this page' | t" (click)="tours.start()">
+              <app-icon name="academy" [size]="17" />
+            </button>
+          }
           <button type="button" class="icon-btn" data-testid="theme-toggle" [attr.aria-label]="(layout.theme() === 'dark' ? 'Light theme' : 'Dark theme') | t"
             [title]="(layout.theme() === 'dark' ? 'Light theme' : 'Dark theme') | t" (click)="layout.toggleTheme()">
             <app-icon [name]="layout.theme() === 'dark' ? 'sun' : 'moon'" [size]="17" />
@@ -159,6 +166,7 @@ const NAV: { label: string; items: NavItem[] }[] = [
       }
       <router-outlet />
     </main>
+    <app-tour-overlay />
   `,
   styles: `
     .desktop-error { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 12px 16px 0; }
@@ -297,6 +305,7 @@ export class Shell implements OnInit, OnDestroy {
   }
 
   protected readonly layout = inject(LayoutState);
+  protected readonly tours = inject(TourService);
   private readonly router = inject(Router);
   protected readonly nav = NAV;
   protected readonly menuOpen = signal(false);
