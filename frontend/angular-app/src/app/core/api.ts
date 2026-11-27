@@ -26,7 +26,14 @@ export type BoardCheck = Schemas['BoardCheck'];
 export type BoardFinding = Schemas['Finding'];
 export type BoardStress = Schemas['Stress'];
 export type MonitoringCode = Schemas['MonitoringCode'];
-export type StarterKind = 'industrial' | 'monitoring';
+export type StarterKind = 'industrial' | 'monitoring' | 'maxbox';
+export type BoardDesign = Schemas['BoardDesignOut'];
+export type BoardOrder = Schemas['BoardOrder'];
+export type FilledOrder = Schemas['FilledOrder'];
+export type ModuleOut = Schemas['ModuleOut'];
+export type SafetyReport = Schemas['SafetyReport'];
+export type OrgEvent = Schemas['EventOut'];
+export type OrgSecurity = Schemas['SecurityUpdate'];
 export type BoardRail = Schemas['Rail'];
 export type BoardView = Schemas['BoardView'];
 export type PartView = Schemas['PartView'];
@@ -114,6 +121,12 @@ export type AdminOrganization = Schemas['AdminOrganization'];
 export type AdminOrganizationDetail = Schemas['AdminOrganizationDetail'];
 export type AdminOrganizationPage = Schemas['AdminOrganizationPage'];
 export type AdminOrganizationUpdate = Schemas['AdminOrganizationUpdate'];
+export type AccountTrial = Schemas['AccountTrial'];
+export type TrialSettings = Schemas['TrialSettings'];
+export type AdminEvaluationCreate = Schemas['AdminEvaluationCreate'];
+export type AdminEvaluationCreated = Schemas['AdminEvaluationCreated'];
+export type AdminInviteCreated = Schemas['AdminInviteCreated'];
+export type AdminOrganizationEventPage = Schemas['AdminOrganizationEventPage'];
 
 export const API = '/api/v1';
 
@@ -472,6 +485,19 @@ export class AdminApi {
   updateOrganization(id: string, change: AdminOrganizationUpdate): Observable<AdminOrganizationDetail> {
     return this.http.patch<AdminOrganizationDetail>(`${this.base}/organizations/${id}`, change);
   }
+
+  /** A company's evaluation: an organization on trial, and the join link to send its first person. */
+  createEvaluation(body: AdminEvaluationCreate): Observable<AdminEvaluationCreated> {
+    return this.http.post<AdminEvaluationCreated>(`${this.base}/evaluations`, body);
+  }
+
+  createInvite(id: string, role: 'admin' | 'member'): Observable<AdminInviteCreated> {
+    return this.http.post<AdminInviteCreated>(`${this.base}/organizations/${id}/invites`, { role });
+  }
+
+  organizationEvents(id: string, page: number): Observable<AdminOrganizationEventPage> {
+    return this.http.get<AdminOrganizationEventPage>(`${this.base}/organizations/${id}/events`, { params: toParams({ page }) });
+  }
 }
 
 /** Individual and enterprise accounts: plans, the person's organization, members and join links. */
@@ -497,6 +523,16 @@ export class OrganizationsApi {
 
   update(change: OrganizationUpdate): Observable<Organization> {
     return this.http.patch<Organization>(`${API}/organization`, change);
+  }
+
+  /** Owners and admins switch public sharing and AI help on or off for every member. */
+  updateSecurity(change: OrgSecurity): Observable<Organization> {
+    return this.http.patch<Organization>(`${API}/organization/security`, change);
+  }
+
+  /** What members did, newest first. Owners and admins only. */
+  audit(limit = 100): Observable<OrgEvent[]> {
+    return this.http.get<OrgEvent[]>(`${API}/organization/audit`, { params: { limit } });
   }
 
   changePlan(planCode: string): Observable<Organization> {
@@ -598,6 +634,26 @@ export class CustomBoardApi {
     return this.http.get<CustomBoard>(`${this.base}/starter`, { params: { kind } });
   }
 
+  /** A board the model composes from the block library, checked by the same rules as one drawn by hand. */
+  design(request: { prompt?: string; order?: BoardOrder; feedback?: string }): Observable<BoardDesign> {
+    return this.http.post<BoardDesign>(`${this.base}/design`, request);
+  }
+
+  /** The board order form, filled in by the AI from a description, for the person to check. */
+  fillOrder(description: string): Observable<FilledOrder> {
+    return this.http.post<FilledOrder>(`${this.base}/design/fill`, { description });
+  }
+
+  /** Plugs a part from the components library into the board: a header, rails and free controller pins. */
+  addModule(board: CustomBoard, slug: string): Observable<ModuleOut> {
+    return this.http.post<ModuleOut>(`${this.base}/modules`, { board, slug });
+  }
+
+  /** The board without one module: its header and its pins in every net. */
+  removeModule(board: CustomBoard, instanceId: string): Observable<CustomBoard> {
+    return this.http.post<CustomBoard>(`${this.base}/modules/remove`, { board, instance_id: instanceId });
+  }
+
   /** The board as the builder draws it: every part's place, pads and silkscreen. */
   layout(board: CustomBoard): Observable<BoardView> {
     return this.http.post<BoardView>(`${this.base}/layout`, board);
@@ -608,8 +664,8 @@ export class CustomBoardApi {
   }
 
   /** The board as a KiCad project (a zip). Refused while the checks report errors. */
-  kicad(board: CustomBoard): Observable<Blob> {
-    return this.http.post(`${this.base}/kicad`, board, { responseType: 'blob' });
+  kicad(board: CustomBoard, draft = false): Observable<Blob> {
+    return this.http.post(`${this.base}/kicad`, board, { responseType: 'blob', params: draft ? { draft: true } : {} });
   }
 
   /** Routes the board (about a minute; a design already routed comes back at once) and returns

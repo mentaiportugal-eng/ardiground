@@ -17,9 +17,11 @@ from app.models.hardware import (
 from app.models.organization import (
     INDIVIDUAL_PLAN,
     Organization,
+    OrganizationEvent,
     OrganizationInvite,
     OrganizationMember,
     Plan,
+    UsageCounter,
 )
 from app.models.project import FirmwareBuild, Project, ProjectVersion
 from app.models.user import ExternalAccount, User, UserSession
@@ -44,8 +46,10 @@ __all__ = [
     "FirmwareBuild",
     "INDIVIDUAL_PLAN",
     "Organization",
+    "OrganizationEvent",
     "OrganizationInvite",
     "OrganizationMember",
+    "UsageCounter",
     "Plan",
     "ExternalAccount",
     "Project",

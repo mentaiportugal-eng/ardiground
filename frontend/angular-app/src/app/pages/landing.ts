@@ -17,6 +17,21 @@ interface Feature {
 
 const FEATURES: Feature[] = [
   {
+    icon: 'shield',
+    title: 'Would this damage my board?',
+    text: 'Every project gets a safe-to-build verdict: which part is at risk, why, and what to change. A clear result says what it covers, and that it is not a guarantee.',
+  },
+  {
+    icon: 'warn',
+    title: 'Try a fault, break nothing',
+    text: 'Short a pin to ground or to the supply and run the code. If it would have destroyed a real board, you see it here instead.',
+  },
+  {
+    icon: 'chip',
+    title: 'Industrial boards, checked',
+    text: 'Design your own PCB from reviewed blocks, add parts from the library, check the supplies and currents, and test the code before you order a board.',
+  },
+  {
     icon: 'bulb',
     title: 'AI Project Creator',
     text: 'Describe what you want to build. Ardiground suggests the parts, the wiring and the first version of the code, and tells you what it assumed.',
@@ -65,13 +80,14 @@ const FEATURES: Feature[] = [
 
 const STEPS = [
   { title: 'Describe it', text: 'A sentence or two about what it should do.' },
-  { title: 'Check it', text: 'Review the parts and the circuit, with warnings explained.' },
-  { title: 'Run it', text: 'Compile the code and watch it run in the simulator.' },
+  { title: 'Check it', text: 'See what would damage a part, and why, before you build.' },
+  { title: 'Run it', text: 'Run the code in the simulator and try faults on it.' },
   { title: 'Build it', text: 'Follow the wiring table, flash the board and print the case.' },
 ];
 
 const BENEFITS = [
   { title: 'One place from idea to prototype', text: 'Parts, circuit, code, simulation, case and documentation stay together and in step, instead of spread over five tools.' },
+  { title: 'Private and under control', text: 'Projects are private by default. A company can switch off public sharing and AI help for its members, and see who did what in an activity log.' },
   { title: 'Fewer burnt parts', text: 'Problems are caught while they are still lines on a screen, with the datasheet value that explains why.' },
   { title: 'Learn by building', text: 'Every suggestion comes with its reasons, so beginners learn what each part does, and classes can work through the same projects.' },
   { title: 'Your work stays yours', text: 'Projects are files you can keep, move and open again, online or on your own computer.' },
@@ -105,10 +121,10 @@ const BENEFITS = [
     <main>
       <section class="hero">
         <div class="hero-text">
-          <p class="kicker hand">{{ 'For makers, students and teams' | t }}</p>
+          <p class="kicker hand">{{ 'Test it before you build it' | t }}</p>
           <h1>{{ 'From an idea to a working' | t }} <span class="scribble">{{ 'prototype' | t }}</span></h1>
           <p class="lead">
-            {{ 'Describe what you want to make. Ardiground picks the parts, wires and checks the circuit, writes the code, simulates it and designs a case for it, in one workspace.' | t }}
+            {{ 'Test circuits and boards safely before touching real hardware. Ardiground checks every voltage and current, simulates your code and tells you what would damage a part, so a mistake costs a click, not a board.' | t }}
           </p>
           <div class="cta">
             <a class="btn btn-primary big" routerLink="/login" data-testid="landing-start">{{ 'Get started with GitHub' | t }}</a>

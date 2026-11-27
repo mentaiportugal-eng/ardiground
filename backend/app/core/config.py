@@ -72,6 +72,9 @@ class Settings(BaseSettings):
     fabrication_timeout_seconds: int = Field(default=600, ge=60, le=1800)
 
     session_ttl_hours: int = 24 * 14
+    # Off: people without an organization can sign in but not use the workspace, so access is
+    # by an organization's join link only (services/trials.py).
+    individual_access: bool = True
     rate_limit_per_minute: int = 600
     auth_rate_limit_per_minute: int = 30
 

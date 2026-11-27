@@ -6,6 +6,7 @@
 // is then free to receive button presses and Serial input, and resumes the sketch afterwards.
 
 import { Ssd1306 } from './ssd1306';
+import { echoTiming } from './ultrasonic';
 import { St7735 } from './st7735';
 import type { ScreenConfig, WorkerCommand, WorkerEvent } from './wasm-simulator-protocol';
 
@@ -27,6 +28,8 @@ const inputs = new Map<number, boolean>();
 const modes = new Map<number, number>();
 const levels = new Map<number, boolean>();
 const serialIn: number[] = [];
+/** Ultrasonic modules by their Echo GPIO: the Trig GPIO, the object's distance, and the echo in progress. */
+const sonars = new Map<number, { trig: number; cm: number | null; from: number; until: number }>();
 let started = 0;
 let pausedAt: number | null = null;
 let pausedTotal = 0;
@@ -132,11 +135,30 @@ function setLevel(pin: number, high: boolean): void {
   const was = levels.get(pin);
   if (was === high) return;
   levels.set(pin, high);
+  if (was === true && !high) triggerSonars(pin);
   if (screens.length) screenPins(pin, high, was);
   send({ type: 'pin', pin, state: high ? 'high' : 'low', at: now() });
 }
 
+/** A trigger pulse ended on `pin`: each module on it starts an echo, unless one is under way. */
+function triggerSonars(pin: number): void {
+  const at = now();
+  for (const sonar of sonars.values()) {
+    if (sonar.trig !== pin || at < sonar.until) continue;
+    const timing = echoTiming(sonar.cm);
+    if (!timing) continue;
+    sonar.from = at + timing.delayUs / 1000;
+    sonar.until = sonar.from + timing.widthUs / 1000;
+  }
+}
+
 function readPin(pin: number): boolean {
+  const sonar = sonars.get(pin);
+  if (sonar) {
+    // Echo is high while the sound is out and back, by the sketch's own clock.
+    const at = now();
+    return at >= sonar.from && at < sonar.until;
+  }
   const mode = modes.get(pin) ?? 0;
   if (mode === OUTPUT) return levels.get(pin) ?? false;
   const driven = inputs.get(pin);
@@ -274,6 +296,11 @@ scope.onmessage = (event: MessageEvent<WorkerCommand>) => {
     case 'input':
       inputs.set(command.pin, command.high);
       break;
+    case 'ultrasonic': {
+      const was = sonars.get(command.echo);
+      sonars.set(command.echo, { trig: command.trig, cm: command.cm, from: was?.from ?? 0, until: was?.until ?? 0 });
+      break;
+    }
     case 'serial':
       for (const byte of new TextEncoder().encode(command.text)) serialIn.push(byte);
       break;

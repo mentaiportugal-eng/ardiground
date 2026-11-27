@@ -17,6 +17,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { filter, firstValueFrom, map } from 'rxjs';
 import { apiErrorMessage, ProjectsApi, WorkspaceTab } from '../../core/api';
 import { saveBlob } from '../../core/files';
+import { AuthService } from '../../core/auth';
 import { LayoutState } from '../../core/layout-state';
 import { DesktopMenu, ProjectMenuCommand } from '../../core/desktop-menu';
 import { desktopBridge, DesktopFiles, LinkedWrite } from '../../core/desktop';
@@ -29,7 +30,7 @@ import { SimulationStore } from './simulation-store';
 import { LocalDatePipe, TranslatePipe } from '../../core/i18n';
 
 const TABS: { path: string; label: string; icon: IconName; key: WorkspaceTab; shortcut: ShortcutId }[] = [
-  { path: '.', label: 'Overview', icon: 'overview', key: 'overview', shortcut: 'workspace.overview' },
+  { path: '.', label: 'Prototype', icon: 'overview', key: 'overview', shortcut: 'workspace.overview' },
   { path: 'circuit', label: 'Circuit', icon: 'circuit', key: 'circuit', shortcut: 'workspace.circuit' },
   { path: 'code', label: 'Code', icon: 'code', key: 'code', shortcut: 'workspace.code' },
   { path: 'model', label: '3D Model', icon: 'cube', key: 'model', shortcut: 'workspace.model' },
@@ -70,17 +71,24 @@ const TABS: { path: string; label: string; icon: IconName; key: WorkspaceTab; sh
           @if (!layout.focus()) {
           <header class="bar">
             <div class="id">
-              <nav class="crumb small" [attr.aria-label]="'Breadcrumb' | t">
-                <a routerLink="/projects">{{ 'My Projects' | t }}</a>
-                <app-icon name="chevron" [size]="12" />
-                <span>{{ tabLabel() | t }}</span>
-              </nav>
+              <a class="icon-btn back-link" routerLink="/projects" [attr.aria-label]="'Back to My Projects' | t" [title]="'My Projects' | t">
+                <app-icon name="chevron" [size]="15" />
+              </a>
               <div class="title">
-                <h1>{{ store.name() || ('Untitled' | t) }}</h1>
+                <h1 [title]="store.name()">{{ store.name() || ('Untitled' | t) }}</h1>
                 @if (store.status() === 'archived') { <span class="badge">{{ 'archived' | t }}</span> }
                 @if (!p.is_owner) { <span class="badge badge-accent">{{ 'read-only' | t }}</span> }
               </div>
             </div>
+
+            <nav class="tabs" [attr.aria-label]="'Project workspace' | t">
+              @for (tab of tabs; track tab.key) {
+                <a [routerLink]="tab.path" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page" [title]="keys.hint(tab.label | t, tab.shortcut)">
+                  <app-icon [name]="tab.icon" [size]="15" /> <span class="tab-text">{{ tab.label | t }}</span>
+                </a>
+              }
+            </nav>
+
             <div class="tools">
               @if (p.is_owner) {
                 <span class="save" role="status">
@@ -93,8 +101,14 @@ const TABS: { path: string; label: string; icon: IconName; key: WorkspaceTab; sh
                   }
                 </span>
               }
+              <a class="checks-pill" routerLink="." data-testid="checks-pill" [class.has-issues]="store.checks().attention > 0"
+                [title]="'Open the project checks' | t">
+                <app-icon [name]="store.checks().attention ? 'warn' : 'shield'" [size]="14" />
+                {{ 'Checks' | t }}
+                @if (store.checks().attention) { <span class="count mono">{{ store.checks().attention }}</span> }
+              </a>
               <button class="btn" type="button" data-testid="export" [disabled]="exporting()" [title]="'Download as a .ardg project file' | t" (click)="exportProject()">
-                <app-icon name="download" [size]="15" /> {{ exporting() ? ('Exporting…' | t) : ('Export' | t) }}
+                <app-icon name="download" [size]="15" /> <span class="btn-text">{{ exporting() ? ('Exporting…' | t) : ('Export' | t) }}</span>
               </button>
               @if (exportNote(); as note) { <span class="small export-note" role="alert">{{ note | t }}</span> }
               @if (openNotice(); as notice) {
@@ -104,19 +118,18 @@ const TABS: { path: string; label: string; icon: IconName; key: WorkspaceTab; sh
               }
               @if (fileWarning(); as warning) { <span class="small export-note" role="alert" data-testid="linked-file-warning">{{ warning.text | t: { name: warning.name } }}</span> }
               <button class="btn" type="button" data-testid="share" (click)="shareOpen.set(!shareOpen())">
-                <app-icon name="share" [size]="15" /> {{ 'Share' | t }}
+                <app-icon name="share" [size]="15" /> <span class="btn-text">{{ 'Share' | t }}</span>
               </button>
               @if (activeTab() === 'circuit') {
                 <button class="btn" type="button" data-testid="run" [disabled]="simulation.busy()" [title]="keys.hint('Run' | t, 'workspace.run')" (click)="toggleRun()">
-                  <app-icon [name]="simulation.running() ? 'stop' : 'play'" [size]="15" /> {{ simulation.running() ? ('Stop' | t) : simulation.busy() ? ('Compiling…' | t) : ('Run' | t) }}
-                  @if (runKeys()) { <kbd class="key" data-testid="run-keys">{{ runKeys() }}</kbd> }
+                  <app-icon [name]="simulation.running() ? 'stop' : 'play'" [size]="15" /> <span class="btn-text">{{ simulation.running() ? ('Stop' | t) : simulation.busy() ? ('Compiling…' | t) : ('Run' | t) }}@if (runKeys()) { <kbd class="key" data-testid="run-keys">{{ runKeys() }}</kbd> }</span>
                 </button>
               } @else {
-                <a class="btn" data-testid="run" routerLink="playground" [title]="keys.hint('Run' | t, 'workspace.run')"><app-icon name="play" [size]="15" /> {{ 'Run' | t }}@if (runKeys()) { <kbd class="key" data-testid="run-keys">{{ runKeys() }}</kbd> }</a>
+                <a class="btn" data-testid="run" routerLink="playground" [title]="keys.hint('Run' | t, 'workspace.run')"><app-icon name="play" [size]="15" /> <span class="btn-text">{{ 'Run' | t }}@if (runKeys()) { <kbd class="key" data-testid="run-keys">{{ runKeys() }}</kbd> }</span></a>
               }
               <button class="btn btn-primary ask" type="button" data-testid="assistant-toggle" [attr.aria-expanded]="assistant.open()"
                 (click)="assistant.open.set(!assistant.open())">
-                <app-icon name="chat" [size]="15" /> {{ 'Ask Ardiground' | t }}
+                <app-icon name="chat" [size]="15" /> <span class="btn-text">{{ 'Ask Ardiground' | t }}</span>
               </button>
             </div>
           </header>
@@ -130,19 +143,15 @@ const TABS: { path: string; label: string; icon: IconName; key: WorkspaceTab; sh
               } @else {
                 <span>{{ 'This project is private, so a link wouldn\\'t open for anyone else.' | t }}</span>
                 @if (p.is_owner) {
-                  <button class="btn" type="button" data-testid="make-public" (click)="makePublic()">{{ 'Make public' | t }}</button>
+                  @if (publicAllowed()) {
+                    <button class="btn" type="button" data-testid="make-public" (click)="makePublic()">{{ 'Make public' | t }}</button>
+                  } @else {
+                    <span class="small faint">{{ 'Public projects are turned off by your organization.' | t }}</span>
+                  }
                 }
               }
             </div>
           }
-
-          <nav class="tabs" [attr.aria-label]="'Project workspace' | t">
-            @for (tab of tabs; track tab.key) {
-              <a [routerLink]="tab.path" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page" [title]="keys.hint(tab.label | t, tab.shortcut)">
-                <app-icon [name]="tab.icon" [size]="16" /> {{ tab.label | t }}
-              </a>
-            }
-          </nav>
           }
 
           @if (store.saver.errorMessage(); as message) {
@@ -185,32 +194,52 @@ const TABS: { path: string; label: string; icon: IconName; key: WorkspaceTab; sh
     .open-note { display: inline-flex; align-items: center; gap: 4px; max-width: 300px; color: var(--sunflower); }
     .open-note .mini { width: 20px; height: 20px; }
     .file { display: inline-flex; align-items: center; gap: 4px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    :host { display: block; height: 100vh; }
+    :host {
+      /* The workspace is a dark, neutral studio; its panels and every tab inside inherit these. */
+      --bg: #0b0d0c; --bg-2: #111412; --surface: #151917; --surface-2: #202622;
+      --border: rgb(229 236 224 / 11%); --border-strong: rgb(229 236 224 / 21%);
+      --text: #edf2e9; --text-2: #aab3a5; --text-3: #7d8779;
+      --accent: #a9e86a; --accent-dim: rgb(169 232 106 / 12%); --tangerine: #a9e86a;
+      --sunflower: #c9ef9a; --success: #74d394; --ink: #10150e;
+      display: block; height: 100vh; background: var(--bg); color: var(--text);
+    }
     .frame { display: grid; grid-template-columns: minmax(0, 1fr); height: 100%; transition: grid-template-columns var(--medium) var(--ease); }
     .frame.with-assistant { grid-template-columns: minmax(0, 1fr) 370px; }
-    .column { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-    .bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 9px 18px 7px; }
-    .id { min-width: 0; }
-    .crumb { display: flex; align-items: center; gap: 5px; color: var(--text-3); }
-    .title { display: flex; align-items: center; gap: 10px; min-width: 0; }
-    h1 { overflow: hidden; font-size: 25px; text-overflow: ellipsis; white-space: nowrap; }
-    .tools { display: flex; flex: none; align-items: center; gap: 7px; }
-    .save { display: flex; flex-direction: column; align-items: flex-end; margin-right: 6px; line-height: 1.25; }
-    .state { font-size: 12px; color: var(--text-2); white-space: nowrap; }
-    .when { font-size: 11px; white-space: nowrap; }
+    .column { display: flex; flex-direction: column; min-width: 0; min-height: 0; container: ws / inline-size; }
+    .bar {
+      display: grid; flex: none; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 14px;
+      padding: 8px 12px; border-bottom: 1px solid var(--border);
+    }
+    .id { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .back-link { flex: none; width: 30px; height: 30px; transform: scaleX(-1); }
+    .title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    h1 { overflow: hidden; font: 600 14px/1.2 var(--sans); text-overflow: ellipsis; white-space: nowrap; }
+    .tools { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
+    .save { display: flex; flex-direction: column; align-items: flex-end; margin-right: 4px; line-height: 1.2; }
+    .state { font-size: 11.5px; color: var(--text-2); white-space: nowrap; }
+    .when { font-size: 10.5px; white-space: nowrap; }
     .state-saved, .state-idle { color: var(--success); }
     .state-dirty, .state-saving { color: var(--sunflower); }
     .state-error, .state-conflict { color: var(--danger-ink); }
-    .share { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 18px 8px; }
+    .share { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 8px 12px 0; }
     .share input { flex: 1; min-width: 200px; font: 12px var(--mono); }
-    .tabs { display: flex; flex: none; gap: 2px; padding: 0 12px; overflow-x: auto; background: var(--squiggle) left bottom repeat-x; }
+    /* The views, as one pill group in the middle of the bar. */
+    .tabs { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); }
     .tabs a {
-      display: flex; align-items: center; gap: 7px; padding: 8px 12px 10px; color: var(--text-2); font-size: 13.5px;
-      white-space: nowrap; transition: color var(--fast) var(--ease);
+      display: flex; align-items: center; gap: 6px; padding: 6px 13px; border-radius: 999px; color: var(--text-2);
+      font-size: 12.5px; white-space: nowrap; transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
     }
     .tabs a:hover { color: var(--text); text-decoration: none; }
-    /* The open tab is marked by colour alone: Tangerine text and icon, no underline. */
-    .tabs a.on, .tabs a.on:hover { color: var(--tangerine); font-weight: 650; }
+    .tabs a.on, .tabs a.on:hover { background: var(--surface-2); color: var(--text); font-weight: 650; box-shadow: inset 0 0 0 1px var(--border-strong); }
+    .tabs a.on app-icon { color: var(--accent); }
+    .checks-pill {
+      display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border: 1px solid var(--border-strong);
+      border-radius: 999px; color: var(--text); font-size: 12.5px; white-space: nowrap;
+    }
+    .checks-pill:hover { background: var(--surface-2); text-decoration: none; }
+    .checks-pill app-icon { color: var(--success); }
+    .checks-pill.has-issues app-icon { color: var(--sunflower); }
+    .checks-pill .count { padding: 0 6px; border-radius: 999px; background: var(--sunflower); color: var(--ink); font-size: 11px; font-weight: 700; }
     .inline-alert { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 10px 18px 0; }
     .outlet { flex: 1; min-height: 0; overflow-y: auto; }
     .back { margin-top: 12px; }
@@ -218,15 +247,26 @@ const TABS: { path: string; label: string; icon: IconName; key: WorkspaceTab; sh
       .frame.with-assistant { grid-template-columns: minmax(0, 1fr); }
       .assistant { position: fixed; top: 0; right: 0; bottom: 0; z-index: 40; width: min(400px, 100vw); }
     }
-    @media (max-width: 1180px) {
+    /* Sized by the room the workspace has, not the window: the main menu takes some of it. */
+    @container ws (max-width: 1500px) {
+      .save { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
       .when { display: none; }
-      .tools .btn:not(.ask) { width: 34px; padding: 0; font-size: 0; }
+      .tabs a:not(.on) .tab-text { display: none; }
+      .tools .btn:not(.ask) .btn-text { display: none; }
+      .tools .btn:not(.ask) { width: 34px; padding: 0; justify-content: center; }
+    }
+    @container ws (max-width: 1180px) {
+      .tabs a:not(.on) .tab-text { display: inline; }
+      .bar { grid-template-columns: minmax(0, 1fr) auto; }
+      .tabs { grid-column: 1 / -1; grid-row: 2; overflow-x: auto; justify-self: start; max-width: 100%; }
+      .btn-text { display: none; }
+      .ask { width: 34px; padding: 0; justify-content: center; }
     }
     @media (max-width: 720px) {
       :host { height: auto; min-height: calc(100vh - 54px); }
       .frame { height: auto; }
-      .bar { flex-direction: column; align-items: flex-start; }
       .tools { flex-wrap: wrap; }
+      .save { display: none; }
       .outlet { overflow: visible; }
     }
   `,
@@ -254,6 +294,7 @@ export class ProjectWorkspacePage implements OnDestroy {
   protected readonly exportNote = signal<string | null>(null);
   protected readonly assistant = inject(AssistantStore);
   protected readonly layout = inject(LayoutState);
+  private readonly auth = inject(AuthService);
   protected readonly simulation = inject(SimulationStore);
   private readonly router = inject(Router);
 
@@ -266,6 +307,7 @@ export class ProjectWorkspacePage implements OnDestroy {
   /** In the desktop app, the Run button shows its keys (they may have been changed there). */
   protected readonly runKeys = computed(() => (this.keys.customizable && this.keys.combo('workspace.run') ? displayCombo(this.keys.combo('workspace.run')) : ''));
   protected readonly shareOpen = signal(false);
+  protected readonly publicAllowed = computed(() => this.auth.account()?.organization?.allow_public_sharing !== false);
   protected readonly copied = signal(false);
   protected readonly link = computed(() => `${location.origin}/projects/${this.id()}`);
 

@@ -6,14 +6,16 @@ Individual plan, where null means the server default (AI_DAILY_TOKENS_PER_USER).
 """
 
 import uuid
-from datetime import datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -72,6 +74,18 @@ class Organization(TimestampMixin, Base):
     created_by_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
     )
+    # Security switches an owner or admin sets for the whole organization.
+    allow_public_sharing: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    allow_ai: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    # An evaluation (trial): set by an admin. Until this time members work under the trial's
+    # limits below; after it, they can only sign in, see the organization and leave.
+    trial_ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Factory files, KiCad projects and project files may leave the platform.
+    trial_downloads: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # Catalogue and library lookups per member per UTC day; null is the default (trials.py).
+    trial_daily_lookups: Mapped[int | None] = mapped_column(Integer)
+    # AI tokens per member per 24 hours while on trial; null keeps the plan's limit.
+    trial_ai_daily_tokens: Mapped[int | None] = mapped_column(Integer)
 
     plan: Mapped[Plan] = relationship()
     members: Mapped[list["OrganizationMember"]] = relationship(
@@ -118,3 +132,40 @@ class OrganizationInvite(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     uses: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+
+
+class OrganizationEvent(Base):
+    """What happened in an organization: kept after the person or the project is deleted."""
+
+    __tablename__ = "organization_events"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
+    )
+    actor_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    actor_username: Mapped[str] = mapped_column(String(100))
+    action: Mapped[str] = mapped_column(String(48))
+    target_type: Mapped[str] = mapped_column(String(32))
+    target_label: Mapped[str] = mapped_column(String(255))
+    detail: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), default=lambda: datetime.now(UTC)
+    )
+
+
+class UsageCounter(Base):
+    """How many times one person did one kind of thing on one UTC day (trials.py)."""
+
+    __tablename__ = "usage_counters"
+    __table_args__ = (Index("ix_usage_counters_organization_day", "organization_id", "day"),)
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(16), primary_key=True)
+    organization_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE")
+    )
+    count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")

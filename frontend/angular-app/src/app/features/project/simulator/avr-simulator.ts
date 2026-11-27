@@ -13,6 +13,7 @@ import {
   timer2Config,
   usart0Config,
 } from 'avr8js';
+import { echoTiming, SonarDistance } from './ultrasonic';
 
 const CLOCK_HZ = 16_000_000;
 const FLASH_BYTES = 0x8000;
@@ -21,6 +22,7 @@ const CHECK_EVERY_CYCLES = 20_000;
 const CYCLES_PER_MS = CLOCK_HZ / 1000;
 /** Further behind than this and the browser can't keep up, so stop trying to catch up. */
 const MAX_LAG_CYCLES = CYCLES_PER_MS * 200;
+const CYCLES_PER_US = CLOCK_HZ / 1_000_000;
 
 export type SimPinState = 'high' | 'low' | 'input';
 
@@ -133,6 +135,34 @@ export class AvrSimulator {
   setInput(pin: string, high: boolean): void {
     const at = locate(pin);
     if (at) this.ports[at.port].setPin(at.bit, high);
+  }
+
+  /**
+   * An ultrasonic module wired to `trig` and `echo` (Arduino pins). When the sketch ends a
+   * trigger pulse, Echo rises after the module's bursts and stays high for the object's
+   * distance, in the chip's own time. `distance` is read at each trigger, so it can change
+   * while running. A trigger during a measurement is ignored, as the module does.
+   */
+  attachUltrasonic(trig: string, echo: string, distance: () => SonarDistance): void {
+    const from = locate(trig);
+    const to = locate(echo);
+    if (!from || !to) return;
+    const mask = 1 << from.bit;
+    let measuring = false;
+    this.ports[from.port].addListener((value, old) => {
+      if (!(old & mask) || value & mask || measuring) return;
+      const timing = echoTiming(distance());
+      if (!timing) return;
+      measuring = true;
+      const port = this.ports[to.port];
+      this.cpu.addClockEvent(() => {
+        port.setPin(to.bit, true);
+        this.cpu.addClockEvent(() => {
+          port.setPin(to.bit, false);
+          measuring = false;
+        }, Math.round(timing.widthUs * CYCLES_PER_US));
+      }, Math.round(timing.delayUs * CYCLES_PER_US));
+    });
   }
 
   /** Bytes arriving on the chip's serial port (RX), such as another board's output. */

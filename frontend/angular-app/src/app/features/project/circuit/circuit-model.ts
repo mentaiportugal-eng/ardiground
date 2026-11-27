@@ -63,6 +63,19 @@ export interface Anchor extends Pos {
   dy: number;
 }
 
+/** The colours a person can give a wire, like the jumper wires on a bench. */
+export const WIRE_COLORS: { name: string; hex: string }[] = [
+  { name: 'Black', hex: '#1c1f22' },
+  { name: 'Red', hex: '#d62828' },
+  { name: 'Orange', hex: '#f77f00' },
+  { name: 'Yellow', hex: '#fcbf49' },
+  { name: 'Green', hex: '#22c55e' },
+  { name: 'Blue', hex: '#38bdf8' },
+  { name: 'Violet', hex: '#a78bfa' },
+  { name: 'Brown', hex: '#8b5a2b' },
+  { name: 'White', hex: '#f1f5f9' },
+];
+
 const SIGNAL_COLORS = ['#f77f00', '#22c55e', '#38bdf8'];
 const COLOR_POWER = '#d62828';
 const COLOR_GROUND = '#1c1f22';
@@ -470,7 +483,15 @@ export function simulationLinks(units: CircuitUnit[], wires: CircuitWire[], assi
       return unit.art !== 'led' || own.pin === 'Anode';
     });
     if (!signalWire) return [];
-    const boardEnd = signalWire.from.key === unit.key ? signalWire.to : signalWire.from;
+    let boardEnd = signalWire.from.key === unit.key ? signalWire.to : signalWire.from;
+    // A resistor in series: the signal reaches the board through the resistor's other terminal.
+    const through = units.find((u) => u.key === boardEnd.key && !u.isBoard && u.art === 'resistor');
+    if (through) {
+      const own = boardEnd;
+      const onward = wires.find((w) => w !== signalWire && !w.rail && [w.from, w.to].some((e) => e.key === own.key && e.pin !== own.pin));
+      if (!onward) return [];
+      boardEnd = onward.from.key === own.key ? onward.to : onward.from;
+    }
     // The same pin name can be on more than one board, so the board must match too.
     const boardId = boardEnd.key.slice(0, boardEnd.key.lastIndexOf(':'));
     const assignment = assignments.find(

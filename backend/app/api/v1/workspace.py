@@ -92,14 +92,16 @@ def capabilities(settings: AppSettings, _: CurrentUser) -> Capabilities:
             api_limits=(
                 "Runs your sketch's Arduino calls in the browser, not the board's chip: pins, "
                 'buttons, LEDs, PWM, timing, serial output, the 1.8" colour TFT (ST7735) and '
-                "the 0.96\" OLED (SSD1306, on I2C) with Adafruit's libraries. Wi-Fi scans find a "
-                "fixed set of example networks, and joining a network isn't simulated. Other "
+                'the 0.96" OLED (SSD1306, on I2C) and the HC-SR04 ultrasonic distance module with '
+                "Adafruit's libraries. Wi-Fi scans find a fixed set of example networks, and "
+                "joining a network isn't simulated. Other "
                 "I2C parts, interrupts and chip registers aren't simulated yet."
             ),
             limits=(
                 "The built-in simulator runs compiled firmware for ATmega328 boards in your "
-                "browser: pins, buttons, LEDs, buzzers, TM1637 digit displays and serial output. "
-                "It doesn't model I2C or SPI displays, or sensors."
+                "browser: pins, buttons, LEDs, buzzers, TM1637 digit displays, the HC-SR04 "
+                "ultrasonic distance module and serial output. It doesn't model I2C or SPI "
+                "displays, or other sensors."
             ),
         ),
         enclosure_cad=Capability(

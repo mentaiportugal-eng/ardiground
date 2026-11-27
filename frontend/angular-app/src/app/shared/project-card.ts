@@ -15,12 +15,12 @@ import { I18n, LocalDatePipe, TranslatePipe } from '../core/i18n';
   template: `
     @if (selectable()) {
       <button type="button" class="file" [class.selected]="selected()" [class.archived]="project().status === 'archived'"
-        [attr.aria-pressed]="selected()" [attr.data-project]="project().id" [title]="hint()" (click)="toggled.emit()">
+        [attr.aria-pressed]="selected()" [attr.data-project]="project().id" [title]="hint()" (click)="toggled.emit()" (contextmenu)="openMenu($event)">
         <span class="tick" aria-hidden="true">@if (selected()) { <svg viewBox="0 0 12 10" width="12" height="10"><path d="M1.5 5.2l3 3L10.5 1.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg> }</span>
         <ng-container *ngTemplateOutlet="body" />
       </button>
     } @else {
-      <a class="file" [class.archived]="project().status === 'archived'" [routerLink]="['/projects', project().id]" [title]="hint()">
+      <a class="file" [class.archived]="project().status === 'archived'" [routerLink]="['/projects', project().id]" [title]="hint()" [attr.data-project]="project().id" (contextmenu)="openMenu($event)">
         <ng-container *ngTemplateOutlet="body" />
       </a>
     }
@@ -63,6 +63,16 @@ export class ProjectCard {
   readonly selectable = input(false);
   readonly selected = input(false);
   readonly toggled = output<void>();
+  /** True where a right click should offer actions on the project (the Projects page). */
+  readonly actions = input(false);
+  /** A right click: where the pointer is, for the page to show its action menu. */
+  readonly menu = output<{ x: number; y: number }>();
+
+  protected openMenu(event: MouseEvent): void {
+    if (!this.actions()) return;
+    event.preventDefault();
+    this.menu.emit({ x: event.clientX, y: event.clientY });
+  }
   private readonly i18n = inject(I18n);
 
   protected readonly hint = computed(() => {

@@ -4,12 +4,13 @@ import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { apiErrorMessage, ProjectsApi, ProjectStats, ProjectSummary } from '../core/api';
 import { AuthService } from '../core/auth';
+import { NewProjectDialog } from '../shared/new-project-dialog';
 import { ProjectCard } from '../shared/project-card';
 import { TranslatePipe } from '../core/i18n';
 
 @Component({
   selector: 'app-dashboard',
-  imports: [RouterLink, ProjectCard, TranslatePipe, SkeletonFiles],
+  imports: [RouterLink, ProjectCard, TranslatePipe, SkeletonFiles, NewProjectDialog],
   template: `
     <div class="page">
       <header class="page-head">
@@ -17,7 +18,7 @@ import { TranslatePipe } from '../core/i18n';
           <h1><span class="scribble">{{ 'Welcome back,' | t }} {{ auth.user()?.display_name ?? auth.user()?.username | t }}</span></h1>
           <p>{{ 'Here\\'s what\\'s on your bench.' | t }}</p>
         </div>
-        <a class="btn btn-primary" routerLink="/create">{{ 'New project' | t }}</a>
+        <button type="button" class="btn btn-primary" data-testid="new-project" (click)="newOpen.set(true)">{{ 'New project' | t }}</button>
       </header>
 
       @if (error(); as message) {
@@ -61,10 +62,11 @@ import { TranslatePipe } from '../core/i18n';
           <div class="empty">
             <h2>{{ 'Start your first project' | t }}</h2>
             <p>{{ 'Describe an idea and Ardiground will suggest compatible hardware.' | t }}</p>
-            <a class="btn btn-primary" routerLink="/create">{{ 'New project' | t }}</a>
+            <button type="button" class="btn btn-primary" data-testid="new-project" (click)="newOpen.set(true)">{{ 'New project' | t }}</button>
           </div>
         }
       }
+      <app-new-project-dialog [open]="newOpen()" (closed)="newOpen.set(false)" />
     </div>
   `,
   styles: `
@@ -93,6 +95,7 @@ export class DashboardPage implements OnInit {
   protected readonly auth = inject(AuthService);
   private readonly projects = inject(ProjectsApi);
 
+  protected readonly newOpen = signal(false);
   protected readonly stats = signal<ProjectStats | null>(null);
   protected readonly recent = signal<ProjectSummary[] | null>(null);
   protected readonly error = signal<string | null>(null);

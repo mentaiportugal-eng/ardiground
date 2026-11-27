@@ -1,6 +1,6 @@
 # Ardiground
 
-AI-powered Arduino and electronics development platform: from idea to code, circuit, simulation and physical prototype in one workspace.
+A place to test electronics before building them: describe or draw a circuit or an industrial board, run its code in a simulator, and see what would damage real hardware, so a mistake costs a click and not a board. Individuals and companies work in private by default; a company can switch off public sharing and AI help and keep an activity log.
 
 **Current state:** GitHub sign-in, a sourced hardware catalogue and AI-first project creation work end to end. Code generation, circuit design, simulation and enclosures are not built yet. See [TODO.md](TODO.md).
 

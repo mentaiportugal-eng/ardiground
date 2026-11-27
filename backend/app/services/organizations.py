@@ -88,7 +88,13 @@ def ai_daily_limit(db: Session, settings: Settings, user_id: uuid.UUID) -> int |
     if member is None:
         plan_limit = individual_plan(db).ai_daily_tokens_per_member
         return plan_limit if plan_limit is not None else settings.ai_daily_tokens_per_user
-    return limits_of(member.organization)["ai_daily_tokens_per_member"]
+    limit = limits_of(member.organization)["ai_daily_tokens_per_member"]
+    organization = member.organization
+    trial = organization.trial_ai_daily_tokens
+    ends_at = organization.trial_ends_at
+    if trial is not None and ends_at is not None and ends_at > datetime.now(UTC):
+        return trial if limit is None else min(limit, trial)
+    return limit
 
 
 def member_count(db: Session, organization_id: uuid.UUID) -> int:
@@ -123,8 +129,10 @@ def _self_serve_plan(db: Session, code: str) -> Plan:
 # ---- Account choice
 
 
-def account_of(db: Session, user: User) -> dict[str, Any]:
+def account_of(db: Session, user: User, settings: Settings) -> dict[str, Any]:
     """What /auth/me says about the person's account."""
+    from app.services import trials  # trials builds on this module
+
     member = membership(db, user.id)
     if member is None:
         plan = individual_plan(db)
@@ -134,13 +142,25 @@ def account_of(db: Session, user: User) -> dict[str, Any]:
             "needs_choice": user.account_chosen_at is None,
             "plan": {"code": plan.code, "name": plan.name},
             "organization": None,
+            "access": trials.access_of(settings, user, None),
+            "individual_access": settings.individual_access or user.is_admin,
+            "trial": None,
         }
     organization = member.organization
     return {
         "type": "enterprise",
         "needs_choice": False,
+        "access": trials.access_of(settings, user, organization),
+        "individual_access": settings.individual_access or user.is_admin,
+        "trial": trials.trial_of(organization),
         "plan": {"code": organization.plan.code, "name": organization.plan.name},
-        "organization": {"id": organization.id, "name": organization.name, "role": member.role},
+        "organization": {
+            "id": organization.id,
+            "name": organization.name,
+            "role": member.role,
+            "allow_public_sharing": organization.allow_public_sharing,
+            "allow_ai": organization.allow_ai,
+        },
     }
 
 

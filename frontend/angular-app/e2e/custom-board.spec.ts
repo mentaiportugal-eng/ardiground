@@ -134,12 +134,46 @@ test('My Projects starts a new custom board in one click', async ({ page }) => {
   page.on('pageerror', (e) => errors.push(e.message));
   await signIn(page);
   await page.goto('/projects');
-  await page.getByTestId('new-custom-board').click();
+  await page.getByTestId('new-project').click();
+  await page.getByTestId('method-manual').click();
+  await page.getByTestId('type-industrial').click();
   await page.getByTestId('new-board-industrial').click();
   await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}\/circuit$/);
   await expect(page.getByTestId('board-canvas')).toBeVisible();
   await expect(page.locator('[data-part]')).toHaveCount(30);
   await expect(page.getByTestId('cb-status')).toHaveText('No errors', { timeout: 20_000 });
+  expect(errors).toEqual([]);
+});
+
+test('the board can be seen in 3D, from several sides, with its parts', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await signIn(page);
+  await page.goto('/projects');
+  await page.getByTestId('new-project').click();
+  await page.getByTestId('method-manual').click();
+  await page.getByTestId('type-industrial').click();
+  await page.getByTestId('new-board-monitoring').click();
+  await expect(page.getByTestId('board-canvas')).toBeVisible();
+  await page.getByTestId('mode-3d').click();
+  await expect(page.getByTestId('board-3d-canvas')).toBeVisible();
+  // Turning layers and the camera does not break the scene.
+  await page.getByTestId('board-3d-top').click();
+  await page.getByTestId('board-3d-rear').click();
+  await page.getByTestId('board-3d-angled').click();
+  await page.getByTestId('board-3d-parts').uncheck();
+  await page.getByTestId('board-3d-parts').check();
+  // The canvas has been drawn on: it is not blank.
+  const drawn = await page.getByTestId('board-3d-canvas').evaluate((c: HTMLCanvasElement) => {
+    const copy = document.createElement('canvas');
+    copy.width = c.width;
+    copy.height = c.height;
+    const ctx = copy.getContext('2d')!;
+    ctx.drawImage(c, 0, 0);
+    return ctx.getImageData(0, 0, copy.width, copy.height).data.some((v, i) => i % 4 !== 3 && v > 40);
+  });
+  expect(drawn).toBe(true);
   expect(errors).toEqual([]);
 });
 
@@ -149,7 +183,9 @@ test('the board can be resized, reshaped and outlined from a DXF', async ({ page
   page.on('pageerror', (e) => errors.push(e.message));
   await signIn(page);
   await page.goto('/projects');
-  await page.getByTestId('new-custom-board').click();
+  await page.getByTestId('new-project').click();
+  await page.getByTestId('method-manual').click();
+  await page.getByTestId('type-industrial').click();
   await page.getByTestId('new-board-industrial').click();
   await expect(page.getByTestId('board-canvas')).toBeVisible();
   const id = page.url().split('/projects/')[1].split('/')[0];
@@ -275,7 +311,9 @@ test('My Projects starts a monitoring controller, with its code', async ({ page 
   page.on('pageerror', (e) => errors.push(e.message));
   await signIn(page);
   await page.goto('/projects');
-  await page.getByTestId('new-custom-board').click();
+  await page.getByTestId('new-project').click();
+  await page.getByTestId('method-manual').click();
+  await page.getByTestId('type-industrial').click();
   await expect(page.getByTestId('new-board-monitoring')).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('9-starters.png') });
   await page.getByTestId('new-board-monitoring').click();

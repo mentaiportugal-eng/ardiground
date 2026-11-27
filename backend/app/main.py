@@ -5,7 +5,7 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from sqlalchemy import text
 
-from app.api.deps import DbSession
+from app.api.deps import CountedLookup, DbSession, WorkspaceAccess
 from app.api.v1 import (
     admin,
     ai,
@@ -38,14 +38,14 @@ def create_app() -> FastAPI:
 
     api = APIRouter(prefix="/api/v1")
     api.include_router(auth.router)
-    api.include_router(projects.router)
-    api.include_router(hardware.router)
-    api.include_router(ai.router)
-    api.include_router(workspace.router)
-    api.include_router(libraries.router)
+    api.include_router(projects.router, dependencies=[WorkspaceAccess])
+    api.include_router(hardware.router, dependencies=[CountedLookup])
+    api.include_router(ai.router, dependencies=[WorkspaceAccess])
+    api.include_router(workspace.router, dependencies=[WorkspaceAccess])
+    api.include_router(libraries.router, dependencies=[CountedLookup])
     api.include_router(admin.router)
     api.include_router(organizations.router)
-    api.include_router(custom_board.router)
+    api.include_router(custom_board.router, dependencies=[CountedLookup])
     app.include_router(api)
 
     @app.get("/health", tags=["health"])

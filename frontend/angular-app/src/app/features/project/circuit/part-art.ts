@@ -99,6 +99,10 @@ import { COLON_X, DIGIT_X, DIGIT_Y, SEGMENT_PATHS } from './seven-segment';
         @case ('buzzer') {
           <circle cx="46" cy="44" r="42" class="buzzer-body" /><circle cx="46" cy="44" r="27" class="buzzer-ring" /><circle cx="46" cy="44" r="6" class="brass" />
         }
+        @case ('resistor') {
+          <rect x="22" y="8" width="66" height="20" rx="9" class="resistor-body" />
+          <rect x="36" y="8" width="5" height="20" class="band b1" /><rect x="47" y="8" width="5" height="20" class="band b2" /><rect x="58" y="8" width="5" height="20" class="band b3" /><rect x="74" y="8" width="4" height="20" class="band b4" />
+        }
         @case ('led') {
           <path d="M8 42v-14a20 20 0 0 1 40 0v14Z" class="led-dome" /><rect x="4" y="42" width="48" height="8" rx="2" class="led-rim" />
         }
@@ -177,6 +181,9 @@ import { COLON_X, DIGIT_X, DIGIT_Y, SEGMENT_PATHS } from './seven-segment';
     .pin-name { fill: #f2efe0; font: 7.5px var(--mono); }
     .pin-name.dark { fill: var(--vanilla); font-size: 10px; }
     .sym-title { fill: var(--vanilla); font: 700 16px var(--hand); text-anchor: middle; }
+    .resistor-body { fill: #d9b98a; stroke: #7a5a2c; stroke-width: 1.4; }
+    .band { stroke: none; }
+    .b1 { fill: #a16207; } .b2 { fill: #1c1f22; } .b3 { fill: #b91c1c; } .b4 { fill: #c9a227; }
     .sym { fill: none; stroke: var(--vanilla); stroke-width: 1.8; }
     .sym-line { fill: none; stroke: var(--vanilla); stroke-width: 1.8; stroke-linecap: round; }
   `,
@@ -194,7 +201,7 @@ export class PartArt {
   protected readonly colonX = COLON_X;
   protected readonly segmentPaths = SEGMENT_PATHS;
   /** Tiny parts have nowhere to print names; their pin names appear on hover instead. */
-  private readonly labelled = computed(() => !['button', 'buzzer', 'led'].includes(this.art()));
+  private readonly labelled = computed(() => !['button', 'buzzer', 'led', 'resistor'].includes(this.art()));
   protected readonly symbol = computed(() => this.category());
   protected readonly outline = computed(() => sketchRect(this.width(), this.height(), this.seed()));
 

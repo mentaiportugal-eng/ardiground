@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { ProjectStore } from '../project-store';
 import { buildEnclosure, fullConfig } from './enclosure-geometry';
 import { EnclosureViewer } from './enclosure-viewer';
@@ -7,10 +7,12 @@ import { EnclosureViewer } from './enclosure-viewer';
   selector: 'app-enclosure-preview',
   imports: [EnclosureViewer],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<app-enclosure-viewer [model]="model()" [caseColor]="color()" [interactive]="false" />`,
-  styles: `:host { display: block; height: 200px; pointer-events: none; }`,
+  template: `<app-enclosure-viewer [model]="model()" [caseColor]="color()" [exploded]="exploded()" [apart]="apart()" [interactive]="true" />`,
+  styles: `:host { display: block; width: 100%; height: 100%; }`,
 })
 export class EnclosurePreview {
+  readonly exploded = input(true);
+  readonly apart = input<number | null>(null);
   private readonly store = inject(ProjectStore);
   private readonly config = computed(() => fullConfig(this.store.spec()?.enclosure));
   protected readonly color = computed(() => this.config().colors.case ?? '#eae2b7');

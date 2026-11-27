@@ -17,13 +17,18 @@ from app.ai.schemas.draft import (
 from app.ai.services import draft_service as service
 from app.api.deps import AppSettings, CurrentUser, DbSession
 from app.core.errors import AppError
+from app.services import audit
 
 router = APIRouter(prefix="/ai", tags=["ai"])
 
 
-def get_llm_provider(settings: AppSettings) -> LLMProvider:
+def get_llm_provider(settings: AppSettings, db: DbSession, user: CurrentUser) -> LLMProvider:
+    # An organization can switch AI off for its members: nothing reaches a model then.
+    audit.require_ai(db, user)
     try:
-        return create_provider(settings)
+        provider = create_provider(settings)
+        audit.record(db, user, "ai.used", "ai", provider.model)
+        return provider
     except AINotConfigured as error:
         raise AppError(status.HTTP_503_SERVICE_UNAVAILABLE, error.code, error.message) from error
 
@@ -40,7 +45,14 @@ OptionalProvider = Annotated[LLMProvider | None, Depends(get_optional_llm_provid
 
 
 @router.get("/status", response_model=AIStatus)
-def ai_status(settings: AppSettings, _: CurrentUser) -> AIStatus:
+def ai_status(settings: AppSettings, db: DbSession, user: CurrentUser) -> AIStatus:
+    if not audit.ai_allowed(db, user):
+        return AIStatus(
+            available=False,
+            provider=settings.ai_provider,
+            model=None,
+            reason="Your organization has turned AI assistance off for its members.",
+        )
     try:
         provider = create_provider(settings)
     except AINotConfigured:

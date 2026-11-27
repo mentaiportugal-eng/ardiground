@@ -1,5 +1,5 @@
 import { pendingInvite, rememberInvite } from '../pages/join';
-import { ChangeDetectionStrategy, Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { AiUsageService } from '../core/ai-usage';
@@ -10,7 +10,17 @@ import { DesktopMenu } from '../core/desktop-menu';
 import { DesktopOffline } from '../core/desktop-offline';
 import { LayoutState } from '../core/layout-state';
 import { Icon, IconName } from '../shared/icon';
-import { TranslatePipe } from '../core/i18n';
+import { LocalDatePipe, TranslatePipe } from '../core/i18n';
+
+const TRIAL_BANNER_KEY = 'ardiground.trialBannerHidden';
+
+function readFlag(key: string): boolean {
+  try {
+    return sessionStorage.getItem(key) === '1';
+  } catch {
+    return false;
+  }
+}
 
 const NAV: { path: string; label: string; icon: IconName }[] = [
   { path: '/dashboard', label: 'Home', icon: 'home' },
@@ -24,7 +34,7 @@ const NAV: { path: string; label: string; icon: IconName }[] = [
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, TranslatePipe, AiMeter],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, TranslatePipe, LocalDatePipe, AiMeter],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.collapsed]': 'layout.railCollapsed()', '[class.focus]': 'layout.focus()' },
   template: `
@@ -99,6 +109,15 @@ const NAV: { path: string; label: string; icon: IconName }[] = [
         <p class="banner banner-error desktop-error" role="alert" data-testid="desktop-open-error">
           {{ message | t }}
           <button type="button" class="icon-btn" [attr.aria-label]="'Close' | t" (click)="desktop.error.set(null)">×</button>
+        </p>
+      }
+      @if (trial(); as tr) {
+        <p class="banner banner-info desktop-error" role="status" data-testid="trial-banner">
+          <span>
+            {{ 'Evaluation for {name} until {date}.' | t: { name: auth.account()?.organization?.name ?? '', date: (tr.ends_at | localDate) } }}
+            @if (!tr.downloads) { {{ 'You can design, check and preview everything here; downloads are not part of the evaluation.' | t }} }
+          </span>
+          <button type="button" class="icon-btn" [attr.aria-label]="'Close' | t" (click)="hideTrial()">×</button>
         </p>
       }
       <router-outlet />
@@ -238,6 +257,21 @@ export class Shell implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   protected readonly nav = NAV;
   protected readonly menuOpen = signal(false);
+  private readonly trialHidden = signal(readFlag(TRIAL_BANNER_KEY));
+  /** A running evaluation, until the person closes the banner for this session. */
+  protected readonly trial = computed(() => {
+    const trial = this.auth.account()?.trial;
+    return trial && !trial.ended && !this.trialHidden() ? trial : null;
+  });
+
+  protected hideTrial(): void {
+    this.trialHidden.set(true);
+    try {
+      sessionStorage.setItem(TRIAL_BANNER_KEY, '1');
+    } catch {
+      // Storage can be blocked: it stays hidden until the page reloads.
+    }
+  }
 
   protected signOut(): void {
     this.auth.logout().subscribe(() => void this.router.navigate(['/login']));

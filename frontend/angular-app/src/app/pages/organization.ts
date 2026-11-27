@@ -1,11 +1,31 @@
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { apiErrorMessage, Organization, OrganizationCreate, OrganizationsApi, OrgInvite, OrgMember, Plan } from '../core/api';
+import { apiErrorMessage, Organization, OrganizationCreate, OrganizationsApi, OrgEvent, OrgInvite, OrgMember, OrgSecurity, Plan } from '../core/api';
 import { AuthService } from '../core/auth';
 import { I18n, LocalDatePipe, TranslatePipe } from '../core/i18n';
 import { SkeletonLines, Spinner } from '../shared/loading';
 import { ORG_SIZES, OrganizationForm, PlanPicker, planFacts } from './organization-form';
+
+/** What an event in the activity log says happened. */
+const ACTIONS: Record<string, string> = {
+  'project.created': 'created the project',
+  'project.deleted': 'deleted the project',
+  'project.visibility': 'changed who can see the project',
+  'project.exported': 'exported the project',
+  'project.imported': 'opened a project file as',
+  'ai.used': 'used AI assistance with',
+  'security.changed': 'changed the security settings of',
+  'member.joined': 'joined as',
+  'member.left': 'left as',
+  'member.removed': 'removed the member',
+  'member.role': 'changed the role of',
+  'member.owner': 'made owner',
+  'invite.created': 'created an invite link for',
+  download: 'downloaded',
+  'trial.download_blocked': 'was refused a download of',
+  'trial.lookup_limit': 'reached the daily lookup limit for the',
+};
 
 @Component({
   selector: 'app-organization',
@@ -83,6 +103,41 @@ import { ORG_SIZES, OrganizationForm, PlanPicker, planFacts } from './organizati
             </div>
           </section>
         </div>
+
+        <section class="panel" data-testid="org-security">
+          <div class="panel-title"><h2>{{ 'Security' | t }}</h2></div>
+          <div class="panel-body security">
+            <label class="switch">
+              <input type="checkbox" data-testid="allow-public" [checked]="o.allow_public_sharing" [disabled]="!manager() || busy()"
+                (change)="setSecurity({ allow_public_sharing: $any($event.target).checked })" />
+              <span><strong>{{ 'Members can make projects public' | t }}</strong>
+                <small>{{ 'When this is off, every project stays private to its owner, and a public link can’t be made.' | t }}</small></span>
+            </label>
+            <label class="switch">
+              <input type="checkbox" data-testid="allow-ai" [checked]="o.allow_ai" [disabled]="!manager() || busy()"
+                (change)="setSecurity({ allow_ai: $any($event.target).checked })" />
+              <span><strong>{{ 'Members can use AI assistance' | t }}</strong>
+                <small>{{ 'When this is off, nothing a member writes or builds is sent to an AI model.' | t }}</small></span>
+            </label>
+            @if (!manager()) { <p class="small muted">{{ 'Only owners and admins can change these.' | t }}</p> }
+          </div>
+        </section>
+
+        @if (manager()) {
+          <section class="panel" data-testid="org-activity">
+            <div class="panel-title"><h2>{{ 'Activity' | t }}</h2><span class="small faint">{{ 'Who did what, newest first. Project contents are never logged.' | t }}</span></div>
+            <ul class="activity">
+              @for (e of events(); track e.id) {
+                <li>
+                  <span class="mono small faint">{{ e.created_at | localDate: 'MMM d, HH:mm' }}</span>
+                  <span class="who">{{ e.actor_username }}</span>
+                  <span>{{ actionLabel(e.action) | t }}</span>
+                  <span class="target">{{ e.target_label }}</span>
+                </li>
+              } @empty { <li class="small faint">{{ 'Nothing has happened yet.' | t }}</li> }
+            </ul>
+          </section>
+        }
 
         <section class="panel">
           <div class="panel-title"><h2>{{ 'Members' | t }}</h2><span class="mono small faint">{{ o.member_count }}@if (o.limits.max_members) { / {{ o.limits.max_members }} }</span></div>
@@ -179,6 +234,16 @@ import { ORG_SIZES, OrganizationForm, PlanPicker, planFacts } from './organizati
     .actions { display: flex; justify-content: flex-end; gap: 8px; }
     .limits { margin: 0 0 12px; padding-left: 18px; }
     section.panel { margin-bottom: 16px; }
+    .security { display: flex; flex-direction: column; gap: 14px; }
+    .switch { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; }
+    .switch input { flex: none; width: 18px; height: 18px; margin-top: 2px; accent-color: var(--accent, var(--tangerine)); }
+    .switch span { display: flex; flex-direction: column; gap: 2px; }
+    .switch small { color: var(--text-2); font-size: 12.5px; line-height: 1.4; }
+    .activity { max-height: 340px; margin: 0; padding: 4px 0; overflow-y: auto; list-style: none; }
+    .activity li { display: grid; grid-template-columns: 110px 100px minmax(0, 1fr) minmax(0, 1.2fr); align-items: baseline; gap: 10px; padding: 7px 16px; font-size: 13px; }
+    .activity li + li { border-top: 1px dashed var(--border); }
+    .activity .who { font-weight: 600; }
+    .activity .target { overflow: hidden; color: var(--text-2); text-overflow: ellipsis; white-space: nowrap; }
     .members { margin: 0; padding: 4px 0; list-style: none; }
     .members li { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 10px 16px; }
     .members li + li { border-top: 1px dashed var(--border); }
@@ -198,7 +263,7 @@ import { ORG_SIZES, OrganizationForm, PlanPicker, planFacts } from './organizati
     .open-invites { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
     .open-invites li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
     .open-invites li .btn { margin-left: auto; }
-    @media (max-width: 860px) { .cols { grid-template-columns: 1fr; } .members li { grid-template-columns: 30px minmax(0, 1fr); } }
+    @media (max-width: 860px) { .activity li { grid-template-columns: 1fr; gap: 2px; } .cols { grid-template-columns: 1fr; } .members li { grid-template-columns: 30px minmax(0, 1fr); } }
   `,
 })
 export class OrganizationPage implements OnInit {
@@ -211,6 +276,7 @@ export class OrganizationPage implements OnInit {
   protected readonly plans = signal<Plan[]>([]);
   protected readonly members = signal<OrgMember[]>([]);
   protected readonly invites = signal<OrgInvite[]>([]);
+  protected readonly events = signal<OrgEvent[]>([]);
   protected readonly loaded = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -230,6 +296,14 @@ export class OrganizationPage implements OnInit {
   ngOnInit(): void {
     this.api.plans().subscribe({ next: (plans) => this.plans.set(plans) });
     void this.refresh();
+  }
+
+  protected setSecurity(change: OrgSecurity): void {
+    void this.act(firstValueFrom(this.api.updateSecurity(change)), 'Security settings saved.');
+  }
+
+  protected actionLabel(action: string): string {
+    return ACTIONS[action] ?? action;
   }
 
   protected roleLabel(role: string): string {
@@ -252,6 +326,7 @@ export class OrganizationPage implements OnInit {
       ]);
       this.members.set(members);
       this.invites.set(invites);
+      if (['owner', 'admin'].includes(org.your_role)) this.events.set(await firstValueFrom(this.api.audit(60)));
     } catch {
       this.org.set(null); // 404: Individual, nothing to show but the create form
     }

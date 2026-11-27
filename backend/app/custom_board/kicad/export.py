@@ -56,12 +56,22 @@ OWN_LIBRARY_TABLE = (
 )
 
 
-def export_kicad(board: CustomBoard) -> bytes:
-    """The ZIP. Raises ExportError when the board has errors or can't be drawn."""
+def export_kicad(board: CustomBoard, draft: bool = False) -> bytes:
+    """The ZIP. Raises ExportError when the board has errors or can't be drawn, unless `draft`
+    is set: then a board with check errors is exported anyway, with a note listing them."""
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
-        for name, text in project_files(board).files.items():
+        made = project_files(board, allow_errors=draft)
+        for name, text in made.files.items():
             archive.writestr(f"{NAME}/{name}", text)
+        errors = [f.message for f in made.check.findings if f.severity == "error"]
+        if errors:
+            lines = [f"- {e}" for e in errors]
+            note = (
+                "DRAFT: the checks found errors in this design. Do not order or build it "
+                "until they are fixed.\n\n" + "\n".join(lines) + "\n"
+            )
+            archive.writestr(f"{NAME}/DRAFT-ERRORS.txt", note)
     return buffer.getvalue()
 
 
@@ -72,11 +82,12 @@ class Project:
     check: BoardCheck
 
 
-def project_files(board: CustomBoard) -> Project:
-    """The KiCad project's files, after the board's checks pass."""
+def project_files(board: CustomBoard, allow_errors: bool = False) -> Project:
+    """The KiCad project's files, after the board's checks pass (or whatever they find, with
+    `allow_errors`, for a draft)."""
     check = check_board(board)
     errors = [f.message for f in check.findings if f.severity == "error"]
-    if errors:
+    if errors and not allow_errors:
         raise ExportError("Fix the board first: " + " ".join(errors))
     netlist = expand(board)
     try:

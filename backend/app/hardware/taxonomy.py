@@ -137,7 +137,14 @@ TREE: list[tuple[str, str, list[tuple[str, str]]]] = [
             ("part-connector", "Connectors"),
         ],
     ),
-    ("power", "Power management", []),
+    (
+        "power",
+        "Power management",
+        [
+            ("power-battery", "Batteries and charger modules"),
+            ("power-supply", "Adjustable supplies"),
+        ],
+    ),
     ("motor_driver", "Motor drivers", []),
     (
         "prototyping",

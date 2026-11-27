@@ -48,6 +48,8 @@ class PartView(BaseModel):
     y: float
     rotation: int
     chosen: bool
+    # The KiCad footprint (library:name), which tells the 3D view what kind of part this is.
+    footprint: str
     # The courtyard around the part's origin, before turning: left, top, right, bottom.
     box: tuple[float, float, float, float]
     pads: list[PadView]
@@ -163,6 +165,7 @@ def board_view(board: CustomBoard) -> BoardView:
                 y=round(spot.y, 4),
                 rotation=spot.rotation,
                 chosen=spot.chosen,
+                footprint=c.footprint,
                 box=bounds(c.footprint),
                 pads=_pads(c.footprint, c.pins),
                 silk=_silk(c.footprint),

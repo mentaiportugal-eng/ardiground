@@ -268,6 +268,12 @@ def footprint_for(slug: str, category: str, pin_names: Sequence[str]) -> Footpri
             (pin_names[1], 80, 40, "right"),
         ]
         return _build("button", 80, 80, "catalogue_order", placed)
+    if slug == "generic-resistor" and len(pin_names) == 2:
+        placed_r: list[Placed] = [
+            (pin_names[0], 0, 18, "left"),
+            (pin_names[1], 110, 18, "right"),
+        ]
+        return _build("resistor", 110, 36, "catalogue_order", placed_r)
     module = _MODULE_ART.get(slug)
     if module is not None:
         art, width, height, edge = module

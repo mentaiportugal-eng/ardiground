@@ -2,9 +2,9 @@
 
 import uuid
 from datetime import date, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from app.schemas.api import ORMModel
 
@@ -78,6 +78,26 @@ class OrganizationOut(BaseModel):
     custom_pending: bool
     member_count: int
     your_role: Role
+    created_at: datetime
+    allow_public_sharing: bool = True
+    allow_ai: bool = True
+
+
+class SecurityUpdate(BaseModel):
+    """The organization's security switches. Only what is sent changes."""
+
+    model_config = ConfigDict(extra="forbid")
+    allow_public_sharing: bool | None = None
+    allow_ai: bool | None = None
+
+
+class EventOut(BaseModel):
+    id: uuid.UUID
+    actor_username: str
+    action: str
+    target_type: str
+    target_label: str
+    detail: dict[str, Any]
     created_at: datetime
 
 

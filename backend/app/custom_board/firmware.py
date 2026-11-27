@@ -56,12 +56,26 @@ def pin_assignments(board: CustomBoard) -> list[PinAssignment]:
             while name in taken:
                 name, n = f"{constant_name(net.name)[:-4]}_{n}_PIN", n + 1
             taken.add(name)
+            # A pin that goes to a library module is that module's pin: the simulator and the
+            # circuit checks look for the part and its pin, not the controller's.
+            module = next(
+                (
+                    (part, int(m.port))
+                    for m in net.members
+                    for part in board.parts
+                    if part.module and part.instance_id == m.instance_id and m.port.isdigit()
+                ),
+                None,
+            )
+            owner, owner_pin = board.mcu, port.name
+            if module is not None and 1 <= module[1] <= len(module[0].module_pins):
+                owner, owner_pin = module[0].instance_id, module[0].module_pins[module[1] - 1]
             assignments.append(
                 PinAssignment(
                     signal=name,
-                    instance_id=board.mcu,
+                    instance_id=owner,
                     unit=0,
-                    part_pin=port.name,
+                    part_pin=owner_pin,
                     board_pin=port.name,
                     arduino_pin=block.mcu.arduino_pins[port.name],
                     signal_type="analog" if port.kind == "analog_in" else "digital",

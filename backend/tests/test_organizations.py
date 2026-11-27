@@ -46,6 +46,9 @@ def test_everyone_chooses_once(authed: TestClient, db: Session) -> None:
         "needs_choice": True,
         "plan": {"code": "individual", "name": "Individual"},
         "organization": None,
+        "access": "ok",
+        "individual_access": True,
+        "trial": None,
     }
     assert authed.post("/api/v1/account/individual").status_code == 204
     assert account(authed)["needs_choice"] is False
@@ -179,9 +182,15 @@ def test_plan_change_must_fit_the_members(
     other_user.post(f"/api/v1/invites/{invite_link(authed)}/accept")
     db.execute(update(Plan).where(Plan.code == "team").values(max_members=1))
     db.commit()
-    refused = authed.post("/api/v1/organization/plan", json={"plan_code": "team"})
-    assert refused.status_code == 409 and refused.json()["error"]["code"] == "too_many_members"
-    assert authed.get("/api/v1/organization").json()["plan"]["code"] == "business"
+    try:
+        refused = authed.post("/api/v1/organization/plan", json={"plan_code": "team"})
+        assert refused.status_code == 409
+        assert refused.json()["error"]["code"] == "too_many_members"
+        assert authed.get("/api/v1/organization").json()["plan"]["code"] == "business"
+    finally:
+        # Plans outlive each test's users: put Team back for the tests after this one.
+        db.execute(update(Plan).where(Plan.code == "team").values(max_members=10))
+        db.commit()
 
 
 def test_ai_limit_follows_the_plan(authed: TestClient, db: Session) -> None:

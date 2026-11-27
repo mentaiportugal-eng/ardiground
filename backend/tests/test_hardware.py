@@ -25,7 +25,12 @@ def test_every_seeded_value_cites_a_declared_source() -> None:
             assert spec.source in item.sources, f"{item.slug}:{spec.key}"
         for _, _, source in item.pins:
             assert source in item.sources, item.slug
-        for _, url in item.sources.values():
+        for key, (_, url) in item.sources.items():
+            # A generic part (a resistor, an adjustable source) has no maker and no document: its
+            # one value is the person's, and its source says so instead of linking anywhere.
+            if key == "generic":
+                assert url == "", item.slug
+                continue
             assert urlparse(url).scheme == "https", url
 
 
@@ -69,7 +74,15 @@ def test_search_and_category_filter(client: TestClient) -> None:
 
 def test_categories(client: TestClient) -> None:
     counts = {c["category"]: c["count"] for c in client.get(f"{API}/categories").json()}
-    assert counts == {"actuator": 3, "board": 6, "display": 5, "input": 2, "power": 1, "sensor": 2}
+    assert counts == {
+        "actuator": 3,
+        "board": 6,
+        "display": 5,
+        "input": 2,
+        "passive": 1,
+        "power": 7,
+        "sensor": 2,
+    }
 
 
 def test_detail_links_each_spec_to_a_returned_source(client: TestClient) -> None:

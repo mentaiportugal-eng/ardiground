@@ -8,12 +8,14 @@ from pydantic import BaseModel
 from app.circuit.board_profiles import PROFILES
 from app.circuit.schemas.circuit import CircuitReport
 from app.circuit.services.circuit_validator import validate_circuit
+from app.custom_board.modules import virtual_spec
 from app.firmware.schemas.firmware import FirmwareReport
 from app.firmware.services.arduino_compiler import source_hash
 from app.firmware.services.firmware_validator import validate_firmware
 from app.model_3d.schemas.model import ModelResolution
 from app.model_3d.services.enclosure_validator import resolve_model
 from app.models import FirmwareBuild
+from app.safety.verdict import SafetyReport, circuit_safety
 from app.schemas.project_spec import BOARD_INSTANCE_ID, EnclosureConfig, ProjectSpec
 from app.services.hardware.compatibility import PartFacts
 
@@ -46,6 +48,8 @@ class ProjectValidation(BaseModel):
     build: BuildSummary
     model: ModelResolution
     boards: list[BoardValidation] = []
+    # Would building this damage real hardware? From the circuit checks.
+    safety: SafetyReport | None = None
 
 
 def summarize_build(
@@ -98,7 +102,10 @@ def validate_project(
     compile_reason: str | None,
 ) -> ProjectValidation:
     """`latest` is the project's kept builds (or one build); each board finds its own."""
-    circuit = validate_circuit(spec, facts)
+    # A custom board with library modules is checked as the development-board circuit its
+    # controller stands in for; its code and builds stay the custom board's own.
+    testable = virtual_spec(spec, facts)
+    circuit = validate_circuit(testable or spec, facts)
     firmware = validate_firmware(spec, facts)
     build = summarize_build(spec, latest, compile_reason)
     main_slug = spec.board.slug if spec.board else ""
@@ -149,6 +156,7 @@ def validate_project(
         status = "valid"
     ready = not blocking and not unconfirmed and all(b.state == "passed" for b in every_build)
     return ProjectValidation(
+        safety=circuit_safety(circuit.checks),
         status=status,
         ready=ready,
         blocking=[*blocking, *(c.message for c in unconfirmed)],

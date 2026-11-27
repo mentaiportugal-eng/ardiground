@@ -43,6 +43,8 @@ export class EnclosureViewer implements AfterViewInit, OnDestroy {
   readonly model = input.required<BuiltEnclosure | null>();
   readonly caseColor = input('#eae2b7');
   readonly exploded = input(false);
+  /** How far the lid is lifted, 0 (closed) to 1 (fully apart). Overrides `exploded` when set. */
+  readonly apart = input<number | null>(null);
   readonly interactive = input(true);
 
   protected readonly failed = signal(false);
@@ -66,8 +68,8 @@ export class EnclosureViewer implements AfterViewInit, OnDestroy {
     effect(() => {
       const model = this.model();
       const color = this.caseColor();
-      const exploded = this.exploded();
-      if (this.ready()) this.rebuild(model, color, exploded);
+      const apart = this.apart() ?? (this.exploded() ? 1 : 0);
+      if (this.ready()) this.rebuild(model, color, apart);
     });
   }
 
@@ -121,7 +123,7 @@ export class EnclosureViewer implements AfterViewInit, OnDestroy {
     }
   }
 
-  private rebuild(model: BuiltEnclosure | null, color: string, exploded: boolean): void {
+  private rebuild(model: BuiltEnclosure | null, color: string, apart: number): void {
     this.clear();
     if (model) {
       const shell = (geometry: Mesh['geometry'], y: number, tint: string) => {
@@ -129,7 +131,7 @@ export class EnclosureViewer implements AfterViewInit, OnDestroy {
         mesh.position.y = y;
         this.content.add(mesh);
       };
-      const lift = exploded ? model.size.height * 0.9 : 0;
+      const lift = model.size.height * 0.9 * apart;
       shell(model.tray, 0, color);
       shell(model.lid, lift, color);
       for (const free of model.free) shell(free.geometry, 0, free.color);

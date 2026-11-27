@@ -8,7 +8,12 @@ from fastapi import APIRouter, Query
 from app.api.deps import AdminUser, AppSettings, DbSession
 from app.schemas.admin import (
     AdminActionPage,
+    AdminEvaluationCreate,
+    AdminEvaluationCreated,
+    AdminInviteCreate,
+    AdminInviteCreated,
     AdminOrganizationDetail,
+    AdminOrganizationEventPage,
     AdminOrganizationPage,
     AdminOrganizationUpdate,
     AdminOverview,
@@ -122,4 +127,48 @@ def update_organization(
     actor: AdminUser, db: DbSession, organization_id: uuid.UUID, body: AdminOrganizationUpdate
 ) -> Any:
     limits = body.custom_limits.model_dump() if body.custom_limits is not None else None
-    return admin_orgs.update_organization(db, actor, organization_id, body.plan_code, limits)
+    return admin_orgs.update_organization(
+        db,
+        actor,
+        organization_id,
+        body.plan_code,
+        limits,
+        trial=body.trial.model_dump() if body.trial is not None else None,
+        trial_sent="trial" in body.model_fields_set,
+    )
+
+
+@router.post("/evaluations", response_model=AdminEvaluationCreated, status_code=201)
+def create_evaluation(
+    actor: AdminUser, db: DbSession, settings: AppSettings, body: AdminEvaluationCreate
+) -> Any:
+    """Sets up a company's evaluation and returns the join link to send its first person."""
+    details = body.model_dump(exclude={"plan_code", "trial", "invite_role"})
+    return admin_orgs.create_evaluation(
+        db, settings, actor, details, body.plan_code, body.trial.model_dump(), body.invite_role
+    )
+
+
+@router.post(
+    "/organizations/{organization_id}/invites", response_model=AdminInviteCreated, status_code=201
+)
+def create_invite(
+    actor: AdminUser,
+    db: DbSession,
+    settings: AppSettings,
+    organization_id: uuid.UUID,
+    body: AdminInviteCreate,
+) -> Any:
+    return admin_orgs.create_invite(db, settings, actor, organization_id, body.role)
+
+
+@router.get("/organizations/{organization_id}/events", response_model=AdminOrganizationEventPage)
+def organization_events(
+    _: AdminUser,
+    db: DbSession,
+    organization_id: uuid.UUID,
+    page: Page = 1,
+    page_size: PageSize = 50,
+) -> Any:
+    """The organization's activity log: projects, members, downloads and trial limits."""
+    return admin_orgs.organization_events(db, organization_id, page, page_size)

@@ -1,10 +1,12 @@
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { apiErrorMessage, Build, MAIN_BOARD, WorkspaceApi } from '../../core/api';
+import { I18n } from '../../core/i18n';
 import { ProjectStore } from './project-store';
 import { AvrSimulator, SimPinState } from './simulator/avr-simulator';
 import { ScreenConfig, WasmSimulator } from './simulator/wasm-simulator';
 import { Tm1637Decoder } from './simulator/tm1637-decoder';
+import { SonarDistance } from './simulator/ultrasonic';
 
 const MAX_SERIAL = 20_000;
 const MAX_LOG = 300;
@@ -58,6 +60,42 @@ interface DisplayLines {
   decoder: Tm1637Decoder;
   seen: number;
 }
+
+/** An ultrasonic distance module wired to the board, which the person can bring an object to. */
+export interface SonarLink {
+  /** Identifies the module: its board, part and unit. */
+  key: string;
+  name: string;
+  board: string;
+  /** The board's own pins (Arduino numbering). */
+  trig: string;
+  echo: string;
+}
+
+export const FIRMWARE_BLOCKER = "The firmware has errors, so the circuit can't run until they're fixed.";
+
+/** One reason the firmware stops the circuit from running. */
+export interface FirmwareProblem {
+  /** Which board, when the project has more than one. */
+  board: string | null;
+  message: string;
+  /** The compiler's output, for a failed build. */
+  output: string | null;
+}
+
+/** A fault forced on a pin: shorted to ground, or to the supply. */
+export type PinFault = 'ground' | 'supply';
+
+/** What a real board would have suffered from a fault, found while the code ran. */
+export interface DamageEvent {
+  pin: string;
+  signal: string;
+  message: string;
+  time: string;
+}
+
+/** Where the object starts, in centimetres. */
+export const DEFAULT_OBJECT_CM = 100;
 
 export interface LogLine {
   id: number;
@@ -114,6 +152,7 @@ export function pinKey(board: string, pin: string): string {
 @Injectable()
 export class SimulationStore {
   private readonly store = inject(ProjectStore);
+  private readonly i18n = inject(I18n);
   private readonly api = inject(WorkspaceApi);
 
   private runs: BoardRun[] = [];
@@ -155,7 +194,7 @@ export class SimulationStore {
   readonly engines = computed<Record<string, 'chip' | 'api' | null>>(() => {
     const simulation = this.store.capabilities()?.simulation;
     return Object.fromEntries(
-      this.store.projectBoards().map((board) => {
+      this.store.testBoards().map((board) => {
         if (simulation?.boards.includes(board.slug)) return [board.id, 'chip'];
         if (simulation?.api_boards?.includes(board.slug)) return [board.id, 'api'];
         return [board.id, null];
@@ -164,7 +203,7 @@ export class SimulationStore {
   });
   /** How the main board runs. */
   readonly engine = computed(() => this.engines()[MAIN_BOARD] ?? null);
-  readonly multiBoard = computed(() => this.store.projectBoards().length > 1);
+  readonly multiBoard = computed(() => this.store.testBoards().length > 1);
   readonly supported = computed(() => {
     const engines = Object.values(this.engines());
     return engines.length > 0 && engines.every((e) => e !== null);
@@ -197,13 +236,80 @@ export class SimulationStore {
       .filter((a) => a.arduino_pin !== null)
       .map((a) => ({ signal: a.signal, pin: a.arduino_pin!, isButton: a.signal.startsWith('BUTTON'), board: a.board })),
   );
+  /** Ultrasonic modules in the circuit, found by their Trig and Echo wires. */
+  readonly sonars = computed<SonarLink[]>(() => {
+    const parts = [...this.store.parts(), ...this.store.customModules()];
+    const all = this.assignments().filter((a) => a.arduino_pin !== null);
+    return all.flatMap((trig) => {
+      const part = parts.find((p) => p.instance_id === trig.instance_id);
+      if (trig.part_pin !== 'Trig' || part?.slug !== 'hc-sr04') return [];
+      const echo = all.find(
+        (a) => a.board === trig.board && a.instance_id === trig.instance_id && (a.unit ?? 0) === (trig.unit ?? 0) && a.part_pin === 'Echo',
+      );
+      if (!echo) return [];
+      const unit = trig.unit ?? 0;
+      return [
+        {
+          key: `${trig.board}|${trig.instance_id}|${unit}`,
+          name: this.store.partTitle(part) + (part.quantity > 1 ? ` #${unit + 1}` : ''),
+          board: trig.board,
+          trig: trig.arduino_pin!,
+          echo: echo.arduino_pin!,
+        },
+      ];
+    });
+  });
+  /** Faults forced on pins, by pin key: what the person is trying on the circuit. */
+  readonly faults = signal<Readonly<Record<string, PinFault>>>({});
+  /** What a real board would have suffered from them, once the code has run into one. */
+  readonly damage = signal<DamageEvent[]>([]);
+  private readonly damaged = new Set<string>();
+  /** How far the object is from each module, by module key. Null is no object. */
+  readonly distances = signal<Readonly<Record<string, SonarDistance>>>({});
+  /**
+   * Errors in the code that stop the circuit from running: a build that failed, and the
+   * validator's errors about the code (no sketch, a missing library, a pin that doesn't match
+   * the wiring). Warnings don't stop it.
+   */
+  readonly firmwareProblems = computed<FirmwareProblem[]>(() => {
+    const validation = this.store.validation();
+    if (!validation) return [];
+    const multi = this.store.multiBoard();
+    const boards = this.store.testBoards();
+    const reports = [
+      { id: MAIN_BOARD, firmware: validation.firmware, build: validation.build },
+      ...(validation.boards ?? []).map((b) => ({ id: b.instance_id, firmware: b.firmware, build: b.build })),
+    ];
+    return reports.flatMap((report) => {
+      const board = multi ? (boards.find((b) => b.id === report.id)?.title ?? null) : null;
+      const found: FirmwareProblem[] = [];
+      if (report.build.state === 'failed') {
+        found.push({ board, message: report.build.message || 'The code did not compile.', output: report.build.output || null });
+      }
+      for (const check of report.firmware.checks) {
+        if (check.severity === 'error') found.push({ board, message: check.file ? `${check.file}: ${check.message}` : check.message, output: null });
+      }
+      return found;
+    });
+  });
+  /** What to tell Ask Ardiground so it can fix the firmware: every error, with the compiler's output. */
+  readonly firmwareFixRequest = computed(() => {
+    const lines = this.firmwareProblems().map((p) => {
+      const head = `- ${p.board ? `${p.board}: ` : ''}${p.message}`;
+      return p.output ? `${head}\n${p.output.trim().slice(0, 3000)}` : head;
+    });
+    return (
+      "The firmware has errors, so the circuit can't run. Fix the code so it compiles and matches the circuit's wiring. " +
+      `Change only what the errors need.\n\nErrors:\n${lines.join('\n')}`
+    );
+  });
   /** Reasons that compiling can't fix. */
   private readonly hardBlocker = computed(() => {
     const caps = this.store.capabilities();
     if (!caps) return 'Checking what this server can do…';
     if (!caps.simulation.available) return caps.simulation.reason ?? 'The simulator is unavailable.';
     const engines = this.engines();
-    const blocked = this.store.projectBoards().find((b) => engines[b.id] === null);
+    const blocked = this.store.testBoards().find((b) => engines[b.id] === null);
     if (blocked) {
       return `${this.store.details()[blocked.slug]?.name ?? 'This board'} can't be simulated yet. The built-in simulator runs ATmega328 boards only, but you can compile its code in the Code tab.`;
     }
@@ -215,10 +321,11 @@ export class SimulationStore {
   readonly blocker = computed(() => {
     const hard = this.hardBlocker();
     if (hard) return hard;
+    if (this.firmwareProblems().length) return FIRMWARE_BLOCKER;
     // The Arduino-API simulator builds its own program when it starts (see run()).
     const engines = this.engines();
     const builds = this.builds();
-    const missing = this.store.projectBoards().filter((b) => engines[b.id] === 'chip' && !builds[b.id]?.hex);
+    const missing = this.store.testBoards().filter((b) => engines[b.id] === 'chip' && !builds[b.id]?.hex);
     if (!missing.length) return null;
     return this.multiBoard()
       ? 'Compile the code of every board first: the simulator runs the compiled firmware.'
@@ -258,7 +365,7 @@ export class SimulationStore {
   async loadBuild(): Promise<void> {
     const project = this.store.project();
     if (!project) return;
-    const boards = this.store.projectBoards();
+    const boards = this.store.testBoards();
     const found = await Promise.all(boards.map((b) => firstValueFrom(this.api.latestBuild(project.id, b.id))));
     this.builds.set(Object.fromEntries(boards.map((b, i) => [b.id, found[i]])));
   }
@@ -275,7 +382,11 @@ export class SimulationStore {
       this.problem.set(hard);
       return;
     }
-    const boards = this.store.projectBoards();
+    if (this.firmwareProblems().length) {
+      this.problem.set(FIRMWARE_BLOCKER);
+      return;
+    }
+    const boards = this.store.testBoards();
     const empty = boards.find((b) => !this.store.firmwareOf(b.id).files?.length);
     if (empty) {
       this.problem.set(
@@ -318,7 +429,7 @@ export class SimulationStore {
 
   start(): void {
     if (this.running()) return;
-    const boards = this.store.projectBoards();
+    const boards = this.store.testBoards();
     const engines = this.engines();
     if (boards.some((b) => engines[b.id] === 'api' && !this.wasm[b.id])) {
       // Nothing built yet: build it, then start (run() comes back here).
@@ -346,6 +457,10 @@ export class SimulationStore {
         // Idle buttons read high through the pull-up, matching how they are wired.
         for (const row of run.rows) if (row.isButton) run.sim!.setInput(this.gpio(row.pin), true);
       }
+      this.attachSonars();
+      this.damaged.clear();
+      this.damage.set([]);
+      for (const [pin, fault] of Object.entries(this.faults())) this.inputAt(pin, fault === 'supply');
       this.displayLines = this.findDisplays();
       // The module's pull-ups hold both lines high whenever the firmware lets go of them.
       for (const lines of this.displayLines) {
@@ -395,6 +510,63 @@ export class SimulationStore {
     this.problem.set(null);
   }
 
+  /** Forces a fault on a pin, or clears it. A pin the code drives against its fault is damage. */
+  setFault(row: Pick<SimRow, 'pin' | 'signal'>, fault: PinFault | null): void {
+    this.faults.update((all) => {
+      const next = { ...all };
+      if (fault) next[row.pin] = fault;
+      else delete next[row.pin];
+      return next;
+    });
+    this.damaged.delete(row.pin);
+    if (this.running()) {
+      if (fault) this.inputAt(row.pin, fault === 'supply');
+      else if (this.rows().find((r) => r.pin === row.pin)?.isButton) this.inputAt(row.pin, true);
+      this.addLog('pin', fault ? `${row.signal} shorted to ${fault === 'ground' ? 'ground' : 'the supply'}` : `${row.signal} fault cleared`);
+    }
+  }
+
+  /** The code drives a pin against the fault on it: on a real board that is a short circuit. */
+  private checkFaults(): void {
+    for (const [pin, fault] of Object.entries(this.faults())) {
+      if (this.damaged.has(pin)) continue;
+      const level = this.levels[pin];
+      const against = fault === 'ground' ? level === 'high' : level === 'low';
+      if (!against) continue;
+      this.damaged.add(pin);
+      const signal = this.rows().find((r) => r.pin === pin)?.signal ?? pin;
+      const message = this.i18n.t(
+        fault === 'ground'
+          ? '{signal} is driven HIGH while shorted to ground. A real pin would try to push its full output current into the short, and that can destroy the pin or the board.'
+          : '{signal} is driven LOW while shorted to the supply. A real pin would have to sink the whole supply into itself, and that can destroy the pin or the board.',
+        { signal },
+      );
+      this.damage.update((all) => [...all, { pin, signal, message, time: `${(this.runs[0]?.sim?.seconds() ?? 0).toFixed(3)}s` }]);
+      this.addLog('info', `Would damage hardware: ${signal}`);
+    }
+  }
+
+  distanceOf(key: string): SonarDistance {
+    const set = this.distances();
+    return key in set ? set[key] : DEFAULT_OBJECT_CM;
+  }
+
+  /** Moves the object in front of a module. While running, the sketch sees it at its next trigger. */
+  setDistance(sonar: SonarLink, cm: SonarDistance, log = false): void {
+    this.distances.update((d) => ({ ...d, [sonar.key]: cm }));
+    const sim = this.runs.find((r) => r.id === sonar.board)?.sim;
+    if (sim instanceof WasmSimulator) sim.moveObject(sonar.echo, cm);
+    if (log && this.running()) this.addLog('pin', cm === null ? `${sonar.name}: no object` : `${sonar.name}: object at ${cm} cm`);
+  }
+
+  private attachSonars(): void {
+    for (const sonar of this.sonars()) {
+      this.runs
+        .find((r) => r.id === sonar.board)
+        ?.sim?.attachUltrasonic(sonar.trig, sonar.echo, () => this.distanceOf(sonar.key));
+    }
+  }
+
   press(row: Pick<SimRow, 'pin' | 'signal'>, down: boolean): void {
     if (!this.running()) return;
     this.inputAt(row.pin, !down);
@@ -436,7 +608,7 @@ export class SimulationStore {
     this.serialBridges = [];
     const ids = new Set(this.runs.map((r) => r.id));
     const all = this.assignments();
-    const slugs = Object.fromEntries(this.store.projectBoards().map((b) => [b.id, b.slug]));
+    const slugs = Object.fromEntries(this.store.testBoards().map((b) => [b.id, b.slug]));
     const serialOf = (board: string) => SERIAL_PINS.find((s) => s.match.test(slugs[board] ?? ''));
     for (const here of all) {
       // A wire from a pin on this board to a pin on another board, seen from this board.
@@ -716,6 +888,7 @@ export class SimulationStore {
         }
       }
     }
+    this.checkFaults();
     if (soundChanged) this.sounding.set(sounding);
     if (this.displayLines.some((l) => l.decoder.version !== l.seen)) {
       for (const lines of this.displayLines) lines.seen = lines.decoder.version;

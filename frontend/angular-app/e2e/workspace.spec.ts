@@ -69,6 +69,40 @@ test('every tab opens, and templates start a project idea', async ({ page }) => 
   expect(errors).toEqual([]);
 });
 
+test('the project overview presents a responsive studio for building and checking the prototype', async ({ page }) => {
+  await signIn(page);
+  await newProject(page);
+
+  const path = page.getByTestId('build-path');
+  await expect(path).toBeVisible();
+  await expect(path.getByTestId('workflow-prototype')).toBeVisible();
+  await expect(path.getByTestId('workflow-parts')).toHaveAttribute('href', '#hardware');
+  await expect(path.getByTestId('workflow-circuit')).toBeVisible();
+  await expect(path.getByTestId('workflow-code')).toBeVisible();
+  await expect(path.getByTestId('workflow-test')).toBeVisible();
+  await expect(path.getByTestId('workflow-enclosure')).toBeVisible();
+  await expect(page.getByTestId('project-checks')).toBeVisible();
+  await expect(page.getByTestId('prototype-exploded')).toBeVisible();
+  await page.getByTestId('prototype-exploded').fill('0');
+
+  await path.getByTestId('workflow-circuit').click();
+  await expect(page).toHaveURL(/\/circuit$/);
+  await page.getByRole('navigation', { name: 'Project workspace' }).getByRole('link', { name: 'Prototype' }).click();
+  await page.getByTestId('workflow-code').click();
+  await expect(page).toHaveURL(/\/code$/);
+  await page.getByRole('navigation', { name: 'Project workspace' }).getByRole('link', { name: 'Prototype' }).click();
+  await page.getByTestId('workflow-test').click();
+  await expect(page).toHaveURL(/\/playground$/);
+  await expect(page.getByTestId('readiness')).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 800 });
+  await expect(page.getByTestId('model-preview')).toBeVisible();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
 test('a generated project opens fully wired and stays consistent', async ({ page }) => {
   const errors = trackErrors(page);
   await signIn(page);
@@ -147,6 +181,7 @@ test('a generated project opens fully wired and stays consistent', async ({ page
 
   // A conflict on a signal pin is caught by the server's validator, and undo clears it.
   await page.getByRole('button', { name: 'Wire', exact: true }).click();
+  await page.getByRole('radio', { name: 'Green' }).click();
   await wire(page, 'part3:0/Ground', 'board:0/IO32');
   await expect(page.getByTestId('wire-count')).toHaveText('14');
   await expect(page.locator('[data-group=gpio]')).toHaveClass(/sev-error/);
@@ -296,7 +331,7 @@ test('generated code uses the wired pins and can be edited in Monaco', async ({ 
   expect(file.suggestedFilename()).toBe('main.ino');
   expect(readFileSync(await file.path(), 'utf8')).toContain('Serial.begin');
 
-  await page.getByRole('navigation', { name: 'Project workspace' }).getByRole('link', { name: 'Overview' }).click();
+  await page.getByRole('navigation', { name: 'Project workspace' }).getByRole('link', { name: 'Prototype' }).click();
   await expect(page.getByTestId('code-preview')).toContainText('Serial.begin');
   expect(errors).toEqual([]);
 });
@@ -478,6 +513,7 @@ test('the circuit can be seen in 3D, from the same parts and wires', async ({ pa
 
   // Wiring: hovering names a pin, and clicking one starts a wire that Esc cancels.
   await page.getByRole('button', { name: 'Wire' }).click();
+  await page.getByRole('radio', { name: 'Green' }).click();
   const note = page.getByTestId('circuit-3d-note');
   await expect(note).toContainText('Click a pin to start a wire');
   const label = page.getByTestId('circuit-3d-pin');

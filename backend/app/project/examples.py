@@ -16,6 +16,7 @@ from app.services.hardware.compatibility import PartFacts
 
 UNO = "arduino-uno-r3"
 LED = "kingbright-wp7113srd-d"
+RESISTOR = "generic-resistor"
 BUTTON = "omron-b3f-1000"
 BUZZER = "tdk-ps1240-buzzer"
 SONAR = "hc-sr04"
@@ -354,7 +355,10 @@ EXAMPLES: tuple[Example, ...] = (
         title="Blink an LED",
         blurb="The classic first program: one LED, on and off every half second.",
         try_this="Press Start and watch the LED's pin change.",
-        parts=(Part(LED, 1, "The light that blinks"),),
+        parts=(
+            Part(LED, 1, "The light that blinks"),
+            Part(RESISTOR, 1, "Limits the LED current"),
+        ),
         sketch=_BLINK,
     ),
     Example(
@@ -362,7 +366,11 @@ EXAMPLES: tuple[Example, ...] = (
         title="Push-button light",
         blurb="Each press of a button switches an LED on or off.",
         try_this="Press Start, then use Hold on the button.",
-        parts=(Part(LED, 1, "The light"), Part(BUTTON, 1, "Switches the light")),
+        parts=(
+            Part(LED, 1, "The light"),
+            Part(RESISTOR, 1, "Limits the LED current"),
+            Part(BUTTON, 1, "Switches the light"),
+        ),
         sketch=_TOGGLE,
     ),
     Example(
@@ -374,6 +382,7 @@ EXAMPLES: tuple[Example, ...] = (
             Part(BUTTON, 1, "The doorbell button"),
             Part(BUZZER, 1, "Plays the chime"),
             Part(LED, 1, "Flashes with the chime"),
+            Part(RESISTOR, 1, "Limits the LED current"),
         ),
         sketch=_DOORBELL,
     ),
@@ -382,7 +391,10 @@ EXAMPLES: tuple[Example, ...] = (
         title="Three-LED chaser",
         blurb="Three LEDs light one after another in a loop.",
         try_this="Press Start and watch the three pins take turns.",
-        parts=(Part(LED, 3, "The chasing lights"),),
+        parts=(
+            Part(LED, 3, "The chasing lights"),
+            Part(RESISTOR, 3, "Limits the LED current"),
+        ),
         sketch=_CHASER,
     ),
     Example(
@@ -390,7 +402,11 @@ EXAMPLES: tuple[Example, ...] = (
         title="Reaction timer",
         blurb="Wait for the light, press the button, and see your time and best score.",
         try_this="Press Start, wait for the LED pin to go high, then use Hold on the button.",
-        parts=(Part(LED, 1, "Tells you when to press"), Part(BUTTON, 1, "Stops the clock")),
+        parts=(
+            Part(LED, 1, "Tells you when to press"),
+            Part(RESISTOR, 1, "Limits the LED current"),
+            Part(BUTTON, 1, "Stops the clock"),
+        ),
         sketch=_REACTION,
     ),
     Example(
@@ -402,6 +418,7 @@ EXAMPLES: tuple[Example, ...] = (
             Part(DIGITS, 1, "Shows the minutes and seconds left"),
             Part(BUTTON, 2, "Start or pause, and skip"),
             Part(LED, 2, "Focus light and break light"),
+            Part(RESISTOR, 2, "Limits the LED current"),
             Part(BUZZER, 1, "Chimes when a session ends"),
         ),
         sketch=_POMODORO,

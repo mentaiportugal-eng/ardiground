@@ -181,9 +181,62 @@ def _firmware(user: str) -> dict[str, Any]:
     }
 
 
+def _board_design() -> dict[str, Any]:
+    """The monitoring starter, as the board designer's model would return it."""
+    from app.custom_board.starter import monitoring_board
+
+    board = monitoring_board()
+    return {
+        "project_name": "Monitoring box",
+        "description": "Temperature, a siren relay and GSM alarms on a 24 V board.",
+        "mcu": board.mcu,
+        "width_mm": 200,
+        "height_mm": 140,
+        "blocks": [
+            {
+                "instance_id": b.instance_id,
+                "block": b.block,
+                "label": b.label or b.instance_id,
+                "parameters": [
+                    {"name": k, "value": str(v).lower()} for k, v in b.parameters.items()
+                ],
+            }
+            for b in board.blocks
+        ],
+        "terminals": [],
+        "nets": [
+            {"name": n.name, "members": [m.model_dump() for m in n.members]} for n in board.nets
+        ],
+        "assumptions": ["The supply is 24 V."],
+        "catalogue_gaps": [],
+    }
+
+
+def _order() -> dict[str, Any]:
+    """The order form as the model fills it in from a monitoring-box description."""
+    return {
+        "order": {
+            "supply_v": 24,
+            "controller": "esp32",
+            "temperature_humidity": 1,
+            "contact_inputs": 1,
+            "relays": 1,
+            "gsm": True,
+            "ambient_max_c": 60,
+            "notes": "",
+        },
+        "reasons": ["An ESP32 because the board sends alarms.", "GSM for the SMS alarms."],
+        "unsupported": [],
+    }
+
+
 def _reply(body: dict[str, Any]) -> dict[str, Any]:
     system = str(body.get("system"))
     user = _text_of(body)
+    if "board order form" in system:
+        return _order()
+    if "industrial electronics board" in system:
+        return _board_design()
     if "project assistant" in system:
         return _assistant(user)
     if "Arduino firmware" in system:

@@ -395,6 +395,7 @@ CATALOGUE: list[Item] = [
 def seed_catalogue(session: Session) -> int:
     """Idempotent: seeded entries are replaced from this file, others are left alone."""
     # Imported here because seed_electrical builds on the types defined above.
+    from app.services.hardware.seed_batteries import BATTERY_SUBCATEGORIES
     from app.services.hardware.seed_electrical import (
         ADDITIONAL_ITEMS,
         EXTRA_SPECS,
@@ -405,6 +406,7 @@ def seed_catalogue(session: Session) -> int:
         NOT_BUILDABLE,
         PIN_KINDS,
     )
+    from app.services.hardware.seed_passives import PASSIVE_SUBCATEGORIES
 
     items = [*CATALOGUE, *ADDITIONAL_ITEMS]
     seed_taxonomy(session)
@@ -420,7 +422,11 @@ def seed_catalogue(session: Session) -> int:
         component.name = item.name
         component.description = item.description
         component.verification_status = _STATUS[item.status]
-        subcategory, family, architecture = _SUBCATEGORY[item.slug]
+        subcategory, family, architecture = (
+            _SUBCATEGORY[item.slug]
+            if item.slug in _SUBCATEGORY
+            else {**BATTERY_SUBCATEGORIES, **PASSIVE_SUBCATEGORIES}[item.slug]
+        )
         component.category_id = categories[subcategory].id
         component.family = family
         component.architecture = architecture

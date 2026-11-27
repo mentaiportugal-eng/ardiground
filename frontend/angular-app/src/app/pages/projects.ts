@@ -4,9 +4,9 @@ import { Icon } from '../shared/icon';
 import { SkeletonFiles, Spinner } from '../shared/loading';
 import { Component, computed, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { Router, RouterLink } from '@angular/router';
-import { apiErrorMessage, CustomBoardApi, ProjectPage, ProjectQuery, ProjectsApi, ProjectSpec, ProjectSummary, StarterKind } from '../core/api';
-import { withMonitoringCode } from '../features/project/custom-board/custom-board-model';
+import { Router } from '@angular/router';
+import { apiErrorMessage, ProjectPage, ProjectQuery, ProjectsApi, ProjectSummary } from '../core/api';
+import { NewProjectDialog } from '../shared/new-project-dialog';
 import { ProjectCard } from '../shared/project-card';
 import { I18n, TranslatePipe } from '../core/i18n';
 
@@ -19,7 +19,7 @@ const SORTS: Record<string, Pick<ProjectQuery, 'sort' | 'order'>> = {
 
 @Component({
   selector: 'app-projects',
-  imports: [RouterLink, ProjectCard, TranslatePipe, SkeletonFiles, Spinner, Icon, ConfirmDialog],
+  imports: [ProjectCard, TranslatePipe, SkeletonFiles, Spinner, Icon, ConfirmDialog, NewProjectDialog],
   template: `
     <div class="page">
       <header class="page-head">
@@ -36,23 +36,7 @@ const SORTS: Record<string, Pick<ProjectQuery, 'sort' | 'order'>> = {
           </label>
           <button type="button" class="btn" data-testid="select-mode" [class.on]="selecting()" [disabled]="!data()?.items?.length && !selecting()"
             (click)="selecting() ? stopSelecting() : startSelecting()">{{ selecting() ? ('Done' | t) : ('Select' | t) }}</button>
-          <div class="board-menu">
-            <button type="button" class="btn" data-testid="new-custom-board" [disabled]="creatingBoard()" aria-haspopup="menu"
-              [attr.aria-expanded]="boardMenu()" (click)="boardMenu.set(!boardMenu())" (keydown.escape)="boardMenu.set(false)">
-              @if (creatingBoard()) { <app-spinner /> } @else { <app-icon name="chip" [size]="15" /> }
-              {{ 'New custom board' | t }}</button>
-            @if (boardMenu()) {
-              <div class="menu" role="menu" (keydown.escape)="boardMenu.set(false)">
-                <button type="button" role="menuitem" data-testid="new-board-industrial" (click)="newCustomBoard('industrial')">
-                  <strong>{{ 'Industrial controller' | t }}</strong>
-                  <span>{{ 'ATmega328P on 24 V, with 5 V and 3.3 V supplies and screw terminals.' | t }}</span></button>
-                <button type="button" role="menuitem" data-testid="new-board-monitoring" (click)="newCustomBoard('monitoring')">
-                  <strong>{{ 'Monitoring controller' | t }}</strong>
-                  <span>{{ 'ESP32 with sensors, alarm relays, GSM alarms and battery backup, and its code.' | t }}</span></button>
-              </div>
-            }
-          </div>
-          <a class="btn btn-primary" routerLink="/create">{{ 'New project' | t }}</a>
+          <button type="button" class="btn btn-primary" data-testid="new-project" (click)="newOpen.set(true)">{{ 'New project' | t }}</button>
         </div>
       </header>
 
@@ -78,6 +62,15 @@ const SORTS: Record<string, Pick<ProjectQuery, 'sort' | 'order'>> = {
             </span>
           }
         </div>
+      }
+      @if (menu(); as m) {
+        <div class="ctx-backdrop" (click)="menu.set(null)" (contextmenu)="$event.preventDefault(); menu.set(null)"></div>
+        <ul class="ctx" role="menu" data-testid="project-menu" [style.left.px]="m.x" [style.top.px]="m.y" (keydown.escape)="menu.set(null)">
+          <li role="none"><button type="button" role="menuitem" data-testid="menu-open" (click)="menuOpen(m.project)">{{ 'Open' | t }}</button></li>
+          <li role="none"><button type="button" role="menuitem" data-testid="menu-rename" (click)="menuRename(m.project)">{{ 'Rename' | t }}</button></li>
+          <li role="none"><button type="button" role="menuitem" data-testid="menu-select" (click)="menuSelect(m.project)">{{ 'Select' | t }}</button></li>
+          <li role="none"><button type="button" role="menuitem" class="danger" data-testid="menu-delete" (click)="menuDelete(m.project)">{{ 'Delete' | t }}</button></li>
+        </ul>
       }
       <app-confirm-dialog [open]="confirmDelete()" [danger]="true" [busy]="busy()" confirmLabel="Delete"
         [title]="chosen().length === 1 ? 'Delete {name}?' : 'Delete {count} projects?'"
@@ -114,7 +107,7 @@ const SORTS: Record<string, Pick<ProjectQuery, 'sort' | 'order'>> = {
         @if (result.items.length) {
           <div class="grid">
             @for (project of result.items; track project.id) {
-              <app-project-card [project]="project" [selectable]="selecting()" [selected]="isChosen(project.id)" (toggled)="toggle(project.id)" />
+              <app-project-card [project]="project" [selectable]="selecting()" [selected]="isChosen(project.id)" [actions]="true" (toggled)="toggle(project.id)" (menu)="showMenu(project, $event)" />
             }
           </div>
           @if (result.total > result.page_size) {
@@ -130,20 +123,22 @@ const SORTS: Record<string, Pick<ProjectQuery, 'sort' | 'order'>> = {
           <div class="empty">
             <h2>{{ 'No projects yet' | t }}</h2>
             <p>{{ 'Describe an idea to get started.' | t }}</p>
-            <a class="btn btn-primary" routerLink="/create">{{ 'New project' | t }}</a>
+            <button type="button" class="btn btn-primary" data-testid="new-project" (click)="newOpen.set(true)">{{ 'New project' | t }}</button>
           </div>
         }
       }
     </div>
+    <app-new-project-dialog [open]="newOpen()" (closed)="newOpen.set(false)" />
   `,
   styles: `
-    .board-menu { position: relative; }
-    .board-menu .menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: 320px; display: flex; flex-direction: column; gap: 2px;
-      padding: 6px; border: 1.5px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); }
-    .board-menu .menu button { display: flex; flex-direction: column; gap: 2px; padding: 9px 11px; border: 0; border-radius: calc(var(--radius) - 2px);
-      background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-    .board-menu .menu button:hover, .board-menu .menu button:focus-visible { background: var(--surface-2); outline: none; }
-    .board-menu .menu span { color: var(--text-2); font-size: 13px; }
+    .ctx-backdrop { position: fixed; inset: 0; z-index: 90; }
+    .ctx {
+      position: fixed; z-index: 91; min-width: 170px; margin: 0; padding: 4px; list-style: none;
+      background: var(--bg-2); border: 1px solid var(--border-strong); border-radius: var(--radius-lg); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+    .ctx button { display: block; width: 100%; padding: 8px 12px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+    .ctx button:hover, .ctx button:focus-visible { background: var(--surface); }
+    .ctx .danger { color: #f87171; }
     .head-actions { display: flex; flex-wrap: wrap; gap: 8px; }
     .head-actions .btn.on { border-color: var(--tangerine); color: var(--tangerine); }
     .select-bar {
@@ -171,32 +166,7 @@ export class ProjectsPage implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   protected readonly opening = signal(false);
   protected readonly openError = signal<string | null>(null);
-  protected readonly creatingBoard = signal(false);
-  protected readonly boardMenu = signal(false);
-  private readonly customBoards = inject(CustomBoardApi);
-
-  /** A new project holding a working custom board to start from, opened in the board builder.
-   * A monitoring controller comes with its code. */
-  protected async newCustomBoard(kind: StarterKind): Promise<void> {
-    this.boardMenu.set(false);
-    this.openError.set(null);
-    this.creatingBoard.set(true);
-    try {
-      const name = kind === 'monitoring' ? 'Monitoring controller' : 'Custom board';
-      const [project, board] = await Promise.all([
-        firstValueFrom(this.projects.create({ name: this.i18n.t(name), description: '', visibility: 'private' })),
-        firstValueFrom(this.customBoards.starter(kind)),
-      ]);
-      let spec: ProjectSpec = { ...project.spec, custom_board: board };
-      if (kind === 'monitoring') spec = withMonitoringCode(spec, await firstValueFrom(this.customBoards.monitoringCode(board)));
-      await firstValueFrom(this.projects.update(project.id, { expected_revision: project.revision, spec }));
-      await this.router.navigate(['/projects', project.id, 'circuit']);
-    } catch (error) {
-      this.openError.set(apiErrorMessage(error));
-    } finally {
-      this.creatingBoard.set(false);
-    }
-  }
+  protected readonly newOpen = signal(false);
 
   /** Opens a `.ardg` file as a new private project and goes to it. */
   protected openFile(input: HTMLInputElement): void {
@@ -239,6 +209,35 @@ export class ProjectsPage implements OnInit, OnDestroy {
     const items = this.data()?.items ?? [];
     return items.length > 0 && items.every((p) => this.selectedIds().has(p.id));
   });
+
+  // ---- Right click on a project: Open, Rename, Select or Delete it.
+  protected readonly menu = signal<{ project: ProjectSummary; x: number; y: number } | null>(null);
+
+  protected showMenu(project: ProjectSummary, at: { x: number; y: number }): void {
+    // Keep the menu inside the window.
+    this.menu.set({ project, x: Math.min(at.x, window.innerWidth - 190), y: Math.min(at.y, window.innerHeight - 190) });
+  }
+
+  protected menuOpen(project: ProjectSummary): void {
+    this.menu.set(null);
+    void this.router.navigate(['/projects', project.id]);
+  }
+
+  protected menuSelect(project: ProjectSummary): void {
+    this.menu.set(null);
+    this.selecting.set(true);
+    this.selectedIds.set(new Set([project.id]));
+  }
+
+  protected menuRename(project: ProjectSummary): void {
+    this.menuSelect(project);
+    this.startRename();
+  }
+
+  protected menuDelete(project: ProjectSummary): void {
+    this.menuSelect(project);
+    this.confirmDelete.set(true);
+  }
 
   protected startSelecting(): void {
     this.selecting.set(true);

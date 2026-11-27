@@ -13,7 +13,8 @@ from pydantic import BaseModel
 
 from app.custom_board.library import BlockDef, PortDef, library
 from app.custom_board.stress import Stress, part_stresses
-from app.schemas.project_spec import CustomBoard, ParameterValue
+from app.safety.verdict import SafetyReport, build_report
+from app.schemas.project_spec import BoardPart, CustomBoard, ParameterValue
 
 Severity = Literal["error", "warning", "unknown", "pass"]
 End = tuple[str, str]  # (instance_id, port)
@@ -47,6 +48,8 @@ class BoardCheck(BaseModel):
     rails: list[Rail]
     # Every rated part's stress, the part closest to failing first (app/custom_board/stress.py).
     stresses: list[Stress] = []
+    # Would building this damage real hardware? Filled from the findings above.
+    safety: SafetyReport | None = None
     ambient_max_c: float = 60.0
 
 
@@ -64,6 +67,8 @@ class _Board:
     findings: list[Finding] = field(default_factory=list)
     _ranges: dict[End, Range | None] = field(default_factory=dict)
     _demands: dict[End, Amps] = field(default_factory=dict)
+    # Library parts plugged into headers, by instance id.
+    modules: dict[str, BoardPart] = field(default_factory=dict)
 
     def add(self, severity: Severity, code: str, message: str, **where: str | None) -> None:
         self.findings.append(Finding(severity=severity, code=code, message=message, **where))
@@ -135,6 +140,15 @@ class _Board:
         loose = {p.instance_id for p in self.board.parts}
         for end in self.members.get(net, []) if net else []:
             if end[0] in loose:
+                module = self.modules.get(end[0])
+                if module is not None:
+                    # A library part plugged into a header: the supply pin draws its current.
+                    if end[1] in module.module_power_pins:
+                        if module.module_current_ma is None:
+                            unknown.append(f"{module.value}: its current isn't recorded")
+                        else:
+                            known += module.module_current_ma / 1000
+                    continue
                 # A part outside the blocks (a header, a terminal) passes on or draws a
                 # current nothing here records.
                 unknown.append(f"{end[0]} pin {end[1]}: its current isn't recorded")
@@ -164,6 +178,66 @@ class _Board:
 
 def _volts(r: Range) -> str:
     return f"{r[0]:g} V" if r[0] == r[1] else f"{r[0]:g}–{r[1]:g} V"
+
+
+def safety_of(findings: list[Finding]) -> SafetyReport:
+    """The safe-to-build verdict for a board's findings."""
+    return build_report((f.severity, f.code, f.message, f.instance_id or f.net) for f in findings)
+
+
+def _check_modules(b: _Board) -> None:
+    """Each library part's supply pins against the voltage of the net they sit on."""
+    for part in b.modules.values():
+        if len(part.module_supply_v) != 2:
+            if part.module_power_pins:
+                b.add(
+                    "unknown",
+                    "module_supply",
+                    f"{part.value}: the supply it accepts isn't recorded, so its voltage can't "
+                    "be checked.",
+                    instance_id=part.instance_id,
+                )
+            continue
+        low, high = part.module_supply_v
+        for pin in part.module_power_pins:
+            net = b.net_of.get((part.instance_id, pin))
+            sources = [s for s in b.sources_on(net) if net] if net else []
+            sources = [s for s in sources if (p := b.port(s)) and p.kind == "power_out"]
+            volts = b.output_range(sources[0]) if len(sources) == 1 else None
+            if net is None or volts is None:
+                b.add(
+                    "unknown",
+                    "module_supply",
+                    f"{part.value} ({part.instance_id}): nothing known powers pin {pin}, so its "
+                    "supply can't be checked.",
+                    instance_id=part.instance_id,
+                    net=net,
+                )
+            elif volts[1] < low or volts[0] > high:
+                b.add(
+                    "error",
+                    "module_supply_over" if volts[0] > high else "module_supply_under",
+                    f"{part.value} accepts {_volts((low, high))}, but {net} gives {_volts(volts)}.",
+                    instance_id=part.instance_id,
+                    net=net,
+                )
+            elif volts[0] < low or volts[1] > high:
+                b.add(
+                    "warning",
+                    "module_supply",
+                    f"{part.value} accepts {_volts((low, high))}, and {net} can give "
+                    f"{_volts(volts)}.",
+                    instance_id=part.instance_id,
+                    net=net,
+                )
+            else:
+                b.add(
+                    "pass",
+                    "module_supply",
+                    f"{part.value} accepts the {_volts(volts)} of {net}.",
+                    instance_id=part.instance_id,
+                    net=net,
+                )
 
 
 def check_board(board: CustomBoard) -> BoardCheck:
@@ -222,6 +296,9 @@ def check_board(board: CustomBoard) -> BoardCheck:
                 continue
             b.net_of[end] = board_net.name
             b.members.setdefault(board_net.name, []).append(end)
+
+    b.modules = {p.instance_id: p for p in board.parts if p.module}
+    _check_modules(b)
 
     for instance_id, (definition, _) in b.blocks.items():
         for port_def in definition.ports:
@@ -333,7 +410,9 @@ def check_board(board: CustomBoard) -> BoardCheck:
 
     # Parts from KiCad's library carry no datasheet limits here, so nothing about them is
     # checked. Connectors have nothing to check.
-    unchecked = [p.instance_id for p in board.parts if not p.symbol.startswith("Connector")]
+    unchecked = [
+        p.instance_id for p in board.parts if not p.symbol.startswith("Connector") and not p.module
+    ]
     if unchecked:
         b.add(
             "unknown",
@@ -359,6 +438,7 @@ def check_board(board: CustomBoard) -> BoardCheck:
     ok = not any(f.severity == "error" for f in b.findings)
     return BoardCheck(
         ok=ok,
+        safety=safety_of(b.findings),
         findings=b.findings,
         rails=rails,
         stresses=stresses,

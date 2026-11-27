@@ -16,6 +16,17 @@ that meet the functional requirements, and consider signal pins, voltage compati
 communication buses. Give a quantity, a short `purpose`, and a `reason` a beginner can follow \
 for each part.
 
+If the project must run away from a wall supply (portable, battery powered, outdoors, \
+wearable), include a power source from the catalogue's `power` parts and say in `purpose` \
+what it powers. Match voltages with the catalogue data: a bare 3.7 V LiPo or Li-ion cell \
+cannot power a 5 V board, so pair it with the charger and boost module; a battery wired to \
+the board's VIN pin must stay inside the range that pin accepts. A battery holder or a bare \
+cell does not include the cells or the protection circuit unless the catalogue says so. If the \
+person wants to try the circuit at several voltages, use the adjustable power source.
+
+Every LED needs its own resistor in series: include one generic resistor for each LED. The \
+person sets its value afterwards, and the circuit checks the LED's current against it.
+
 If a requirement has no suitable part in the catalogue, do not substitute something unsuitable \
 or invent a part. Describe the need in `catalogue_gaps`. Base every claim on the catalogue data, \
 and record what you assumed in `assumptions`.

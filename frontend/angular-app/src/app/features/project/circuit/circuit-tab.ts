@@ -1,9 +1,13 @@
+import { SonarControl } from '../simulator/sonar-control';
+import { FaultPanel } from '../simulator/fault-panel';
+import { FirmwareProblemPanel } from '../firmware-problem';
+import { PartValue } from '../part-value';
 import { comboOf, ShortcutId, Shortcuts, typingIn } from '../../../core/shortcuts';
 import { Spinner } from '../../../shared/loading';
 import { RouterLink } from '@angular/router';
 import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, HostListener, inject, OnDestroy, signal, untracked, viewChild } from '@angular/core';
 import { apiErrorMessage, ComponentDetail, ComponentSummary, Connection, CustomBoardApi, HardwareApi, ProjectSpec, Severity, StarterKind } from '../../../core/api';
-import { withMonitoringCode } from '../custom-board/custom-board-model';
+import { EMPTY_BOARD, withMonitoringCode } from '../custom-board/custom-board-model';
 import { firstValueFrom } from 'rxjs';
 import { LayoutState } from '../../../core/layout-state';
 import { Icon, IconName } from '../../../shared/icon';
@@ -30,6 +34,7 @@ import {
   SimLink,
   simulationLinks,
   unitKey,
+  WIRE_COLORS,
 } from './circuit-model';
 import { PartArt } from './part-art';
 import { TranslatePipe } from '../../../core/i18n';
@@ -86,7 +91,7 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
 
 @Component({
   selector: 'app-circuit-tab',
-  imports: [CircuitCanvas, Circuit3D, Icon, PartArt, RouterLink, TranslatePipe, Spinner],
+  imports: [CircuitCanvas, Circuit3D, Icon, PartArt, RouterLink, TranslatePipe, Spinner, SonarControl, FirmwareProblemPanel, PartValue, FaultPanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="layout enter" [class.side-open]="sideOpen() && !locked()" [class.max]="layout.focus()">
@@ -128,6 +133,20 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
           }
           <button type="button" class="tool" data-testid="maximize" [title]="keys.hint((layout.focus() ? 'Restore' : 'Maximize') | t, 'circuit.maximize')" [attr.aria-label]="layout.focus() ? ('Restore' | t) : ('Maximize' | t)" [attr.aria-pressed]="layout.focus()" (click)="layout.focus.set(!layout.focus())"><app-icon [name]="layout.focus() ? 'minimize' : 'maximize'" [size]="20" /><span>{{ layout.focus() ? ('Restore' | t) : ('Maximize' | t) }}</span></button>
         </div>
+
+        @if (tool() === 'wire' && store.isOwner() && !locked()) {
+          <div class="wire-colors" role="radiogroup" [attr.aria-label]="'Wire colour' | t" data-testid="wire-colors">
+            <span class="label">{{ 'Wire colour' | t }}</span>
+            @for (c of wireColors; track c.hex) {
+              <button type="button" role="radio" class="dot" [class.on]="wireColor() === c.hex" [attr.aria-checked]="wireColor() === c.hex"
+                [attr.aria-label]="c.name | t" [title]="c.name | t" [style.background]="c.hex" (click)="wireColor.set(c.hex)"></button>
+            }
+            <label class="dot custom" [class.on]="isCustom()" [title]="'Another colour' | t">
+              <input type="color" [attr.aria-label]="'Another colour' | t" [value]="wireColor() ?? '#ffffff'" (input)="wireColor.set($any($event.target).value)" />
+            </label>
+            @if (!wireColor()) { <span class="small need" role="status">{{ 'Choose a colour, then draw the wire.' | t }}</span> }
+          </div>
+        }
 
         <div class="stage" [class.dropping]="dropping()" data-testid="circuit-stage" (dragover)="dragOver($event)" (dragleave)="dragLeave($event)" (drop)="drop($event)">
           <div class="float" [class.over-3d]="show3d()">
@@ -181,6 +200,8 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
                     <app-icon name="chip" [size]="15" /> {{ 'Design a custom board' | t }}</button>
                   <button class="btn" type="button" data-testid="start-monitoring-board" [disabled]="startingCustom()" (click)="startCustomBoard('monitoring')">
                     <app-icon name="chip" [size]="15" /> {{ 'Monitoring controller (ESP32)' | t }}</button>
+                  <button class="btn" type="button" data-testid="start-blank-board" [disabled]="startingCustom()" (click)="startBlankBoard()">
+                    <app-icon name="chip" [size]="15" /> {{ 'Empty PCB' | t }}</button>
                 </div>
                 @if (customError(); as e) { <p class="small">{{ e | t }}</p> }
               }
@@ -200,6 +221,7 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
                     [value]="p.label" (change)="rename(p, $any($event.target).value)" (keydown.enter)="$any($event.target).blur()" />
                 </label>
               }
+              @if (p.instanceId && store.isOwner() && !locked()) { <app-part-value [instanceId]="p.instanceId" /> }
               <dl>
                 <dt>{{ 'Maker' | t }}</dt><dd>{{ p.maker | t }}</dd>
                 <dt>{{ 'Model' | t }}</dt><dd class="mono">{{ p.model | t }}</dd>
@@ -230,7 +252,17 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
                 <dt>{{ 'To' | t }}</dt><dd class="mono">{{ w.target | t }}</dd>
                 <dt>{{ 'Type' | t }}</dt><dd>{{ w.type | t }}</dd>
                 <dt>{{ 'Voltage' | t }}</dt><dd class="mono">{{ w.voltage | t }}</dd>
-                <dt>{{ 'Colour' | t }}</dt><dd><span class="swatch" [style.background]="w.color"></span> {{ 'a drawing convention' | t }}</dd>
+                <dt>{{ 'Colour' | t }}</dt>
+                <dd class="colour-edit">
+                  @if (store.isOwner() && !locked()) {
+                    @for (c of wireColors; track c.hex) {
+                      <button type="button" class="dot small-dot" [class.on]="w.color === c.hex" [attr.aria-label]="('Make this wire ' | t) + (c.name | t)"
+                        [title]="c.name | t" [style.background]="c.hex" (click)="recolour(w.index, c.hex)"></button>
+                    }
+                  } @else {
+                    <span class="swatch" [style.background]="w.color"></span>
+                  }
+                </dd>
               </dl>
               @for (c of w.constraints; track c) { <p class="small constraint">{{ c | t }}</p> }
               @if (w.message) { <p class="small faint">{{ w.message | t }}</p> }
@@ -239,7 +271,8 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
         </div>
 
         @if (sim.panelOpen()) {
-        <footer class="sim" data-testid="circuit-sim">
+        <app-firmware-problem class="fw-slot" />
+        <footer class="sim" [class.with-sonar]="sim.sonars().length > 0" data-testid="circuit-sim">
           <section class="card sim-pins">
             <h2>{{ 'Pins' | t }}</h2>
             <ul tabindex="0" role="group" [attr.aria-label]="'Pin states' | t">
@@ -255,6 +288,18 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
               }
             </ul>
           </section>
+          @if (sim.sonars().length) {
+            <section class="card sim-sonar">
+              <h2>{{ 'Proximity sensor' | t }}</h2>
+              <app-sonar-control />
+            </section>
+          }
+          @if (sim.rows().length) {
+            <section class="card sim-faults">
+              <h2>{{ 'Try a fault' | t }}</h2>
+              <app-fault-panel />
+            </section>
+          }
           <section class="card sim-log">
             <h2>
               {{ 'Circuit log' | t }}
@@ -429,7 +474,7 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
             } @empty { <p class="small faint">{{ 'No wires yet. Use the Wire tool, or add one below.' | t }}</p> }
           </div>
           @if (store.isOwner() && partPinOptions().length) {
-            <form class="new" (submit)="addRow($event, partPin.value, boardPin.value); partPin.value = ''">
+            <form class="new" (submit)="addRow($event, partPin.value, boardPin.value) && (partPin.value = '')">
               <span class="label">{{ 'Add a connection' | t }}</span>
               <select #partPin [attr.aria-label]="'Component pin' | t" data-testid="new-part-pin">
                 <option value="">{{ 'Component pin…' | t }}</option>
@@ -437,6 +482,10 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
               </select>
               <select #boardPin [attr.aria-label]="'Board pin' | t" data-testid="new-board-pin">
                 @for (pin of boardPins(); track pin.name) { <option [value]="pin.name">{{ pin.name | t }}</option> }
+              </select>
+              <select #colour [attr.aria-label]="'Wire colour' | t" data-testid="new-wire-colour" (change)="wireColor.set(colour.value || null)">
+                <option value="">{{ 'Wire colour…' | t }}</option>
+                @for (c of wireColors; track c.hex) { <option [value]="c.hex" [selected]="wireColor() === c.hex">{{ c.name | t }}</option> }
               </select>
               <button type="submit" class="btn" data-testid="new-connection">{{ 'Connect' | t }}</button>
             </form>
@@ -458,7 +507,15 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
     .reopen span { writing-mode: vertical-rl; transform: rotate(180deg); }
     .reopen:hover { padding-right: 10px; background: var(--tangerine); color: var(--ink); }
     .reopen:focus-visible { outline: 2px solid var(--sunflower); outline-offset: 2px; }
-    .center { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; padding: 8px 8px 8px 10px; }
+    .center { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; padding: 8px 8px 8px 10px; container: circ / inline-size; }
+    .wire-colors { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; padding: 5px 10px; border: 1.5px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-2); }
+    .dot { position: relative; display: inline-block; flex: none; width: 22px; height: 22px; padding: 0; border: 2px solid var(--border-strong); border-radius: 50%; cursor: pointer; }
+    .dot.small-dot { width: 16px; height: 16px; margin-right: 3px; }
+    .dot.on { border-color: var(--text); box-shadow: 0 0 0 2px var(--accent); }
+    .dot.custom { overflow: hidden; background: conic-gradient(#d62828, #fcbf49, #22c55e, #38bdf8, #a78bfa, #d62828); }
+    .dot.custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+    .wire-colors .need { color: var(--sunflower); }
+    .colour-edit { display: flex; flex-wrap: wrap; align-items: center; }
     .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 1px; padding: 3px 8px; border: 1.5px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-2); }
     .tool { display: flex; flex-direction: column; align-items: center; gap: 0; min-width: 44px; padding: 3px 4px; border: 1.5px solid transparent; border-radius: var(--radius); background: none; color: var(--text-2); font: 12.5px var(--hand); cursor: pointer; transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease); }
     .tool:hover:not(:disabled) { background: var(--surface); color: var(--text); }
@@ -508,8 +565,12 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
     .constraint { margin-top: 4px; color: var(--sunflower); }
     .details { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 2fr); gap: 8px; }
     .sim { display: grid; flex: none; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: 8px; height: 190px; }
-    .sim .card { display: flex; flex-direction: column; min-height: 0; }
-    .sim h2 { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+    .fw-slot { display: block; flex: none; margin-top: 8px; }
+    .sim .card { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+    .sim.with-sonar { grid-template-columns: minmax(200px, 260px) minmax(260px, 340px) minmax(0, 1fr); height: 250px; }
+    .sim-sonar, .sim-faults { overflow-y: auto; }
+    .sim h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; }
+    .sim h2 .btn, .sim h2 .badge { white-space: nowrap; }
     .sim-pins ul { display: flex; flex: 1; flex-direction: column; gap: 4px; min-height: 0; margin: 4px 0 0; padding: 0; overflow-y: auto; list-style: none; }
     .sim-pins li { display: flex; align-items: center; gap: 7px; min-height: 22px; }
     .sim-pins .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -599,12 +660,21 @@ const STATUS_TEXT = { valid: 'Valid', warning: 'Warning', error: 'Error', requir
       .layout:not(.side-open) .side { display: none; }
     }
     @media (max-width: 1180px) {
-      .layout { position: relative; grid-template-columns: minmax(0, 1fr); }
+      .layout { position: relative; overflow-x: clip; grid-template-columns: minmax(0, 1fr); }
       .side { position: absolute; top: 0; right: 0; bottom: 0; z-index: 10; width: min(310px, 86vw); visibility: hidden; transform: translateX(100%); transition: transform var(--medium) var(--ease), visibility var(--medium); }
       .side-open .side { visibility: visible; transform: none; }
     }
+    /* The room the circuit has, not the window: the library panel and the main menu take some. */
+    @container circ (max-width: 1000px) {
+      .sim, .sim.with-sonar { grid-template-columns: repeat(2, minmax(0, 1fr)); height: auto; }
+      .sim .card { max-height: 230px; }
+      .sim-log { grid-column: 1 / -1; }
+    }
+    @container circ (max-width: 600px) {
+      .sim, .sim.with-sonar { grid-template-columns: minmax(0, 1fr); }
+    }
     @media (max-width: 860px) {
-      .sim { grid-template-columns: minmax(0, 1fr); height: auto; }
+      .sim, .sim.with-sonar { grid-template-columns: minmax(0, 1fr); height: auto; }
       .sim .card { max-height: 200px; }
       .details { grid-template-columns: minmax(0, 1fr); }
       .tool span { display: none; }
@@ -632,12 +702,17 @@ export class CircuitTab implements OnDestroy {
   });
 
   /** A working board to start from; a monitoring controller comes with its code. */
+  /** An empty board of the person's own, to fill from the block and part libraries. */
+  protected startBlankBoard(): void {
+    this.store.patchSpec((spec) => ({ ...spec, custom_board: EMPTY_BOARD }));
+  }
+
   protected async startCustomBoard(kind: StarterKind): Promise<void> {
     this.startingCustom.set(true);
     this.customError.set(null);
     try {
       const board = await firstValueFrom(this.customBoards.starter(kind));
-      const made = kind === 'monitoring' ? await firstValueFrom(this.customBoards.monitoringCode(board)) : null;
+      const made = kind !== 'industrial' ? await firstValueFrom(this.customBoards.monitoringCode(board)) : null;
       this.store.patchSpec((spec) => {
         const next = { ...spec, custom_board: board };
         return made ? withMonitoringCode(next, made) : next;
@@ -707,6 +782,10 @@ export class CircuitTab implements OnDestroy {
   protected readonly dropping = signal(false);
   protected readonly sideTab = signal<'library' | 'connections'>('library');
   protected readonly notice = signal<string | null>(null);
+  protected readonly wireColors = WIRE_COLORS;
+  /** The colour new wires get. Nothing is chosen at first: the person picks it before drawing. */
+  protected readonly wireColor = signal<string | null>(null);
+  protected readonly isCustom = computed(() => !!this.wireColor() && !WIRE_COLORS.some((c) => c.hex === this.wireColor()));
   protected readonly past = signal<Snapshot[]>([]);
   protected readonly future = signal<Snapshot[]>([]);
   protected readonly openGroup = signal<string | null>(null);
@@ -933,6 +1012,7 @@ export class CircuitTab implements OnDestroy {
     if (!c || !row) return null;
     const checks = this.report()?.checks.filter((check) => check.connection === selection.index) ?? [];
     return {
+      index: selection.index,
       signal: row.signal,
       source: this.endLabel(c.source),
       target: this.endLabel(c.target),
@@ -1017,6 +1097,12 @@ export class CircuitTab implements OnDestroy {
   });
 
   constructor() {
+    // On a narrow screen the library covers the simulation: it makes way when the simulation opens.
+    effect(() => {
+      if (this.sim.panelOpen() && typeof matchMedia !== 'undefined' && matchMedia('(max-width: 1180px)').matches) {
+        untracked(() => this.sideOpen.set(false));
+      }
+    });
     // Search the rest of the catalogue as the library's search and category change.
     let searchTimer: ReturnType<typeof setTimeout> | undefined;
     effect((onCleanup) => {
@@ -1339,24 +1425,41 @@ export class CircuitTab implements OnDestroy {
     );
   }
 
-  protected connect(a: PinEnd, b: PinEnd): void {
-    const made = makeConnection(a, b);
-    if (typeof made === 'string') {
-      this.notice.set(made);
-      return;
+  /** Adds the wire; false, with the reason shown, when it can't be. */
+  protected connect(a: PinEnd, b: PinEnd): boolean {
+    const color = this.wireColor();
+    if (!color) {
+      this.notice.set('Choose a wire colour first.');
+      return false;
     }
+    const built = makeConnection(a, b);
+    if (typeof built === 'string') {
+      this.notice.set(built);
+      return false;
+    }
+    const made = { ...built, wire_color: color };
     if (hasConnection(this.store.connections(), made)) {
       this.notice.set('Those two pins are already wired together.');
-      return;
+      return false;
     }
     this.record(() => this.store.patchSpec((spec) => ({ ...spec, connections: [...(spec.connections ?? []), made] })));
+    return true;
   }
 
-  protected addRow(event: Event, partValue: string, boardPin: string): void {
+  protected addRow(event: Event, partValue: string, boardPin: string): boolean {
     event.preventDefault();
-    if (!partValue || !boardPin) return;
+    if (!partValue || !boardPin) return false;
     const [key, pin] = partValue.split('|');
-    this.connect({ key, pin }, { key: unitKey(BOARD_ID, 0), pin: boardPin });
+    return this.connect({ key, pin }, { key: unitKey(BOARD_ID, 0), pin: boardPin });
+  }
+
+  protected recolour(index: number, color: string): void {
+    this.record(() =>
+      this.store.patchSpec((spec) => ({
+        ...spec,
+        connections: (spec.connections ?? []).map((c, i) => (i === index ? { ...c, wire_color: color } : c)),
+      })),
+    );
   }
 
   protected deleteWire(index: number): void {

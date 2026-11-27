@@ -20,6 +20,8 @@ export type WorkerCommand =
   | { type: 'start'; wasm: ArrayBuffer; inputs: Record<number, boolean>; screens: ScreenConfig[] }
   | { type: 'input'; pin: number; high: boolean }
   | { type: 'serial'; text: string }
+  /** An ultrasonic module on these GPIOs; `cm` is the object's distance, null for none. */
+  | { type: 'ultrasonic'; trig: number; echo: number; cm: number | null }
   | { type: 'pause' }
   | { type: 'resume' };
 

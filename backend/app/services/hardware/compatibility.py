@@ -4,7 +4,7 @@ A check reports `unknown` when the catalogue lacks the data to decide; it never 
 """
 
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from typing import Any, Literal
 
@@ -95,11 +95,48 @@ class PartFacts:
     def has(self, *keys: str) -> bool:
         return any(key in self.specs for key in keys)
 
+    def settable(self) -> tuple[str, Decimal, Decimal, Decimal] | None:
+        """For a part whose value the person sets: the spec it sets, its range, its default."""
+        fact = self.specs.get("settable")
+        default = self.specs.get("default_value")
+        if fact is None or fact.low is None or fact.high is None or default is None:
+            return None
+        if default.low is None:
+            return None
+        return fact.value, fact.low, fact.high, default.low
+
 
 @dataclass(frozen=True)
 class SelectedPart:
     facts: PartFacts
     quantity: int
+
+
+def with_value(part: PartFacts, value: float | None) -> PartFacts:
+    """The part as this project sets it: its settable spec (a resistance, a source's voltage)
+    takes the person's value, or the default, as a single fixed number."""
+    settable = part.settable()
+    if settable is None:
+        return part
+    key, _, _, default = settable
+    chosen = default if value is None else Decimal(str(value))
+    text = f"{chosen.normalize():f}"
+    return replace(part, specs={**part.specs, key: SpecFact(text, chosen, chosen)})
+
+
+def value_problem(part: PartFacts, value: float | None) -> str | None:
+    """Why a value the person set is outside what the part allows, or None."""
+    settable = part.settable()
+    if settable is None or value is None:
+        return None
+    _, low, high, _ = settable
+    chosen = Decimal(str(value))
+    if low <= chosen <= high:
+        return None
+    return (
+        f"{part.name} can be set from {low.normalize():f} to {high.normalize():f}, "
+        f"not {chosen.normalize():f}."
+    )
 
 
 def facts_from_component(component: Component) -> PartFacts:
@@ -139,6 +176,12 @@ def load_project_facts(db: Session, spec: Any) -> dict[str, PartFacts]:
     if spec.board is not None:
         used.add(spec.board.slug)
     used |= {b.slug for b in getattr(spec, "boards", [])}
+    # A custom board is tested as the development board its controller stands in for.
+    from app.custom_board.modules import equivalent_slug  # noqa: PLC0415
+
+    stand_in = equivalent_slug(getattr(spec, "custom_board", None))
+    if stand_in is not None:
+        used.add(stand_in)
     return {**load_catalogue_facts(db), **load_catalogue_facts(db, used)}
 
 
@@ -283,6 +326,7 @@ def _check_power_and_levels(
 ) -> None:
     logic = board.low("logic_voltage")
     rails = _rails(board)
+    has_resistor = any(p.facts.has("resistance") for p in parts)
     for selected in parts:
         part = selected.facts
         supply = part.bounds("vcc")
@@ -334,7 +378,7 @@ def _check_power_and_levels(
                     f"but {board.name} uses {_fmt(logic)} V logic.",
                     [part.slug],
                 )
-        _check_led(board, part, logic, checks)
+        _check_led(board, part, logic, checks, has_resistor)
 
 
 def _logic_accepts(part: PartFacts, logic: Decimal) -> bool:
@@ -342,7 +386,15 @@ def _logic_accepts(part: PartFacts, logic: Decimal) -> bool:
     return levels is not None and levels[0] <= logic <= levels[1]
 
 
-def _check_led(board: PartFacts, part: PartFacts, logic: Decimal | None, checks: _Checks) -> None:
+def _check_led(
+    board: PartFacts,
+    part: PartFacts,
+    logic: Decimal | None,
+    checks: _Checks,
+    has_resistor: bool,
+) -> None:
+    if has_resistor:
+        return  # the circuit check reads the resistor's value against the LED's current
     forward = part.low("forward_voltage")
     current = part.low("current")
     if forward is None or current is None:
@@ -355,7 +407,7 @@ def _check_led(board: PartFacts, part: PartFacts, logic: Decimal | None, checks:
     checks.add(
         "series_resistor",
         "warning",
-        f"{part.name} needs a series resistor, which the catalogue does not list yet.{hint}",
+        f"{part.name} needs a series resistor.{hint}",
         [part.slug],
     )
     pin_limit = board.low("ioh")
@@ -375,7 +427,7 @@ def _check_totals(board: PartFacts, parts: Sequence[SelectedPart], checks: _Chec
         current = part.facts.low("current")
         if current is not None:
             known += current * part.quantity
-        elif part.facts.category != "input":
+        elif part.facts.category not in ("input", "passive") and part.facts.low("vout") is None:
             unknown.append(part.facts.slug)
     detail = f"Recorded components draw about {_fmt(known)} mA."
     if unknown:

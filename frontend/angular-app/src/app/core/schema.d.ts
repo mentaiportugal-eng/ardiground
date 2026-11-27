@@ -58,6 +58,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/evaluations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Evaluation
+         * @description Sets up a company's evaluation and returns the join link to send its first person.
+         */
+        post: operations["create_evaluation_api_v1_admin_evaluations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/organizations": {
         parameters: {
             query?: never;
@@ -91,6 +111,43 @@ export interface paths {
         head?: never;
         /** Update Organization */
         patch: operations["update_organization_api_v1_admin_organizations__organization_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/admin/organizations/{organization_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Organization Events
+         * @description The organization's activity log: projects, members, downloads and trial limits.
+         */
+        get: operations["organization_events_api_v1_admin_organizations__organization_id__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/organizations/{organization_id}/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Invite */
+        post: operations["create_invite_api_v1_admin_organizations__organization_id__invites_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/admin/overview": {
@@ -469,8 +526,52 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Check */
+        /**
+         * Check
+         * @description The board's checks, with the electrical checks of the library parts plugged into it: their
+         *     supply and current on the rails, and their signal levels against the controller.
+         */
         post: operations["check_api_v1_custom_board_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/custom-board/design": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Design
+         * @description Designs a board from a description, out of the reviewed blocks, and checks it.
+         */
+        post: operations["design_api_v1_custom_board_design_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/custom-board/design/fill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fill Design Order
+         * @description Fills in the board order form from a description, for the person to check.
+         */
+        post: operations["fill_design_order_api_v1_custom_board_design_fill_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -509,7 +610,8 @@ export interface paths {
         put?: never;
         /**
          * Kicad
-         * @description The board as a KiCad project ZIP. Refused while the checks report errors.
+         * @description The board as a KiCad project ZIP. Refused while the checks report errors, unless
+         *     `draft` is set: then it comes with a DRAFT-ERRORS.txt listing them.
          */
         post: operations["kicad_api_v1_custom_board_kicad_post"];
         delete?: never;
@@ -592,6 +694,47 @@ export interface paths {
         get: operations["search_symbols_api_v1_custom_board_library_symbols_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/custom-board/modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Plug In Module
+         * @description Plugs a part from the components library into the board: a pin header on the PCB, its
+         *     ground and supply on the board's rails, its signals on free controller pins.
+         */
+        post: operations["plug_in_module_api_v1_custom_board_modules_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/custom-board/modules/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unplug Module
+         * @description The board without one module: its header and its pins in every net.
+         */
+        post: operations["unplug_module_api_v1_custom_board_modules_remove_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -688,8 +831,9 @@ export interface paths {
         };
         /**
          * Starter
-         * @description A working board to start from: an industrial controller (ATmega328P, 24 V), or a
-         *     monitoring and alarm controller (ESP32, battery backup, sensors, relays, GSM).
+         * @description A working board to start from: an industrial controller (ATmega328P, 24 V), a
+         *     monitoring and alarm controller (ESP32, battery backup, sensors, relays, GSM), or MAXBOX
+         *     (Afrizona's ESP32 monitoring box, from its documentation).
          */
         get: operations["starter_api_v1_custom_board_starter_get"];
         put?: never;
@@ -1068,6 +1212,26 @@ export interface paths {
         patch: operations["update_organization_api_v1_organization_patch"];
         trace?: never;
     };
+    "/api/v1/organization/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Activity
+         * @description What members did in the organization, newest first. Owners and admins only.
+         */
+        get: operations["activity_api_v1_organization_audit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organization/invites": {
         parameters: {
             query?: never;
@@ -1187,6 +1351,26 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organization/security": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Security
+         * @description Owners and admins switch public sharing and AI help on or off for every member.
+         */
+        patch: operations["update_security_api_v1_organization_security_patch"];
         trace?: never;
     };
     "/api/v1/organizations": {
@@ -1775,6 +1959,16 @@ export interface components {
         /** AccountOrganization */
         AccountOrganization: {
             /**
+             * Allow Ai
+             * @default true
+             */
+            allow_ai: boolean;
+            /**
+             * Allow Public Sharing
+             * @default true
+             */
+            allow_public_sharing: boolean;
+            /**
              * Id
              * Format: uuid
              */
@@ -1789,10 +1983,22 @@ export interface components {
         };
         /** AccountOut */
         AccountOut: {
+            /**
+             * Access
+             * @default ok
+             * @enum {string}
+             */
+            access: "ok" | "trial_ended" | "invite_only";
+            /**
+             * Individual Access
+             * @default true
+             */
+            individual_access: boolean;
             /** Needs Choice */
             needs_choice: boolean;
             organization: components["schemas"]["AccountOrganization"] | null;
             plan: components["schemas"]["AccountPlan"];
+            trial?: components["schemas"]["AccountTrial"] | null;
             /**
              * Type
              * @enum {string}
@@ -1805,6 +2011,25 @@ export interface components {
             code: string;
             /** Name */
             name: string;
+        };
+        /**
+         * AccountTrial
+         * @description An organization's evaluation: until when, and what it allows (services/trials.py).
+         */
+        AccountTrial: {
+            /** Ai Daily Tokens */
+            ai_daily_tokens: number | null;
+            /** Daily Lookups */
+            daily_lookups: number;
+            /** Downloads */
+            downloads: boolean;
+            /** Ended */
+            ended: boolean;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
         };
         /** AdminActionOut */
         AdminActionOut: {
@@ -1844,6 +2069,61 @@ export interface components {
             /** Total */
             total: number;
         };
+        /**
+         * AdminEvaluationCreate
+         * @description A company's evaluation: an organization on trial, and a join link for its first person.
+         */
+        AdminEvaluationCreate: {
+            /** Country */
+            country?: string | null;
+            /**
+             * Invite Role
+             * @default admin
+             * @enum {string}
+             */
+            invite_role: "admin" | "member";
+            /** Name */
+            name: string;
+            /**
+             * Plan Code
+             * @default team
+             */
+            plan_code: string;
+            /** Size */
+            size?: ("1-10" | "11-50" | "51-200" | "201-1000" | "1000+") | null;
+            trial: components["schemas"]["TrialSettings"];
+            /** Website */
+            website?: string | null;
+        };
+        /** AdminEvaluationCreated */
+        AdminEvaluationCreated: {
+            invite: components["schemas"]["AdminInviteCreated"];
+            organization: components["schemas"]["AdminOrganizationDetail"];
+        };
+        /** AdminInviteCreate */
+        AdminInviteCreate: {
+            /**
+             * Role
+             * @default member
+             * @enum {string}
+             */
+            role: "admin" | "member";
+        };
+        /** AdminInviteCreated */
+        AdminInviteCreated: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "admin" | "member";
+            /** Url */
+            url: string;
+        };
         /** AdminOrganization */
         AdminOrganization: {
             /** Country */
@@ -1877,6 +2157,7 @@ export interface components {
             plan_name: string;
             /** Size */
             size: string | null;
+            trial?: components["schemas"]["AccountTrial"] | null;
             /** Website */
             website: string | null;
         };
@@ -1915,18 +2196,70 @@ export interface components {
             plan_name: string;
             /** Size */
             size: string | null;
+            trial?: components["schemas"]["AccountTrial"] | null;
             /** Website */
             website: string | null;
         };
+        /** AdminOrganizationEvent */
+        AdminOrganizationEvent: {
+            /** Action */
+            action: string;
+            /** Actor Username */
+            actor_username: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Detail */
+            detail: {
+                [key: string]: unknown;
+            };
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Target Label */
+            target_label: string;
+            /** Target Type */
+            target_type: string;
+        };
+        /** AdminOrganizationEventPage */
+        AdminOrganizationEventPage: {
+            /** Items */
+            items: components["schemas"]["AdminOrganizationEvent"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+        };
         /** AdminOrganizationMember */
         AdminOrganizationMember: {
+            /**
+             * Ai Tokens 24H
+             * @default 0
+             */
+            ai_tokens_24h: number;
             /** Display Name */
             display_name: string | null;
+            /**
+             * Downloads Today
+             * @default 0
+             */
+            downloads_today: number;
             /**
              * Joined At
              * Format: date-time
              */
             joined_at: string;
+            /**
+             * Lookups Today
+             * @default 0
+             */
+            lookups_today: number;
             /** Role */
             role: string;
             /**
@@ -1953,6 +2286,7 @@ export interface components {
             custom_limits?: components["schemas"]["CustomLimits"] | null;
             /** Plan Code */
             plan_code?: string | null;
+            trial?: components["schemas"]["TrialSettings"] | null;
         };
         /** AdminOverview */
         AdminOverview: {
@@ -2341,11 +2675,43 @@ export interface components {
             ok: boolean;
             /** Rails */
             rails: components["schemas"]["Rail"][];
+            safety?: components["schemas"]["SafetyReport"] | null;
             /**
              * Stresses
              * @default []
              */
             stresses: components["schemas"]["Stress"][];
+        };
+        /**
+         * BoardDesignOut
+         * @description A board the model composed from the block library, with what the checks say about it.
+         */
+        BoardDesignOut: {
+            /** Assumptions */
+            assumptions: string[];
+            /** Attempts */
+            attempts: number;
+            board: components["schemas"]["CustomBoard"];
+            /** Catalogue Gaps */
+            catalogue_gaps: string[];
+            check: components["schemas"]["BoardCheck"];
+            /** Description */
+            description: string;
+            /** Errors */
+            errors: string[];
+            /** Name */
+            name: string;
+        };
+        /** BoardDesignRequest */
+        BoardDesignRequest: {
+            /** Feedback */
+            feedback?: string | null;
+            order?: components["schemas"]["BoardOrder"] | null;
+            /**
+             * Prompt
+             * @default
+             */
+            prompt: string;
         };
         /**
          * BoardMechanical
@@ -2383,6 +2749,110 @@ export interface components {
             instance_id: string;
             /** Port */
             port: string;
+        };
+        /**
+         * BoardOrder
+         * @description What the board must have. Counts are how many of each input or output.
+         */
+        BoardOrder: {
+            /**
+             * Ac Current
+             * @default 0
+             */
+            ac_current: number;
+            /**
+             * Ambient Max C
+             * @default 60
+             * @enum {integer}
+             */
+            ambient_max_c: 40 | 60 | 85;
+            /**
+             * Battery Backup
+             * @default false
+             */
+            battery_backup: boolean;
+            /**
+             * Contact Inputs
+             * @default 0
+             */
+            contact_inputs: number;
+            /**
+             * Controller
+             * @default auto
+             * @enum {string}
+             */
+            controller: "auto" | "esp32" | "atmega328p";
+            /**
+             * Copper Layers
+             * @default 2
+             * @enum {integer}
+             */
+            copper_layers: 2 | 4;
+            /**
+             * Ethernet
+             * @default false
+             */
+            ethernet: boolean;
+            /**
+             * Gas Smoke
+             * @default 0
+             */
+            gas_smoke: number;
+            /**
+             * Gsm
+             * @default false
+             */
+            gsm: boolean;
+            /** Height Mm */
+            height_mm?: number | null;
+            /**
+             * I2C Header
+             * @default false
+             */
+            i2c_header: boolean;
+            /**
+             * Indicator Leds
+             * @default 0
+             */
+            indicator_leds: number;
+            /**
+             * Mounting Hole Mm
+             * @default 3.2
+             */
+            mounting_hole_mm: number | null;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /**
+             * Relays
+             * @default 0
+             */
+            relays: number;
+            /**
+             * Supply V
+             * @default 24
+             * @enum {integer}
+             */
+            supply_v: 12 | 24;
+            /**
+             * Temperature Humidity
+             * @default 0
+             */
+            temperature_humidity: number;
+            /**
+             * Ultrasonic Level
+             * @default 0
+             */
+            ultrasonic_level: number;
+            /** Width Mm */
+            width_mm?: number | null;
+            /**
+             * Wifi
+             * @default false
+             */
+            wifi: boolean;
         };
         /**
          * BoardOutline
@@ -2438,6 +2908,16 @@ export interface components {
             footprint: string;
             /** Instance Id */
             instance_id: string;
+            /** Module */
+            module?: string | null;
+            /** Module Current Ma */
+            module_current_ma?: number | null;
+            /** Module Pins */
+            module_pins?: string[];
+            /** Module Power Pins */
+            module_power_pins?: string[];
+            /** Module Supply V */
+            module_supply_v?: number[];
             /** Mpn */
             mpn?: string | null;
             /** Purpose */
@@ -2973,6 +3453,8 @@ export interface components {
             quantity: number;
             /** Slug */
             slug: string;
+            /** Value */
+            value?: number | null;
         };
         /**
          * ComponentOverride
@@ -3387,6 +3869,31 @@ export interface components {
             /** Width Mm */
             width_mm: number;
         };
+        /** EventOut */
+        EventOut: {
+            /** Action */
+            action: string;
+            /** Actor Username */
+            actor_username: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Detail */
+            detail: {
+                [key: string]: unknown;
+            };
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Target Label */
+            target_label: string;
+            /** Target Type */
+            target_type: string;
+        };
         /** ExampleOut */
         ExampleOut: {
             /** Blurb */
@@ -3451,6 +3958,28 @@ export interface components {
             before: string | null;
             /** Path */
             path: string;
+        };
+        /** FillRequest */
+        FillRequest: {
+            /** Description */
+            description: string;
+        };
+        /**
+         * FilledOrder
+         * @description The order form as the AI fills it in from a description.
+         */
+        FilledOrder: {
+            order: components["schemas"]["BoardOrder"];
+            /**
+             * Reasons
+             * @description One short line per choice the description implied
+             */
+            reasons?: string[];
+            /**
+             * Unsupported
+             * @description Needs the form has no option for
+             */
+            unsupported?: string[];
         };
         /** Finding */
         Finding: {
@@ -4040,6 +4569,29 @@ export interface components {
              */
             note: string;
         };
+        /**
+         * ModuleOut
+         * @description The board with a library part plugged in, and what could not be wired.
+         */
+        ModuleOut: {
+            board: components["schemas"]["CustomBoard"];
+            /** Instance Id */
+            instance_id: string;
+            /** Notes */
+            notes: string[];
+        };
+        /** ModuleRemoval */
+        ModuleRemoval: {
+            board: components["schemas"]["CustomBoard"];
+            /** Instance Id */
+            instance_id: string;
+        };
+        /** ModuleRequest */
+        ModuleRequest: {
+            board: components["schemas"]["CustomBoard"];
+            /** Slug */
+            slug: string;
+        };
         /** MonitoringCode */
         MonitoringCode: {
             /** Files */
@@ -4103,6 +4655,16 @@ export interface components {
         };
         /** OrganizationOut */
         OrganizationOut: {
+            /**
+             * Allow Ai
+             * @default true
+             */
+            allow_ai: boolean;
+            /**
+             * Allow Public Sharing
+             * @default true
+             */
+            allow_public_sharing: boolean;
             /** Country */
             country: string | null;
             /**
@@ -4259,6 +4821,8 @@ export interface components {
             ];
             /** Chosen */
             chosen: boolean;
+            /** Footprint */
+            footprint: string;
             /** Group */
             group: string;
             /** Group Label */
@@ -4679,6 +5243,7 @@ export interface components {
             model: components["schemas"]["ModelResolution"];
             /** Ready */
             ready: boolean;
+            safety?: components["schemas"]["SafetyReport"] | null;
             /**
              * Status
              * @enum {string}
@@ -4826,6 +5391,20 @@ export interface components {
              */
             note: string;
         };
+        /** Risk */
+        Risk: {
+            /** Code */
+            code: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "damage" | "malfunction" | "wear" | "unverified";
+            /** Message */
+            message: string;
+            /** Where */
+            where?: string | null;
+        };
         /** RoleChange */
         RoleChange: {
             /**
@@ -4852,6 +5431,31 @@ export interface components {
             warnings: string[];
             /** Zones */
             zones: components["schemas"]["ZoneView"][];
+        };
+        /** SafetyReport */
+        SafetyReport: {
+            /** Damage */
+            damage: number;
+            /** Headline */
+            headline: string;
+            /**
+             * Limits
+             * @default This covers the voltages, currents, pin roles and ratings recorded for the parts in this project. It is not a guarantee: a limit that isn't recorded can't be checked. Power a first build from a bench supply with a current limit.
+             */
+            limits: string;
+            /** Malfunction */
+            malfunction: number;
+            /** Risks */
+            risks: components["schemas"]["Risk"][];
+            /** Unverified */
+            unverified: number;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "damage" | "malfunction" | "unproven" | "clear";
+            /** Wear */
+            wear: number;
         };
         /** SchGraphic */
         SchGraphic: {
@@ -4945,6 +5549,16 @@ export interface components {
             power_nets: string[];
             /** Symbols */
             symbols: components["schemas"]["SchSymbol"][];
+        };
+        /**
+         * SecurityUpdate
+         * @description The organization's security switches. Only what is sent changes.
+         */
+        SecurityUpdate: {
+            /** Allow Ai */
+            allow_ai?: boolean | null;
+            /** Allow Public Sharing */
+            allow_public_sharing?: boolean | null;
         };
         /** SelectedBoardOut */
         SelectedBoardOut: {
@@ -5241,6 +5855,26 @@ export interface components {
             /** Y2 */
             y2: number;
         };
+        /**
+         * TrialSettings
+         * @description An evaluation's end date and limits. Null limits use the defaults (services/trials.py).
+         */
+        TrialSettings: {
+            /** Ai Daily Tokens */
+            ai_daily_tokens?: number | null;
+            /** Daily Lookups */
+            daily_lookups?: number | null;
+            /**
+             * Downloads
+             * @default false
+             */
+            downloads: boolean;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+        };
         /** UsageUser */
         UsageUser: {
             /** Requests */
@@ -5451,6 +6085,41 @@ export interface operations {
             };
         };
     };
+    create_evaluation_api_v1_admin_evaluations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                ardiground_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminEvaluationCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminEvaluationCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     organizations_api_v1_admin_organizations_get: {
         parameters: {
             query?: {
@@ -5544,6 +6213,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminOrganizationDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    organization_events_api_v1_admin_organizations__organization_id__events_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path: {
+                organization_id: string;
+            };
+            cookie?: {
+                ardiground_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOrganizationEventPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_invite_api_v1_admin_organizations__organization_id__invites_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: string;
+            };
+            cookie?: {
+                ardiground_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminInviteCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminInviteCreated"];
                 };
             };
             /** @description Validation Error */
@@ -6337,6 +7079,76 @@ export interface operations {
             };
         };
     };
+    design_api_v1_custom_board_design_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                ardiground_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BoardDesignRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardDesignOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    fill_design_order_api_v1_custom_board_design_fill_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                ardiground_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FillRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilledOrder"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     fabricate_board_api_v1_custom_board_fabricate_post: {
         parameters: {
             query?: never;
@@ -6372,7 +7184,9 @@ export interface operations {
     };
     kicad_api_v1_custom_board_kicad_post: {
         parameters: {
-            query?: never;
+            query?: {
+                draft?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: {
@@ -6539,6 +7353,76 @@ export interface operations {
             };
         };
     };
+    plug_in_module_api_v1_custom_board_modules_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                ardiground_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModuleRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unplug_module_api_v1_custom_board_modules_remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                ardiground_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModuleRemoval"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomBoard"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     monitoring_code_api_v1_custom_board_monitoring_code_post: {
         parameters: {
             query?: never;
@@ -6682,7 +7566,7 @@ export interface operations {
     starter_api_v1_custom_board_starter_get: {
         parameters: {
             query?: {
-                kind?: "industrial" | "monitoring";
+                kind?: "industrial" | "monitoring" | "maxbox";
             };
             header?: never;
             path?: never;
@@ -6732,7 +7616,9 @@ export interface operations {
             };
             header?: never;
             path?: never;
-            cookie?: never;
+            cookie?: {
+                ardiground_session?: string | null;
+            };
         };
         requestBody?: never;
         responses: {
@@ -6761,7 +7647,9 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: never;
+            cookie?: {
+                ardiground_session?: string | null;
+            };
         };
         requestBody?: never;
         responses: {
@@ -6774,6 +7662,15 @@ export interface operations {
                     "application/json": components["schemas"]["CategoryCount"][];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     category_tree_api_v1_hardware_category_tree_get: {
@@ -6781,7 +7678,9 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: never;
+            cookie?: {
+                ardiground_session?: string | null;
+            };
         };
         requestBody?: never;
         responses: {
@@ -6792,6 +7691,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CategoryNode"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -6838,7 +7746,9 @@ export interface operations {
             };
             header?: never;
             path?: never;
-            cookie?: never;
+            cookie?: {
+                ardiground_session?: string | null;
+            };
         };
         requestBody?: never;
         responses: {
@@ -6867,7 +7777,9 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: never;
+            cookie?: {
+                ardiground_session?: string | null;
+            };
         };
         requestBody: {
             content: {
@@ -6902,7 +7814,9 @@ export interface operations {
             };
             header?: never;
             path?: never;
-            cookie?: never;
+            cookie?: {
+                ardiground_session?: string | null;
+            };
         };
         requestBody?: never;
         responses: {
@@ -6931,7 +7845,9 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: never;
+            cookie?: {
+                ardiground_session?: string | null;
+            };
         };
         requestBody?: never;
         responses: {
@@ -6944,6 +7860,15 @@ export interface operations {
                     "application/json": components["schemas"]["HardwareFacets"];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     import_runs_api_v1_hardware_imports_get: {
@@ -6951,7 +7876,9 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: never;
+            cookie?: {
+                ardiground_session?: string | null;
+            };
         };
         requestBody?: never;
         responses: {
@@ -6962,6 +7889,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportRunOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -7113,7 +8049,9 @@ export interface operations {
             };
             header?: never;
             path?: never;
-            cookie?: never;
+            cookie?: {
+                ardiground_session?: string | null;
+            };
         };
         requestBody?: never;
         responses: {
@@ -7216,7 +8154,9 @@ export interface operations {
             path: {
                 slug: string;
             };
-            cookie?: never;
+            cookie?: {
+                ardiground_session?: string | null;
+            };
         };
         requestBody?: never;
         responses: {
@@ -7247,7 +8187,9 @@ export interface operations {
             path: {
                 slug: string;
             };
-            cookie?: never;
+            cookie?: {
+                ardiground_session?: string | null;
+            };
         };
         requestBody?: never;
         responses: {
@@ -7457,6 +8399,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrganizationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    activity_api_v1_organization_audit_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                ardiground_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventOut"][];
                 };
             };
             /** @description Validation Error */
@@ -7759,6 +8735,41 @@ export interface operations {
             };
         };
     };
+    update_security_api_v1_organization_security_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                ardiground_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecurityUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_organization_api_v1_organizations_post: {
         parameters: {
             query?: never;
@@ -7895,7 +8906,9 @@ export interface operations {
             };
             header?: never;
             path?: never;
-            cookie?: never;
+            cookie?: {
+                ardiground_session?: string | null;
+            };
         };
         requestBody?: never;
         responses: {

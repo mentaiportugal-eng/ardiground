@@ -48,6 +48,10 @@ class ComponentInstance(SpecModel):
     # The person's own name for this part in this project ("Status LED"). It never replaces
     # the catalogue part's name, which `slug` still points at.
     label: PartLabel | None = None
+    # The value the person sets on a part that has one: ohms for a generic resistor, volts for
+    # an adjustable power source. The catalogue says which spec it sets and its allowed range
+    # (the part's `settable` spec). Absent means the part's default.
+    value: float | None = Field(default=None, ge=0, le=1_000_000_000)
 
 
 class PinRef(SpecModel):
@@ -309,6 +313,16 @@ class BoardPart(SpecModel):
     # Manufacturer part number, when one specific product is meant.
     mpn: str | None = Field(default=None, max_length=80)
     purpose: str | None = Field(default=None, max_length=500)
+    # A part from the components library plugged into this header (its catalogue slug), with
+    # the part's pin names in header order: pin 1 of the header is the first name.
+    module: Slug | None = None
+    module_pins: list[ShortText] = Field(default_factory=list, max_length=40)
+    # What the electrical checks need of the module, as the catalogue gave it when the part was
+    # plugged in: the supply it accepts (low, high), the current it draws, and which header
+    # pins take that supply.
+    module_supply_v: list[float] = Field(default_factory=list, max_length=2)
+    module_current_ma: float | None = Field(default=None, ge=0, le=100_000)
+    module_power_pins: list[str] = Field(default_factory=list, max_length=40)
 
 
 class BoardNetMember(SpecModel):

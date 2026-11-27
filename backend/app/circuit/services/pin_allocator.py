@@ -12,7 +12,7 @@ from decimal import Decimal
 
 from app.circuit.board_profiles import PROFILES, BoardProfile
 from app.schemas.project_spec import BOARD_INSTANCE_ID, Connection, PinRef, ProjectSpec, SignalType
-from app.services.hardware.compatibility import PartFacts, PinFact
+from app.services.hardware.compatibility import PartFacts, PinFact, with_value
 
 _LABELS = {
     "omron-b3f-1000": "BUTTON",
@@ -24,6 +24,8 @@ _LABELS = {
     "aosong-am2302-dht22": "DHT",
     "hc-sr04": "SONAR",
     "seeed-grove-4-digit-display": "DISPLAY",
+    "generic-resistor": "RESISTOR",
+    "generic-adjustable-supply": "SUPPLY",
 }
 _PWM_PREFERRED = {"tdk-ps1240-buzzer", "kingbright-wp7113srd-d", "mauser-017-0210-led-5mm-red"}
 _READS_FROM_PART = {("hc-sr04", "Echo")}
@@ -130,6 +132,125 @@ def _rail_pin(board: PartFacts, part: PartFacts) -> tuple[PinFact, Decimal] | No
     usable = [r for r in rails if bounds is None or bounds[0] <= r[1] <= bounds[1]]
     usable.sort(key=lambda r: (r[1] != logic, r[1]))
     return usable[0] if usable else None
+
+
+def _supply_pin(board: PartFacts, part: PartFacts) -> PinFact | None:
+    """The board pin a supply output (a battery, a boost module) goes to.
+
+    A 5 V supply goes to the board's 5 V pin; any other goes to its voltage input (VIN). The
+    circuit validator then checks the voltage against what that pin accepts.
+    """
+    vout = part.bounds("vout")
+    if vout is not None and vout[0] >= Decimal("4.5") and vout[1] <= Decimal("5.5"):
+        rail = next((p for p in board.pins if p.kind == "power_5v"), None)
+        if rail is not None:
+            return rail
+    return next((p for p in board.pins if p.kind == "power_in"), None)
+
+
+def _chains(
+    spec: ProjectSpec, facts: Mapping[str, PartFacts], done: set[tuple[str, int, str]]
+) -> list[Connection]:
+    """Wires from a supply output (a battery) to a part that takes its power from it (a boost
+    module), which are part-to-part wires. Both ends are marked done."""
+    result: list[Connection] = []
+    taken: set[tuple[str, int]] = set()
+    for component in spec.components:
+        part = with_value(facts[component.slug], component.value)
+        accepts = part.bounds("supply_in")
+        pin = next((p for p in part.pins if p.kind == "power" and not p.optional), None)
+        if accepts is None or pin is None:
+            continue
+        for unit in range(component.quantity):
+            if (component.instance_id, unit, pin.name) in done:
+                continue
+            for other in spec.components:
+                if other.instance_id == component.instance_id:
+                    continue
+                source = with_value(facts[other.slug], other.value)
+                out = next((p for p in source.pins if p.kind == "power_out"), None)
+                vout = source.bounds("vout")
+                if out is None or vout is None or vout[1] < accepts[0] or vout[0] > accepts[1]:
+                    continue
+                free = next(
+                    (
+                        u
+                        for u in range(other.quantity)
+                        if (other.instance_id, u) not in taken
+                        and (other.instance_id, u, out.name) not in done
+                    ),
+                    None,
+                )
+                if free is None:
+                    continue
+                taken.add((other.instance_id, free))
+                done.update(
+                    {(component.instance_id, unit, pin.name), (other.instance_id, free, out.name)}
+                )
+                result.append(
+                    Connection(
+                        source=PinRef(instance_id=component.instance_id, unit=unit, pin=pin.name),
+                        target=PinRef(instance_id=other.instance_id, unit=free, pin=out.name),
+                        net="VBAT",
+                        signal="VBAT",
+                        signal_type="power",
+                        wire_color=COLOR_5V,
+                        voltage=float(vout[1]),
+                    )
+                )
+                break
+    return result
+
+
+def _series(
+    spec: ProjectSpec, facts: Mapping[str, PartFacts], done: set[tuple[str, int, str]]
+) -> tuple[list[Connection], dict[tuple[str, int], tuple[str, int, str]]]:
+    """A resistor in series with each LED: the resistor's far terminal goes to the LED's anode.
+
+    Returns those wires and, for each resistor unit used, the LED (instance, unit, pin) it
+    serves, so the resistor's other terminal can take the GPIO the LED would have had.
+    """
+    resistors = [
+        (c, u)
+        for c in spec.components
+        if facts[c.slug].has("resistance")
+        for u in range(c.quantity)
+    ]
+    wires: list[Connection] = []
+    paired: dict[tuple[str, int], tuple[str, int, str]] = {}
+    for component in spec.components:
+        led = facts[component.slug]
+        anode = next((p for p in led.pins if p.kind == "digital" and p.name == "Anode"), None)
+        if anode is None or led.low("forward_voltage") is None:
+            continue
+        for unit in range(component.quantity):
+            if (component.instance_id, unit, anode.name) in done:
+                continue
+            free = next(((c, u) for c, u in resistors if (c.instance_id, u) not in paired), None)
+            if free is None:
+                return wires, paired
+            resistor, r_unit = free
+            pins = [p.name for p in facts[resistor.slug].pins if p.kind == "passive"]
+            if len(pins) != 2:
+                continue
+            paired[(resistor.instance_id, r_unit)] = (component.instance_id, unit, anode.name)
+            done.update(
+                {
+                    (component.instance_id, unit, anode.name),
+                    (resistor.instance_id, r_unit, pins[1]),
+                }
+            )
+            wires.append(
+                Connection(
+                    source=PinRef(instance_id=resistor.instance_id, unit=r_unit, pin=pins[1]),
+                    target=PinRef(instance_id=component.instance_id, unit=unit, pin=anode.name),
+                    net="LED_SERIES",
+                    signal="LED_SERIES",
+                    signal_type="digital",
+                    wire_color="#fcbf49",
+                )
+            )
+    return wires, paired
 
 
 def _logic_accepts(part: PartFacts, logic: Decimal | None) -> bool:
@@ -240,7 +361,9 @@ def allocate(
     logic = board.low("logic_voltage")
     logic_value = float(logic) if logic is not None else None
     ground = next((p for p in board.pins if p.kind == "ground" and p.name == "GND"), None)
-    result: list[Connection] = []
+    result: list[Connection] = _chains(spec, facts, done)
+    series, paired = _series(spec, facts, done)
+    result.extend(series)
     problems: list[str] = []
     color_index = 0
 
@@ -268,7 +391,7 @@ def allocate(
         )
 
     for component in spec.components:
-        part = facts[component.slug]
+        part = with_value(facts[component.slug], component.value)
         rail_choice = _rail_pin(board, part)
         rail_value = rail_choice[1] if rail_choice else None
         for unit in range(component.quantity):
@@ -289,6 +412,44 @@ def allocate(
                         "GND",
                         COLOR_GROUND,
                         0.0,
+                        notes,
+                    )
+                elif pin.kind == "passive":
+                    served = paired.get((component.instance_id, unit))
+                    if served is None or pin.name != next(
+                        p.name for p in part.pins if p.kind == "passive"
+                    ):
+                        continue  # a resistor with nothing to serve is wired by hand
+                    led_label = labels[(served[0], served[1])]
+                    led_slug = next(c.slug for c in spec.components if c.instance_id == served[0])
+                    chosen = pool.take("digital", led_slug)
+                    if chosen is None:
+                        problems.append(f"No free pin is left for {part.name}.")
+                        continue
+                    wire(
+                        component.instance_id,
+                        unit,
+                        pin,
+                        chosen,
+                        signal_name(led_label, served[2]),
+                        _SIGNAL_COLORS[color_index % len(_SIGNAL_COLORS)],
+                        logic_value,
+                        [],
+                    )
+                    color_index += 1
+                elif pin.kind == "power_out":
+                    supply = _supply_pin(board, part)
+                    if supply is None:
+                        problems.append(f"{board.name} has no pin that takes a supply.")
+                        continue
+                    wire(
+                        component.instance_id,
+                        unit,
+                        pin,
+                        supply.name,
+                        "VIN" if supply.kind == "power_in" else "VCC_5V",
+                        COLOR_5V,
+                        None,
                         notes,
                     )
                 elif pin.kind == "power":

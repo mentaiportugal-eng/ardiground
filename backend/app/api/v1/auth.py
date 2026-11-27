@@ -164,7 +164,7 @@ def me(db: DbSession, user: OptionalUser, settings: AppSettings) -> AuthStatus:
         authenticated=user is not None,
         user=UserOut.model_validate(user) if user else None,
         github_configured=settings.github_configured,
-        account=AccountOut(**account_of(db, user)) if user else None,
+        account=AccountOut(**account_of(db, user, settings)) if user else None,
     )
 
 

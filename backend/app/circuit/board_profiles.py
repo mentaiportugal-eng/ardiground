@@ -107,7 +107,13 @@ PROFILES: dict[str, BoardProfile] = {
 # Custom boards compile for their microcontroller block, keyed by the block's slug.
 PROFILES.update(
     {
-        slug: BoardProfile(fqbn=block.mcu.fqbn)
+        slug: BoardProfile(
+            fqbn=block.mcu.fqbn,
+            # A controller that is an UNO's chip runs in the browser simulator the UNO does.
+            simulator=PROFILES["arduino-uno-r3"].simulator
+            if block.mcu.fqbn == PROFILES["arduino-uno-r3"].fqbn
+            else None,
+        )
         for slug, block in library().items()
         if block.mcu is not None
     }

@@ -43,6 +43,22 @@ class AccountOrganization(BaseModel):
     id: uuid.UUID
     name: str
     role: Literal["owner", "admin", "member"]
+    # What the organization allows its members.
+    allow_public_sharing: bool = True
+    allow_ai: bool = True
+
+
+class AccountTrial(BaseModel):
+    """An organization's evaluation: until when, and what it allows (services/trials.py)."""
+
+    ends_at: datetime
+    ended: bool
+    # Factory files, KiCad projects, project files and Wokwi files may be downloaded.
+    downloads: bool
+    # Catalogue and library lookups per member per UTC day.
+    daily_lookups: int
+    # AI tokens per member per 24 hours while on trial; null keeps the plan's limit.
+    ai_daily_tokens: int | None
 
 
 class AccountOut(BaseModel):
@@ -51,6 +67,12 @@ class AccountOut(BaseModel):
     needs_choice: bool
     plan: AccountPlan
     organization: AccountOrganization | None
+    # "ok", or why the workspace is closed: the organization's evaluation ended, or the
+    # server is by invitation and the person has no organization yet.
+    access: Literal["ok", "trial_ended", "invite_only"] = "ok"
+    # False when the server is by invitation: Individual can't be chosen.
+    individual_access: bool = True
+    trial: AccountTrial | None = None
 
 
 class AuthStatus(BaseModel):

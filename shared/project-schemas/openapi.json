@@ -114,6 +114,16 @@
       },
       "AccountOrganization": {
         "properties": {
+          "allow_ai": {
+            "default": true,
+            "title": "Allow Ai",
+            "type": "boolean"
+          },
+          "allow_public_sharing": {
+            "default": true,
+            "title": "Allow Public Sharing",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -143,6 +153,21 @@
       },
       "AccountOut": {
         "properties": {
+          "access": {
+            "default": "ok",
+            "enum": [
+              "ok",
+              "trial_ended",
+              "invite_only"
+            ],
+            "title": "Access",
+            "type": "string"
+          },
+          "individual_access": {
+            "default": true,
+            "title": "Individual Access",
+            "type": "boolean"
+          },
           "needs_choice": {
             "title": "Needs Choice",
             "type": "boolean"
@@ -159,6 +184,16 @@
           },
           "plan": {
             "$ref": "#/components/schemas/AccountPlan"
+          },
+          "trial": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountTrial"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "type": {
             "enum": [
@@ -194,6 +229,48 @@
           "name"
         ],
         "title": "AccountPlan",
+        "type": "object"
+      },
+      "AccountTrial": {
+        "description": "An organization's evaluation: until when, and what it allows (services/trials.py).",
+        "properties": {
+          "ai_daily_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Daily Tokens"
+          },
+          "daily_lookups": {
+            "title": "Daily Lookups",
+            "type": "integer"
+          },
+          "downloads": {
+            "title": "Downloads",
+            "type": "boolean"
+          },
+          "ended": {
+            "title": "Ended",
+            "type": "boolean"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ends_at",
+          "ended",
+          "downloads",
+          "daily_lookups",
+          "ai_daily_tokens"
+        ],
+        "title": "AccountTrial",
         "type": "object"
       },
       "AdminActionOut": {
@@ -278,6 +355,142 @@
         "title": "AdminActionPage",
         "type": "object"
       },
+      "AdminEvaluationCreate": {
+        "description": "A company's evaluation: an organization on trial, and a join link for its first person.",
+        "properties": {
+          "country": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "invite_role": {
+            "default": "admin",
+            "enum": [
+              "admin",
+              "member"
+            ],
+            "title": "Invite Role",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Name",
+            "type": "string"
+          },
+          "plan_code": {
+            "default": "team",
+            "maxLength": 40,
+            "title": "Plan Code",
+            "type": "string"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "enum": [
+                  "1-10",
+                  "11-50",
+                  "51-200",
+                  "201-1000",
+                  "1000+"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size"
+          },
+          "trial": {
+            "$ref": "#/components/schemas/TrialSettings"
+          },
+          "website": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website"
+          }
+        },
+        "required": [
+          "name",
+          "trial"
+        ],
+        "title": "AdminEvaluationCreate",
+        "type": "object"
+      },
+      "AdminEvaluationCreated": {
+        "properties": {
+          "invite": {
+            "$ref": "#/components/schemas/AdminInviteCreated"
+          },
+          "organization": {
+            "$ref": "#/components/schemas/AdminOrganizationDetail"
+          }
+        },
+        "required": [
+          "organization",
+          "invite"
+        ],
+        "title": "AdminEvaluationCreated",
+        "type": "object"
+      },
+      "AdminInviteCreate": {
+        "properties": {
+          "role": {
+            "default": "member",
+            "enum": [
+              "admin",
+              "member"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "title": "AdminInviteCreate",
+        "type": "object"
+      },
+      "AdminInviteCreated": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "admin",
+              "member"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "role",
+          "expires_at"
+        ],
+        "title": "AdminInviteCreated",
+        "type": "object"
+      },
       "AdminOrganization": {
         "properties": {
           "country": {
@@ -352,6 +565,16 @@
               }
             ],
             "title": "Size"
+          },
+          "trial": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountTrial"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "website": {
             "anyOf": [
@@ -465,6 +688,16 @@
             ],
             "title": "Size"
           },
+          "trial": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountTrial"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "website": {
             "anyOf": [
               {
@@ -496,8 +729,90 @@
         "title": "AdminOrganizationDetail",
         "type": "object"
       },
+      "AdminOrganizationEvent": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "actor_username": {
+            "title": "Actor Username",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "detail": {
+            "additionalProperties": true,
+            "title": "Detail",
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "target_label": {
+            "title": "Target Label",
+            "type": "string"
+          },
+          "target_type": {
+            "title": "Target Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "actor_username",
+          "action",
+          "target_type",
+          "target_label",
+          "detail",
+          "created_at"
+        ],
+        "title": "AdminOrganizationEvent",
+        "type": "object"
+      },
+      "AdminOrganizationEventPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AdminOrganizationEvent"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "title": "AdminOrganizationEventPage",
+        "type": "object"
+      },
       "AdminOrganizationMember": {
         "properties": {
+          "ai_tokens_24h": {
+            "default": 0,
+            "title": "Ai Tokens 24H",
+            "type": "integer"
+          },
           "display_name": {
             "anyOf": [
               {
@@ -509,10 +824,20 @@
             ],
             "title": "Display Name"
           },
+          "downloads_today": {
+            "default": 0,
+            "title": "Downloads Today",
+            "type": "integer"
+          },
           "joined_at": {
             "format": "date-time",
             "title": "Joined At",
             "type": "string"
+          },
+          "lookups_today": {
+            "default": 0,
+            "title": "Lookups Today",
+            "type": "integer"
           },
           "role": {
             "title": "Role",
@@ -592,6 +917,16 @@
               }
             ],
             "title": "Plan Code"
+          },
+          "trial": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrialSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "title": "AdminOrganizationUpdate",
@@ -1703,6 +2038,16 @@
             "title": "Rails",
             "type": "array"
           },
+          "safety": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SafetyReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "stresses": {
             "default": [],
             "items": {
@@ -1718,6 +2063,96 @@
           "rails"
         ],
         "title": "BoardCheck",
+        "type": "object"
+      },
+      "BoardDesignOut": {
+        "description": "A board the model composed from the block library, with what the checks say about it.",
+        "properties": {
+          "assumptions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Assumptions",
+            "type": "array"
+          },
+          "attempts": {
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "board": {
+            "$ref": "#/components/schemas/CustomBoard"
+          },
+          "catalogue_gaps": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Catalogue Gaps",
+            "type": "array"
+          },
+          "check": {
+            "$ref": "#/components/schemas/BoardCheck"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "board",
+          "name",
+          "description",
+          "assumptions",
+          "catalogue_gaps",
+          "check",
+          "errors",
+          "attempts"
+        ],
+        "title": "BoardDesignOut",
+        "type": "object"
+      },
+      "BoardDesignRequest": {
+        "properties": {
+          "feedback": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feedback"
+          },
+          "order": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BoardOrder"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prompt": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Prompt",
+            "type": "string"
+          }
+        },
+        "title": "BoardDesignRequest",
         "type": "object"
       },
       "BoardMechanical": {
@@ -1800,6 +2235,171 @@
           "port"
         ],
         "title": "BoardNetMember",
+        "type": "object"
+      },
+      "BoardOrder": {
+        "description": "What the board must have. Counts are how many of each input or output.",
+        "properties": {
+          "ac_current": {
+            "default": 0,
+            "maximum": 4.0,
+            "minimum": 0.0,
+            "title": "Ac Current",
+            "type": "integer"
+          },
+          "ambient_max_c": {
+            "default": 60,
+            "enum": [
+              40,
+              60,
+              85
+            ],
+            "title": "Ambient Max C",
+            "type": "integer"
+          },
+          "battery_backup": {
+            "default": false,
+            "title": "Battery Backup",
+            "type": "boolean"
+          },
+          "contact_inputs": {
+            "default": 0,
+            "maximum": 8.0,
+            "minimum": 0.0,
+            "title": "Contact Inputs",
+            "type": "integer"
+          },
+          "controller": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "esp32",
+              "atmega328p"
+            ],
+            "title": "Controller",
+            "type": "string"
+          },
+          "copper_layers": {
+            "default": 2,
+            "enum": [
+              2,
+              4
+            ],
+            "title": "Copper Layers",
+            "type": "integer"
+          },
+          "ethernet": {
+            "default": false,
+            "title": "Ethernet",
+            "type": "boolean"
+          },
+          "gas_smoke": {
+            "default": 0,
+            "maximum": 4.0,
+            "minimum": 0.0,
+            "title": "Gas Smoke",
+            "type": "integer"
+          },
+          "gsm": {
+            "default": false,
+            "title": "Gsm",
+            "type": "boolean"
+          },
+          "height_mm": {
+            "anyOf": [
+              {
+                "maximum": 500.0,
+                "minimum": 20.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height Mm"
+          },
+          "i2c_header": {
+            "default": false,
+            "title": "I2C Header",
+            "type": "boolean"
+          },
+          "indicator_leds": {
+            "default": 0,
+            "maximum": 8.0,
+            "minimum": 0.0,
+            "title": "Indicator Leds",
+            "type": "integer"
+          },
+          "mounting_hole_mm": {
+            "anyOf": [
+              {
+                "maximum": 10.0,
+                "minimum": 1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": 3.2,
+            "title": "Mounting Hole Mm"
+          },
+          "notes": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Notes",
+            "type": "string"
+          },
+          "relays": {
+            "default": 0,
+            "maximum": 8.0,
+            "minimum": 0.0,
+            "title": "Relays",
+            "type": "integer"
+          },
+          "supply_v": {
+            "default": 24,
+            "enum": [
+              12,
+              24
+            ],
+            "title": "Supply V",
+            "type": "integer"
+          },
+          "temperature_humidity": {
+            "default": 0,
+            "maximum": 4.0,
+            "minimum": 0.0,
+            "title": "Temperature Humidity",
+            "type": "integer"
+          },
+          "ultrasonic_level": {
+            "default": 0,
+            "maximum": 4.0,
+            "minimum": 0.0,
+            "title": "Ultrasonic Level",
+            "type": "integer"
+          },
+          "width_mm": {
+            "anyOf": [
+              {
+                "maximum": 500.0,
+                "minimum": 20.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width Mm"
+          },
+          "wifi": {
+            "default": false,
+            "title": "Wifi",
+            "type": "boolean"
+          }
+        },
+        "title": "BoardOrder",
         "type": "object"
       },
       "BoardOutline": {
@@ -1895,6 +2495,57 @@
             "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,39}$",
             "title": "Instance Id",
             "type": "string"
+          },
+          "module": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9-]{0,79}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Module"
+          },
+          "module_current_ma": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Module Current Ma"
+          },
+          "module_pins": {
+            "items": {
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 40,
+            "title": "Module Pins",
+            "type": "array"
+          },
+          "module_power_pins": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 40,
+            "title": "Module Power Pins",
+            "type": "array"
+          },
+          "module_supply_v": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 2,
+            "title": "Module Supply V",
+            "type": "array"
           },
           "mpn": {
             "anyOf": [
@@ -3483,6 +4134,19 @@
             "pattern": "^[a-z0-9][a-z0-9-]{0,79}$",
             "title": "Slug",
             "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "maximum": 1000000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
           }
         },
         "required": [
@@ -4680,6 +5344,52 @@
         "title": "EnclosureCutout",
         "type": "object"
       },
+      "EventOut": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "actor_username": {
+            "title": "Actor Username",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "detail": {
+            "additionalProperties": true,
+            "title": "Detail",
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "target_label": {
+            "title": "Target Label",
+            "type": "string"
+          },
+          "target_type": {
+            "title": "Target Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "actor_username",
+          "action",
+          "target_type",
+          "target_label",
+          "detail",
+          "created_at"
+        ],
+        "title": "EventOut",
+        "type": "object"
+      },
       "ExampleOut": {
         "properties": {
           "blurb": {
@@ -4879,6 +5589,50 @@
           "after"
         ],
         "title": "FileChange",
+        "type": "object"
+      },
+      "FillRequest": {
+        "properties": {
+          "description": {
+            "maxLength": 2000,
+            "minLength": 10,
+            "title": "Description",
+            "type": "string"
+          }
+        },
+        "required": [
+          "description"
+        ],
+        "title": "FillRequest",
+        "type": "object"
+      },
+      "FilledOrder": {
+        "description": "The order form as the AI fills it in from a description.",
+        "properties": {
+          "order": {
+            "$ref": "#/components/schemas/BoardOrder"
+          },
+          "reasons": {
+            "description": "One short line per choice the description implied",
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "unsupported": {
+            "description": "Needs the form has no option for",
+            "items": {
+              "type": "string"
+            },
+            "title": "Unsupported",
+            "type": "array"
+          }
+        },
+        "required": [
+          "order"
+        ],
+        "title": "FilledOrder",
         "type": "object"
       },
       "Finding": {
@@ -6368,6 +7122,68 @@
         "title": "ModelSave",
         "type": "object"
       },
+      "ModuleOut": {
+        "description": "The board with a library part plugged in, and what could not be wired.",
+        "properties": {
+          "board": {
+            "$ref": "#/components/schemas/CustomBoard"
+          },
+          "instance_id": {
+            "title": "Instance Id",
+            "type": "string"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "board",
+          "instance_id",
+          "notes"
+        ],
+        "title": "ModuleOut",
+        "type": "object"
+      },
+      "ModuleRemoval": {
+        "properties": {
+          "board": {
+            "$ref": "#/components/schemas/CustomBoard"
+          },
+          "instance_id": {
+            "title": "Instance Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "board",
+          "instance_id"
+        ],
+        "title": "ModuleRemoval",
+        "type": "object"
+      },
+      "ModuleRequest": {
+        "properties": {
+          "board": {
+            "$ref": "#/components/schemas/CustomBoard"
+          },
+          "slug": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "board",
+          "slug"
+        ],
+        "title": "ModuleRequest",
+        "type": "object"
+      },
       "MonitoringCode": {
         "properties": {
           "files": {
@@ -6602,6 +7418,16 @@
       },
       "OrganizationOut": {
         "properties": {
+          "allow_ai": {
+            "default": true,
+            "title": "Allow Ai",
+            "type": "boolean"
+          },
+          "allow_public_sharing": {
+            "default": true,
+            "title": "Allow Public Sharing",
+            "type": "boolean"
+          },
           "country": {
             "anyOf": [
               {
@@ -7125,6 +7951,10 @@
             "title": "Chosen",
             "type": "boolean"
           },
+          "footprint": {
+            "title": "Footprint",
+            "type": "string"
+          },
           "group": {
             "title": "Group",
             "type": "string"
@@ -7182,6 +8012,7 @@
           "y",
           "rotation",
           "chosen",
+          "footprint",
           "box",
           "pads",
           "silk"
@@ -8413,6 +9244,16 @@
             "title": "Ready",
             "type": "boolean"
           },
+          "safety": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SafetyReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "status": {
             "enum": [
               "valid",
@@ -8801,6 +9642,46 @@
         "title": "Review",
         "type": "object"
       },
+      "Risk": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "damage",
+              "malfunction",
+              "wear",
+              "unverified"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "where": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Where"
+          }
+        },
+        "required": [
+          "kind",
+          "message",
+          "code"
+        ],
+        "title": "Risk",
+        "type": "object"
+      },
       "RoleChange": {
         "properties": {
           "role": {
@@ -8879,6 +9760,63 @@
           "ok"
         ],
         "title": "RoutedView",
+        "type": "object"
+      },
+      "SafetyReport": {
+        "properties": {
+          "damage": {
+            "title": "Damage",
+            "type": "integer"
+          },
+          "headline": {
+            "title": "Headline",
+            "type": "string"
+          },
+          "limits": {
+            "default": "This covers the voltages, currents, pin roles and ratings recorded for the parts in this project. It is not a guarantee: a limit that isn't recorded can't be checked. Power a first build from a bench supply with a current limit.",
+            "title": "Limits",
+            "type": "string"
+          },
+          "malfunction": {
+            "title": "Malfunction",
+            "type": "integer"
+          },
+          "risks": {
+            "items": {
+              "$ref": "#/components/schemas/Risk"
+            },
+            "title": "Risks",
+            "type": "array"
+          },
+          "unverified": {
+            "title": "Unverified",
+            "type": "integer"
+          },
+          "verdict": {
+            "enum": [
+              "damage",
+              "malfunction",
+              "unproven",
+              "clear"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          },
+          "wear": {
+            "title": "Wear",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "verdict",
+          "headline",
+          "risks",
+          "damage",
+          "malfunction",
+          "wear",
+          "unverified"
+        ],
+        "title": "SafetyReport",
         "type": "object"
       },
       "SchGraphic": {
@@ -9145,6 +10083,36 @@
           "power_nets"
         ],
         "title": "SchematicView",
+        "type": "object"
+      },
+      "SecurityUpdate": {
+        "additionalProperties": false,
+        "description": "The organization's security switches. Only what is sent changes.",
+        "properties": {
+          "allow_ai": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allow Ai"
+          },
+          "allow_public_sharing": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allow Public Sharing"
+          }
+        },
+        "title": "SecurityUpdate",
         "type": "object"
       },
       "SelectedBoardOut": {
@@ -10075,6 +11043,52 @@
         "title": "TrackView",
         "type": "object"
       },
+      "TrialSettings": {
+        "description": "An evaluation's end date and limits. Null limits use the defaults (services/trials.py).",
+        "properties": {
+          "ai_daily_tokens": {
+            "anyOf": [
+              {
+                "maximum": 1000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Daily Tokens"
+          },
+          "daily_lookups": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 10.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Lookups"
+          },
+          "downloads": {
+            "default": false,
+            "title": "Downloads",
+            "type": "boolean"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ends_at"
+        ],
+        "title": "TrialSettings",
+        "type": "object"
+      },
       "UsageUser": {
         "properties": {
           "requests": {
@@ -10528,6 +11542,66 @@
         ]
       }
     },
+    "/api/v1/admin/evaluations": {
+      "post": {
+        "description": "Sets up a company's evaluation and returns the join link to send its first person.",
+        "operationId": "create_evaluation_api_v1_admin_evaluations_post",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminEvaluationCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminEvaluationCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Evaluation",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/organizations": {
       "get": {
         "operationId": "organizations_api_v1_admin_organizations_get",
@@ -10744,6 +11818,159 @@
           }
         },
         "summary": "Update Organization",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/organizations/{organization_id}/events": {
+      "get": {
+        "description": "The organization's activity log: projects, members, downloads and trial limits.",
+        "operationId": "organization_events_api_v1_admin_organizations__organization_id__events_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organization_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Organization Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOrganizationEventPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Organization Events",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/organizations/{organization_id}/invites": {
+      "post": {
+        "operationId": "create_invite_api_v1_admin_organizations__organization_id__invites_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organization_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Organization Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminInviteCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminInviteCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Invite",
         "tags": [
           "admin"
         ]
@@ -12090,6 +13317,7 @@
     },
     "/api/v1/custom-board/check": {
       "post": {
+        "description": "The board's checks, with the electrical checks of the library parts plugged into it: their\nsupply and current on the rails, and their signal levels against the controller.",
         "operationId": "check_api_v1_custom_board_check_post",
         "parameters": [
           {
@@ -12147,6 +13375,126 @@
         ]
       }
     },
+    "/api/v1/custom-board/design": {
+      "post": {
+        "description": "Designs a board from a description, out of the reviewed blocks, and checks it.",
+        "operationId": "design_api_v1_custom_board_design_post",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BoardDesignRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardDesignOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Design",
+        "tags": [
+          "custom-board"
+        ]
+      }
+    },
+    "/api/v1/custom-board/design/fill": {
+      "post": {
+        "description": "Fills in the board order form from a description, for the person to check.",
+        "operationId": "fill_design_order_api_v1_custom_board_design_fill_post",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FillRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilledOrder"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Fill Design Order",
+        "tags": [
+          "custom-board"
+        ]
+      }
+    },
     "/api/v1/custom-board/fabricate": {
       "post": {
         "description": "Routes the board and returns the factory files (Gerbers, drill, pick-and-place, BOM)\nwith the routed KiCad project. Takes about a minute.",
@@ -12198,9 +13546,19 @@
     },
     "/api/v1/custom-board/kicad": {
       "post": {
-        "description": "The board as a KiCad project ZIP. Refused while the checks report errors.",
+        "description": "The board as a KiCad project ZIP. Refused while the checks report errors, unless\n`draft` is set: then it comes with a DRAFT-ERRORS.txt listing them.",
         "operationId": "kicad_api_v1_custom_board_kicad_post",
         "parameters": [
+          {
+            "in": "query",
+            "name": "draft",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Draft",
+              "type": "boolean"
+            }
+          },
           {
             "in": "cookie",
             "name": "ardiground_session",
@@ -12528,6 +13886,126 @@
         ]
       }
     },
+    "/api/v1/custom-board/modules": {
+      "post": {
+        "description": "Plugs a part from the components library into the board: a pin header on the PCB, its\nground and supply on the board's rails, its signals on free controller pins.",
+        "operationId": "plug_in_module_api_v1_custom_board_modules_post",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModuleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModuleOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Plug In Module",
+        "tags": [
+          "custom-board"
+        ]
+      }
+    },
+    "/api/v1/custom-board/modules/remove": {
+      "post": {
+        "description": "The board without one module: its header and its pins in every net.",
+        "operationId": "unplug_module_api_v1_custom_board_modules_remove_post",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModuleRemoval"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomBoard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unplug Module",
+        "tags": [
+          "custom-board"
+        ]
+      }
+    },
     "/api/v1/custom-board/monitoring-code": {
       "post": {
         "description": "ESP32 code made from the board: sensors, alarms, relays, MQTT, SMS and USB readings.",
@@ -12770,7 +14248,7 @@
     },
     "/api/v1/custom-board/starter": {
       "get": {
-        "description": "A working board to start from: an industrial controller (ATmega328P, 24 V), or a\nmonitoring and alarm controller (ESP32, battery backup, sensors, relays, GSM).",
+        "description": "A working board to start from: an industrial controller (ATmega328P, 24 V), a\nmonitoring and alarm controller (ESP32, battery backup, sensors, relays, GSM), or MAXBOX\n(Afrizona's ESP32 monitoring box, from its documentation).",
         "operationId": "starter_api_v1_custom_board_starter_get",
         "parameters": [
           {
@@ -12781,7 +14259,8 @@
               "default": "industrial",
               "enum": [
                 "industrial",
-                "monitoring"
+                "monitoring",
+                "maxbox"
               ],
               "title": "Kind",
               "type": "string"
@@ -13045,6 +14524,22 @@
               "title": "Page Size",
               "type": "integer"
             }
+          },
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
+            }
           }
         ],
         "responses": {
@@ -13078,6 +14573,24 @@
     "/api/v1/hardware/categories": {
       "get": {
         "operationId": "list_categories_api_v1_hardware_categories_get",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -13092,6 +14605,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "List Categories",
@@ -13103,6 +14626,24 @@
     "/api/v1/hardware/category-tree": {
       "get": {
         "operationId": "category_tree_api_v1_hardware_category_tree_get",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -13117,6 +14658,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Category Tree",
@@ -13198,6 +14749,22 @@
               "title": "Slugs",
               "type": "array"
             }
+          },
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
+            }
           }
         ],
         "responses": {
@@ -13235,6 +14802,24 @@
     "/api/v1/hardware/compatibility": {
       "post": {
         "operationId": "compatibility_api_v1_hardware_compatibility_post",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -13297,6 +14882,22 @@
               ],
               "title": "Include"
             }
+          },
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
+            }
           }
         ],
         "responses": {
@@ -13334,6 +14935,24 @@
     "/api/v1/hardware/facets": {
       "get": {
         "operationId": "hardware_facets_api_v1_hardware_facets_get",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -13344,6 +14963,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Hardware Facets",
@@ -13355,6 +14984,24 @@
     "/api/v1/hardware/imports": {
       "get": {
         "operationId": "import_runs_api_v1_hardware_imports_get",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -13369,6 +15016,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Import Runs",
@@ -13630,6 +15287,22 @@
               "title": "Q",
               "type": "string"
             }
+          },
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
+            }
           }
         ],
         "responses": {
@@ -13801,6 +15474,22 @@
               "title": "Slug",
               "type": "string"
             }
+          },
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
+            }
           }
         ],
         "responses": {
@@ -13842,6 +15531,22 @@
             "schema": {
               "title": "Slug",
               "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
             }
           }
         ],
@@ -14225,6 +15930,83 @@
           }
         },
         "summary": "Update Organization",
+        "tags": [
+          "organizations"
+        ]
+      }
+    },
+    "/api/v1/organization/audit": {
+      "get": {
+        "description": "What members did in the organization, newest first. Owners and admins only.",
+        "operationId": "activity_api_v1_organization_audit_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EventOut"
+                  },
+                  "title": "Response Activity Api V1 Organization Audit Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Activity",
         "tags": [
           "organizations"
         ]
@@ -14710,6 +16492,66 @@
         ]
       }
     },
+    "/api/v1/organization/security": {
+      "patch": {
+        "description": "Owners and admins switch public sharing and AI help on or off for every member.",
+        "operationId": "update_security_api_v1_organization_security_patch",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecurityUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Security",
+        "tags": [
+          "organizations"
+        ]
+      }
+    },
     "/api/v1/organizations": {
       "post": {
         "operationId": "create_organization_api_v1_organizations_post",
@@ -15026,6 +16868,22 @@
                 }
               ],
               "title": "Uses"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "ardiground_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ardiground Session"
             }
           }
         ],

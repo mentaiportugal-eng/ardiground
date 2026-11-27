@@ -22,6 +22,7 @@ import {
 } from '../../core/api';
 import { Autosave } from '../../core/autosave';
 import { desktopBridge } from '../../core/desktop';
+import { summarizeChecks } from './project-checks';
 
 const AUTOSAVE_DELAY_MS = 700;
 /** Boards a project can have besides its main one (the API allows the same). */
@@ -81,6 +82,23 @@ export class ProjectStore implements OnDestroy {
     return [main, ...(spec.boards ?? []).map((b) => ({ id: b.instance_id, slug: b.slug, title: this.partTitle(b), isMain: false }))];
   });
   readonly multiBoard = computed(() => this.extraBoards().length > 0);
+  /** Library parts plugged into an industrial board, as the parts a test attaches to its controller. */
+  readonly customModules = computed<ComponentInstance[]>(() =>
+    (this.spec()?.custom_board?.parts ?? [])
+      .filter((p) => !!p.module)
+      .map((p) => ({ instance_id: p.instance_id, slug: p.module!, quantity: 1, label: null, purpose: p.purpose ?? null })),
+  );
+  /**
+   * The boards a test runs: the project's boards, or on an industrial board its controller,
+   * which compiles and simulates as the development board it stands in for.
+   */
+  readonly testBoards = computed<ProjectBoard[]>(() => {
+    const boards = this.projectBoards();
+    if (boards.length) return boards;
+    const custom = this.spec()?.custom_board;
+    const mcu = custom?.blocks?.find((b) => b.instance_id === custom.mcu);
+    return mcu ? [{ id: MAIN_BOARD, slug: mcu.block, title: mcu.label || 'Controller', isMain: true }] : [];
+  });
   /** The board the Code tab edits and compiles. Shared by the tabs, so Compile means the same board. */
   readonly activeBoard = signal<string>(MAIN_BOARD);
   readonly activeBoardSlug = computed(() => this.boardSlugOf(this.activeBoard()));
@@ -109,6 +127,8 @@ export class ProjectStore implements OnDestroy {
 
   /** Wiring, firmware and build checks for the working copy, shared by every tab. */
   readonly validation = signal<ProjectValidation | null>(null);
+  /** Every check, grouped for the project panel and the top bar's count. */
+  readonly checks = computed(() => summarizeChecks(this.validation()));
   /** The latest compile result of each board, by board id. */
   readonly builds = signal<Readonly<Record<string, Build | null>>>({});
   /** The active board's latest compile result. */
@@ -370,6 +390,40 @@ export class ProjectStore implements OnDestroy {
       connections: (spec.connections ?? []).filter(
         (c) => c.source.instance_id !== instanceId && c.target.instance_id !== instanceId,
       ),
+    }));
+  }
+
+  /**
+   * For a part whose value the person sets (a resistor's ohms, a power source's volts): what it
+   * sets, its range and default. Null for every other part.
+   */
+  settableOf(slug: string): { label: string; unit: string; min: number; max: number; default: number } | null {
+    const specs = this.details()[slug]?.specifications ?? [];
+    const settable = specs.find((s) => s.key === 'settable');
+    const fallback = specs.find((s) => s.key === 'default_value');
+    if (!settable || !fallback || settable.numeric_min === null || settable.numeric_max === null || fallback.numeric_min === null) return null;
+    const target = specs.find((s) => s.key === settable.value);
+    return {
+      label: target?.label ?? 'Value',
+      unit: settable.unit ?? '',
+      min: Number(settable.numeric_min),
+      max: Number(settable.numeric_max),
+      default: Number(fallback.numeric_min),
+    };
+  }
+
+  /** The value a part has in this project: the one the person set, else the part's default. */
+  valueOf(part: { slug: string; value?: number | null }): number | null {
+    const settable = this.settableOf(part.slug);
+    return settable ? (part.value ?? settable.default) : null;
+  }
+
+  /** Sets a part's value (ohms, volts). Cleared back to the default when it is the default. */
+  setValue(instanceId: string, value: number): void {
+    if (!Number.isFinite(value) || value < 0) return;
+    this.patchSpec((spec) => ({
+      ...spec,
+      components: (spec.components ?? []).map((c) => (c.instance_id === instanceId ? { ...c, value } : c)),
     }));
   }
 

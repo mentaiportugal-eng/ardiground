@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import Cookie, Depends, status
+from fastapi import Cookie, Depends, Request, status
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
@@ -8,6 +8,7 @@ from app.core.db import get_db
 from app.core.errors import AppError
 from app.core.security import SESSION_COOKIE
 from app.models import User
+from app.services import trials
 from app.services.auth import user_for_session
 from app.services.github.oauth import GitHubOAuthClient
 
@@ -46,3 +47,21 @@ def get_admin_user(user: CurrentUser) -> User:
 
 AdminUser = Annotated[User, Depends(get_admin_user)]
 GitHubClient = Annotated[GitHubOAuthClient, Depends(get_github_client)]
+
+
+def workspace_access(db: DbSession, settings: AppSettings, user: OptionalUser) -> trials.Guard:
+    """Router dependency: no workspace after a trial ends, or without an invitation."""
+    return trials.require_access(db, settings, user)
+
+
+def counted_lookup(
+    request: Request, guard: Annotated[trials.Guard, Depends(workspace_access)], db: DbSession
+) -> None:
+    """Router dependency for catalogue and library reads: each GET counts against a trial's
+    daily limit."""
+    if request.method == "GET":
+        trials.count_lookup(db, guard)
+
+
+WorkspaceAccess = Depends(workspace_access)
+CountedLookup = Depends(counted_lookup)

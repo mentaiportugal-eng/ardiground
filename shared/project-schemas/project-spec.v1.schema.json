@@ -198,6 +198,59 @@
           "title": "Instance Id",
           "type": "string"
         },
+        "module": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z0-9][a-z0-9-]{0,79}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Module"
+        },
+        "module_current_ma": {
+          "anyOf": [
+            {
+              "maximum": 100000,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Module Current Ma"
+        },
+        "module_pins": {
+          "items": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 40,
+          "title": "Module Pins",
+          "type": "array"
+        },
+        "module_power_pins": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 40,
+          "title": "Module Power Pins",
+          "type": "array"
+        },
+        "module_supply_v": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 2,
+          "title": "Module Supply V",
+          "type": "array"
+        },
         "mpn": {
           "anyOf": [
             {
@@ -374,6 +427,20 @@
           "pattern": "^[a-z0-9][a-z0-9-]{0,79}$",
           "title": "Slug",
           "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "maximum": 1000000000,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
         }
       },
       "required": [

@@ -30,6 +30,37 @@
 - [ ] Run AI steps as background jobs with progress updates instead of long HTTP requests
 - [ ] Build an evaluation set of real prompts for tuning model, effort and prompts
 
+## Organizations: security and evaluations
+
+- [x] Organization switches: no public projects, no AI help; activity log for owners and admins that never carries a project's contents (2026-11-27)
+- [x] Evaluations: an admin puts an organization on trial with an end date and a join link; downloads stay on the platform unless allowed, catalogue lookups capped per member per day, optional lower AI limit; after the end date members can only see and leave their organization (2026-11-27)
+- [x] By invitation: with `INDIVIDUAL_ACCESS` off, people without an organization see a closed page where they paste their join link (2026-11-27)
+- [ ] Run the closed page and the backoffice evaluation page in a browser against a restarted backend (checked by type-check, unit tests and backend tests only)
+- [ ] Tell an organization's owner before its evaluation ends (no email is sent)
+
+## New projects
+
+- [x] One New project dialog: describe it to AI or build it by hand, on a development board or an industrial board; parts can be added to the circuit afterwards in both (2026-11-15)
+- [x] AI board designer: the model composes an industrial board from the block library, the board checks run, findings go back for up to three tries (`POST /api/v1/custom-board/design`; scripted in tests, never run against a real model)
+- [ ] Ask Ardiground can't yet change a custom board (add blocks or nets); it works on development-board projects only
+- [ ] Run the board designer on real prompts and tune its prompt; the block library has no DHT11, relay driver variants or 3.3 V sensors beyond those listed
+
+## Industrial boards: library parts and testing
+
+- [x] Parts from the components library plug into an industrial board as a pin header: supply on the 5 V / 3.3 V net, ground on GND, each signal on its own free controller pin (ATmega328P and ESP32-DevKitC boards) (2026-11-15)
+- [x] Test the board: the board's code compiles for its controller and runs in the simulator with the library parts attached (an ATmega328P board runs in the browser as an UNO would; an ESP32 board needs the Arduino-API simulator's builder)
+- [ ] Not simulated on a board: its own blocks (relays, DHT22 input, GSM, Ethernet, current clamps): the pins show, nothing answers them
+- [ ] Library parts show on the PCB as headers; they have no 3D body of their own beyond the socket
+- [ ] Run it in a browser against a restarted backend (this was checked with the new endpoint mocked, and in tests)
+
+## Batteries
+
+- [x] Catalogue: 9 V, 4 x AA holder, LiPo, 18650 cell and the PowerBoost 1000C, with voltage checks against VIN and 5 V pins and battery-to-boost wiring (2026-11-15)
+- [ ] AAA holders, a protected 18650 holder with a charger, and a 3.3 V regulator module (needs datasheets)
+- [ ] Battery life estimate from capacity and the project's recorded current draw (capacity is recorded only for the LiPo and the 18650 cell)
+- [ ] 3D models and drawn art for the battery parts (they show as generic modules)
+- [ ] Draw part-to-part wires properly in the circuit canvas and let people draw them
+
 ## Custom boards (plan: docs/CUSTOM_BOARDS.md)
 
 - [ ] Toolchain: KiCad 10 (`kicad-cli`), and Arduino cores for bare ATmega328P, STM32, RP2040 and ESP32-S3
@@ -49,6 +80,7 @@
 - [x] Monitoring boards, stage 1: ESP32-DevKitC socket (own footprint, shipped with the export), relay output, DHT22, HC-SR04 and contact inputs (2026-11-13)
 - [x] Monitoring boards, stage 2: MQ-2 gas, SCT-013 current, indicator LED, MCP23017 expander, I2C header; internal net names apart from board nets in any case; boards too small for their parts refused before routing (2026-11-13)
 - [x] Monitoring boards, stage 3: 2 A LMR36520 (5 V, 4.0 V, 3.3 V), SIM800L and ENC28J60 sockets, Make monitoring code (MQTT over Wi-Fi/Ethernet/GSM, SMS alarms, USB readings) (2026-11-13)
+- [x] MAXBOX starter: Afrizona's MAXBOX (AFRZ/MAXDT003-2025 v1.3) as a custom board with monitoring code, from My Projects (2026-11-15). Differs from the document: 19 V to 30 V in (the backup block charges from 18 V), DHT22 for the DHT11, no mains-supply sensing
 - [ ] Compile the monitoring code in CI with the ESP32 core (this machine's toolchain has none; C: is full)
 - [x] Monitoring boards, stage 4: 12 V lead-acid battery backup with float charging (17 V converter + LM317), supply and battery sensing, mains-lost and battery-low alarms (2026-11-13)
 - [ ] Battery: low-voltage disconnect below 10.5 V, faster (switching) charging for cyclic use

@@ -43,13 +43,19 @@ export class AuthService {
   }
 }
 
-export const authGuard: CanActivateFn = async () => {
+/** Pages still open when the workspace is closed: the organization, to see it or leave it. */
+const OPEN_WHEN_CLOSED = ['/organization'];
+
+export const authGuard: CanActivateFn = async (_route, state) => {
   const auth = inject(AuthService);
   const router = inject(Router);
   const status = await firstValueFrom(auth.load());
   if (!status?.authenticated) return router.createUrlTree(['/login']);
+  // An evaluation that ended, or a server open by invitation only.
+  const closed = (status.account?.access ?? 'ok') !== 'ok';
+  if (closed && !OPEN_WHEN_CLOSED.some((path) => state.url.startsWith(path))) return router.createUrlTree(['/closed']);
   // A new account picks Individual or Enterprise once, before anything else.
-  return status.account?.needs_choice ? router.createUrlTree(['/welcome']) : true;
+  return status.account?.needs_choice && !closed ? router.createUrlTree(['/welcome']) : true;
 };
 
 /** For the welcome page: signed in, and not yet chosen. */
@@ -58,7 +64,17 @@ export const choosingGuard: CanActivateFn = async () => {
   const router = inject(Router);
   const status = await firstValueFrom(auth.load());
   if (!status?.authenticated) return router.createUrlTree(['/login']);
+  if ((status.account?.access ?? 'ok') !== 'ok') return router.createUrlTree(['/closed']);
   return status.account?.needs_choice ? true : router.createUrlTree(['/dashboard']);
+};
+
+/** For the closed page: signed in, and the workspace is closed to them. */
+export const closedGuard: CanActivateFn = async () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  const status = await firstValueFrom(auth.load());
+  if (!status?.authenticated) return router.createUrlTree(['/login']);
+  return (status.account?.access ?? 'ok') !== 'ok' ? true : router.createUrlTree(['/dashboard']);
 };
 
 export const guestGuard: CanActivateFn = async () => {

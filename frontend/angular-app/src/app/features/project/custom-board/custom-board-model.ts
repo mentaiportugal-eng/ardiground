@@ -27,6 +27,9 @@ export const CONNECTORS = [
 
 export type Values = Record<string, number | boolean | string>;
 
+/** A board with nothing on it yet, at the server's defaults (CustomBoard in project_spec.py). */
+export const EMPTY_BOARD: CustomBoard = { ambient_max_c: 60 };
+
 export function sameEnd(a: End, b: End): boolean {
   return a.instance_id === b.instance_id && a.port === b.port;
 }

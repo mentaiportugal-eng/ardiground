@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import {
   AdminApi,
@@ -10,6 +10,7 @@ import {
 import { LocalDatePipe, TranslatePipe } from '../../../../../src/app/core/i18n';
 import { SkeletonLines, SkeletonRows, Spinner } from '../../../../../src/app/shared/loading';
 import { CountPipe } from '../shared';
+import { DEFAULT_DAILY_LOOKUPS, NewEvaluation, TrialSection } from './evaluation';
 
 function limit(value: string): number | null {
   const n = Number(value.replace(/[^\d]/g, ''));
@@ -19,15 +20,19 @@ function limit(value: string): number | null {
 /** Every organization: its plan, members, and the limits agreed with Enterprise Custom ones. */
 @Component({
   selector: 'bo-organizations',
-  imports: [TranslatePipe, LocalDatePipe, CountPipe, SkeletonRows, SkeletonLines, Spinner],
+  imports: [TranslatePipe, LocalDatePipe, CountPipe, SkeletonRows, SkeletonLines, Spinner, NewEvaluation, TrialSection],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    @if (creating()) {
+      <bo-new-evaluation [plans]="activePlans()" (done)="evaluationDone($event)" />
+    }
     <div class="filters">
       <input type="search" [placeholder]="'Search organizations' | t" [attr.aria-label]="'Search organizations' | t" [value]="q()" (input)="onSearch($any($event.target).value)" />
       <select [attr.aria-label]="'Show' | t" (change)="onFilter($any($event.target).value)">
         <option value="all" [selected]="which() === 'all'">{{ 'All organizations' | t }}</option>
         <option value="custom_pending" [selected]="which() === 'custom_pending'">{{ 'Waiting for custom setup' | t }}</option>
       </select>
+      <button type="button" class="btn btn-primary" data-testid="new-evaluation-open" [disabled]="creating()" (click)="creating.set(true)">{{ 'New company evaluation' | t }}</button>
     </div>
     @if (error(); as message) { <p class="banner banner-error" role="alert">{{ message | t }}</p> }
     @if (notice(); as message) { <p class="banner banner-info" role="status">{{ message | t }}</p> }
@@ -44,6 +49,7 @@ function limit(value: string): number | null {
                   <span class="name">{{ o.name }}</span>
                   <span class="small faint">{{ o.plan_name | t }} · {{ o.member_count | count }}@if (o.limits.max_members) { / {{ o.limits.max_members | count }} } {{ 'members' | t }}</span>
                   @if (o.custom_pending) { <span class="badge badge-warn">{{ 'Needs setup' | t }}</span> }
+                  @if (o.trial) { <span class="badge" [class.badge-info]="!o.trial.ended" [class.badge-error]="o.trial.ended">{{ (o.trial.ended ? 'Evaluation ended' : 'Evaluation') | t }}</span> }
                 </button>
               </li>
             }
@@ -81,17 +87,22 @@ function limit(value: string): number | null {
             <p class="small">{{ 'Limits from the plan:' | t }} {{ (o.limits.max_members === null ? 'no member limit' : o.limits.max_members + ' members') | t }}, {{ (o.limits.ai_daily_tokens_per_member === null ? 'no AI limit' : (o.limits.ai_daily_tokens_per_member | count) + ' AI tokens a day each') | t }}</p>
           }
           <h3>{{ 'Members' | t }}</h3>
+          @if (!o.members.length) { <p class="small muted">{{ 'Nobody has joined yet.' | t }}</p> }
           <ul class="members">
             @for (m of o.members; track m.user_id) {
-              <li><span>{{ m.display_name ?? m.username }} <span class="mono small faint">{{ m.username }}</span></span><span class="badge">{{ m.role | t }}</span></li>
+              <li>
+                <div class="who"><span>{{ m.display_name ?? m.username }} <span class="mono small faint">{{ m.username }}</span></span><span class="badge">{{ m.role | t }}</span></div>
+                <span class="small faint" [class.heavy]="heavy(o, m.lookups_today ?? 0)" [attr.data-usage]="m.username">{{ '{lookups} lookups and {downloads} downloads today, {tokens} AI tokens in 24 h' | t: { lookups: (m.lookups_today | count), downloads: (m.downloads_today | count), tokens: (m.ai_tokens_24h | count) } }}</span>
+              </li>
             }
           </ul>
+          <bo-trial [org]="o" (changed)="trialChanged($event)" (failed)="error.set($event)" />
         </aside>
       }
     </div>
   `,
   styles: `
-    .filters { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 10px; margin-bottom: 14px; }
+    .filters { display: grid; grid-template-columns: minmax(0, 1fr) 220px auto; gap: 10px; margin-bottom: 14px; }
     .banner { margin-bottom: 14px; }
     .layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
     .orgs { margin: 0; padding: 4px; list-style: none; }
@@ -108,7 +119,9 @@ function limit(value: string): number | null {
     h3 { margin: 6px 0 0; font-size: 14px; color: var(--text-2); }
     .custom { display: flex; flex-direction: column; gap: 10px; }
     .members { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
-    .members li { display: flex; justify-content: space-between; gap: 8px; }
+    .members li { display: flex; flex-direction: column; gap: 2px; }
+    .members .who { display: flex; justify-content: space-between; gap: 8px; }
+    .members .heavy { color: var(--warn, #b26a00); font-weight: 600; }
     @media (max-width: 960px) { .layout { grid-template-columns: 1fr; } .filters { grid-template-columns: 1fr; } }
   `,
 })
@@ -125,6 +138,8 @@ export class AdminOrganizationsPage implements OnInit, OnDestroy {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly notice = signal<string | null>(null);
+  protected readonly creating = signal(false);
+  protected readonly activePlans = computed(() => this.enterprisePlans().filter((p) => p.active));
 
   ngOnInit(): void {
     if (this.route.snapshot.queryParamMap.get('which') === 'custom_pending') this.which.set('custom_pending');
@@ -160,6 +175,24 @@ export class AdminOrganizationsPage implements OnInit, OnDestroy {
         this.error.set(apiErrorMessage(error));
       },
     });
+  }
+
+  protected evaluationDone(id: string | null): void {
+    this.creating.set(false);
+    this.fetch();
+    if (id) this.open(id);
+  }
+
+  protected trialChanged(detail: AdminOrganizationDetail): void {
+    this.selected.set(detail);
+    this.notice.set('Evaluation saved.');
+    this.fetch();
+  }
+
+  /** A member near their evaluation's lookup limit today: worth a look for scraping. */
+  protected heavy(o: AdminOrganizationDetail, lookups: number): boolean {
+    if (!o.trial) return false;
+    return lookups >= 0.8 * (o.trial.daily_lookups || DEFAULT_DAILY_LOOKUPS);
   }
 
   protected changePlan(o: AdminOrganizationDetail, code: string): void {

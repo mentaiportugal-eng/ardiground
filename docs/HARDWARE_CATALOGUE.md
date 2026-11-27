@@ -90,6 +90,12 @@ Board geometry is stored in `Component.mechanical`, on the same record as the pi
 
 A product can also have a realistic 3D model. `Component.model_url` is its GLB path under the web root, set from `MODELS` in `seed_electrical.py`. The product's library page shows it in a 3D viewer. The enclosure's 3D view loads the same file instead of drawing the board from `mechanical`, and falls back to `mechanical` if it can't be loaded. Model files, sources and accuracy notes are in `ardiground-assets/`.
 
+## Batteries and power sources
+
+`seed_batteries.py` holds the batteries (Energizer 522 9 V, an Adafruit 4 x AA holder, an Adafruit 1200 mAh LiPo, a Samsung INR18650-25R cell) and the Adafruit PowerBoost 1000C charger and boost module. A source's `+` or output pin is kind `power_out` and carries a `vout` spec: the range its voltage moves through while it is used (from fresh to the datasheet's cut-off). The validator compares it with the `vin` range of a board's VIN pin, a 5 V board pin (within 0.5 V), or a module's `supply_in` range. A source that starts inside the range but falls below it is a warning ("stops working before the battery is flat"); one that never reaches it, or goes above it, is an error.
+
+A battery wired to a charger and boost module is a part-to-part wire. Auto-wiring chains a source to a module that has a `supply_in` range and a `power` pin, and puts the module's `power_out` on the board's 5 V pin. Any other source goes to VIN. Capacity curves, maximum currents and wire polarity that a document doesn't state are not recorded, and each part's notes say so.
+
 ## Known limits
 
 - Most imported products have no pins, so they are reference-only.

@@ -21,6 +21,7 @@ from app.schemas.api import (
     ProjectVersionOut,
     VersionRestore,
 )
+from app.services import audit, trials
 from app.services import projects as service
 from app.services.hardware import catalogue
 from app.services.hardware.compatibility import load_catalogue_facts
@@ -75,7 +76,12 @@ def stats(db: DbSession, user: CurrentUser) -> ProjectStats:
 
 @router.post("", response_model=ProjectDetail, status_code=status.HTTP_201_CREATED)
 def create_project(db: DbSession, user: CurrentUser, data: ProjectCreate) -> ProjectDetail:
-    return _detail(service.create_project(db, user, data), user.id)
+    if data.visibility == "public":
+        audit.require_public_sharing(db, user)
+    project = service.create_project(db, user, data)
+    audit.record(db, user, "project.created", "project", project.name)
+    db.commit()
+    return _detail(project, user.id)
 
 
 @router.get("/examples", response_model=list[ExampleOut])
@@ -133,7 +139,15 @@ def get_project(db: DbSession, user: CurrentUser, project_id: uuid.UUID) -> Proj
 def update_project(
     db: DbSession, user: CurrentUser, project_id: uuid.UUID, data: ProjectUpdate
 ) -> ProjectDetail:
-    return _detail(service.update_project(db, user, project_id, data), user.id)
+    if data.visibility == "public":
+        audit.require_public_sharing(db, user)
+    project = service.update_project(db, user, project_id, data)
+    if data.visibility is not None:
+        audit.record(
+            db, user, "project.visibility", "project", project.name, {"visibility": data.visibility}
+        )
+        db.commit()
+    return _detail(project, user.id)
 
 
 @router.get("/{project_id}/versions", response_model=list[ProjectVersionOut])
@@ -174,6 +188,9 @@ def download_project_file(
 ) -> Response:
     """The project as one `.ardg` file, with a snapshot of the hardware it uses."""
     project = service.get_readable_project(db, user, project_id)
+    trials.allow_download(db, user, "ardg", project.name, log=False)
+    audit.record(db, user, "project.exported", "project", project.name)
+    db.commit()
     spec = service.read_spec(project)
     slugs = {c.slug for c in spec.components} | {b.slug for b in spec.boards}
     if spec.board:
@@ -209,6 +226,7 @@ def download_project_file(
 def download_wokwi_files(db: DbSession, user: CurrentUser, project_id: uuid.UUID) -> Response:
     """The project as the files of a Wokwi project, to simulate boards Ardiground can't."""
     project = service.get_readable_project(db, user, project_id)
+    trials.allow_download(db, user, "wokwi", project.name)
     spec = service.read_spec(project)
     names = {c.slug: catalogue.get_component_detail(db, c.slug).name for c in spec.components}
     try:
@@ -250,10 +268,13 @@ def open_project_file(
     project = service.create_project_from_spec(
         db, user, name=opened.name, description=opened.description, spec=opened.spec
     )
+    audit.record(db, user, "project.imported", "project", project.name)
     db.commit()
     return _detail(project, user.id)
 
 
 @router.delete("/{project_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_project(db: DbSession, user: CurrentUser, project_id: uuid.UUID) -> None:
+    project = service.get_readable_project(db, user, project_id)
+    audit.record(db, user, "project.deleted", "project", project.name)
     service.delete_project(db, user, project_id)

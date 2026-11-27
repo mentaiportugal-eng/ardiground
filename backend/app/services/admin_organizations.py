@@ -1,16 +1,32 @@
 """The backoffice's view of plans and organizations. Every change goes in the activity log."""
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
+from app.core.config import Settings
 from app.core.errors import AppError, not_found
-from app.models import AdminAction, Organization, OrganizationMember, Plan, User
+from app.core.security import hash_token, new_token
+from app.models import (
+    AdminAction,
+    Organization,
+    OrganizationEvent,
+    OrganizationInvite,
+    OrganizationMember,
+    Plan,
+    User,
+)
 from app.services import organizations as orgs
+from app.services import trials
+from app.services.ai_usage import tokens_24h_by_user
+
+# A join link an admin makes for a company lasts longer than a member's: it goes by email.
+ADMIN_INVITE_DAYS = 14
+MAX_TRIAL_DAYS = 366
 
 
 def _log(
@@ -156,6 +172,7 @@ def _organization_row(organization: Organization, member_count: int) -> dict[str
         "custom_pending": organization.custom_requested_at is not None,
         "member_count": int(member_count or 0),
         "created_at": organization.created_at,
+        "trial": trials.trial_of(organization),
     }
 
 
@@ -164,6 +181,8 @@ def organization_detail(db: Session, organization_id: uuid.UUID) -> dict[str, An
     if organization is None:
         raise not_found("Organization")
     members = orgs.members_of(db, organization.id)
+    used = trials.counts_today(db, organization.id)
+    tokens = tokens_24h_by_user(db, (m.user_id for m in members))
     return {
         **_organization_row(organization, len(members)),
         "members": [
@@ -173,6 +192,9 @@ def organization_detail(db: Session, organization_id: uuid.UUID) -> dict[str, An
                 "display_name": m.user.display_name,
                 "role": m.role,
                 "joined_at": m.joined_at,
+                "lookups_today": used.get((m.user_id, trials.LOOKUP), 0),
+                "downloads_today": used.get((m.user_id, trials.DOWNLOAD), 0),
+                "ai_tokens_24h": tokens.get(m.user_id, 0),
             }
             for m in members
         ],
@@ -185,6 +207,8 @@ def update_organization(
     organization_id: uuid.UUID,
     plan_code: str | None,
     custom_limits: dict[str, int | None] | None,
+    trial: dict[str, Any] | None = None,
+    trial_sent: bool = False,
 ) -> dict[str, Any]:
     """Moves an organization to any active enterprise plan, and sets agreed custom limits.
 
@@ -234,9 +258,136 @@ def update_organization(
             organization.name,
             {"limits": organization.custom_limits},
         )
+    if trial_sent:
+        _set_trial(db, actor, organization, trial)
     organization.updated_at = datetime.now(UTC)
     db.commit()
     return organization_detail(db, organization.id)
+
+
+def _set_trial(
+    db: Session, actor: User, organization: Organization, trial: dict[str, Any] | None
+) -> None:
+    """Puts the organization on an evaluation, changes it, or (with None) removes it."""
+    if trial is None:
+        if organization.trial_ends_at is None:
+            return
+        organization.trial_ends_at = None
+        organization.trial_downloads = False
+        organization.trial_daily_lookups = None
+        organization.trial_ai_daily_tokens = None
+        _log(db, actor, "remove_trial", "organization", organization.id, organization.name)
+        return
+    ends_at: datetime = trial["ends_at"]
+    if ends_at.tzinfo is None:
+        ends_at = ends_at.replace(tzinfo=UTC)
+    if ends_at > datetime.now(UTC) + timedelta(days=MAX_TRIAL_DAYS):
+        raise AppError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "trial_too_long",
+            "An evaluation can last a year at most.",
+        )
+    organization.trial_ends_at = ends_at
+    organization.trial_downloads = bool(trial.get("downloads", False))
+    organization.trial_daily_lookups = trial.get("daily_lookups")
+    organization.trial_ai_daily_tokens = trial.get("ai_daily_tokens")
+    _log(
+        db,
+        actor,
+        "set_trial",
+        "organization",
+        organization.id,
+        organization.name,
+        {
+            "ends_at": ends_at.isoformat(),
+            "downloads": organization.trial_downloads,
+            "daily_lookups": organization.trial_daily_lookups,
+            "ai_daily_tokens": organization.trial_ai_daily_tokens,
+        },
+    )
+
+
+def _invite(
+    db: Session, settings: Settings, actor: User, organization: Organization, role: str
+) -> dict[str, Any]:
+    token = new_token()
+    invite = OrganizationInvite(
+        organization_id=organization.id,
+        token_hash=hash_token(token),
+        role=role,
+        created_by_id=actor.id,
+        expires_at=datetime.now(UTC) + timedelta(days=ADMIN_INVITE_DAYS),
+    )
+    db.add(invite)
+    _log(
+        db,
+        actor,
+        "create_invite",
+        "organization",
+        organization.id,
+        organization.name,
+        {"role": role},
+    )
+    base = settings.public_base_url.rstrip("/")
+    return {"url": f"{base}/join/{token}", "role": role, "expires_at": invite.expires_at}
+
+
+def create_evaluation(
+    db: Session,
+    settings: Settings,
+    actor: User,
+    details: dict[str, Any],
+    plan_code: str,
+    trial: dict[str, Any],
+    invite_role: str,
+) -> dict[str, Any]:
+    """A company's evaluation: an organization with no owner yet, on trial, and a join link.
+
+    With no owner, nobody in it can change its plan; the admin who joins first runs it.
+    """
+    plan = db.scalar(select(Plan).where(Plan.code == plan_code))
+    if plan is None or not plan.active or plan.kind != "enterprise":
+        raise AppError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "plan_unavailable", "That plan can't be used."
+        )
+    organization = Organization(**details, plan=plan, custom_limits={}, created_by_id=None)
+    db.add(organization)
+    db.flush()
+    _log(db, actor, "create_evaluation", "organization", organization.id, organization.name)
+    _set_trial(db, actor, organization, trial)
+    invite = _invite(db, settings, actor, organization, invite_role)
+    db.commit()
+    return {"organization": organization_detail(db, organization.id), "invite": invite}
+
+
+def create_invite(
+    db: Session, settings: Settings, actor: User, organization_id: uuid.UUID, role: str
+) -> dict[str, Any]:
+    organization = db.get(Organization, organization_id)
+    if organization is None:
+        raise not_found("Organization")
+    invite = _invite(db, settings, actor, organization, role)
+    db.commit()
+    return invite
+
+
+def organization_events(
+    db: Session, organization_id: uuid.UUID, page: int, page_size: int
+) -> dict[str, Any]:
+    if db.get(Organization, organization_id) is None:
+        raise not_found("Organization")
+    where = OrganizationEvent.organization_id == organization_id
+    total = int(db.scalar(select(func.count()).select_from(OrganizationEvent).where(where)) or 0)
+    items = list(
+        db.scalars(
+            select(OrganizationEvent)
+            .where(where)
+            .order_by(OrganizationEvent.created_at.desc(), OrganizationEvent.id)
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+        )
+    )
+    return {"items": items, "total": total, "page": page, "page_size": page_size}
 
 
 def counts(db: Session) -> dict[str, int]:

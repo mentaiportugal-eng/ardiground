@@ -27,8 +27,11 @@ from app.services.hardware.compatibility import (
     SelectedPart,
     Severity,
     validate_selection,
+    value_problem,
+    with_value,
 )
 
+_RAIL_TOLERANCE = Decimal("0.5")
 _RAILS = {"power_5v": Decimal(5), "power_3v3": Decimal("3.3")}
 _SHARED_KINDS = {"ground", "power_5v", "power_3v3", "power_in"}
 _BUS_PREFIXES = ("i2c_", "spi_")
@@ -97,6 +100,184 @@ class _Report:
 
 def _fmt(value: Decimal) -> str:
     return f"{value.normalize():f}"
+
+
+def _fmt_range(bounds: tuple[Decimal, Decimal]) -> str:
+    low, high = bounds
+    return f"{_fmt(low)} V" if low == high else f"{_fmt(low)} to {_fmt(high)} V"
+
+
+def _range_fit(source: tuple[Decimal, Decimal], accepts: tuple[Decimal, Decimal]) -> str:
+    """How a supply's voltage range sits in the range its load accepts."""
+    if source[1] < accepts[0]:
+        return "below"
+    if source[0] > accepts[1]:
+        return "above"
+    if source[0] < accepts[0]:
+        return "sags"
+    if source[1] > accepts[1]:
+        return "over"
+    return "fits"
+
+
+def _report_fit(
+    index: int,
+    fit: str,
+    source: _End,
+    supplied: tuple[Decimal, Decimal],
+    target_label: str,
+    accepts: tuple[Decimal, Decimal],
+    report: _Report,
+) -> None:
+    """The finding for a supply (a battery, a converter) wired to something that accepts a range."""
+    rng = supplied
+    slugs = [source.part.slug]
+    name = source.part.name
+    if fit == "fits":
+        report.add(
+            "voltage",
+            "ok",
+            f"{name} ({_fmt_range(rng)}) stays within what {target_label} accepts "
+            f"({_fmt_range(accepts)}).",
+            slugs,
+            index,
+        )
+    elif fit == "sags":
+        report.add(
+            "voltage",
+            "warning",
+            f"{name} starts at {_fmt(rng[1])} V but falls to {_fmt(rng[0])} V as it is used, "
+            f"below the {_fmt(accepts[0])} V that {target_label} needs. It will stop working "
+            "before the battery is flat.",
+            slugs,
+            index,
+            "supply_sags",
+        )
+    else:
+        report.add(
+            "voltage",
+            "error",
+            f"{name} gives {_fmt_range(rng)}, outside the {_fmt_range(accepts)} that "
+            f"{target_label} accepts.",
+            slugs,
+            index,
+            "supply_over" if fit in ("above", "over") else "supply_under",
+        )
+
+
+def _check_source(index: int, board: _End, part: _End, report: _Report) -> None:
+    """A supply's output (a battery, a converter) wired to a board pin: it drives that pin."""
+    slugs = [part.part.slug]
+    supplied = part.part.bounds("vout")
+    if board.kind == "ground":
+        report.add(
+            "pins",
+            "error",
+            f"{part.label} is a supply output, so wiring it to {board.pin} shorts it.",
+            slugs,
+            index,
+        )
+    elif board.kind == "power_in":
+        accepts = board.part.bounds("vin")
+        if supplied is None or accepts is None:
+            report.add(
+                "voltage",
+                "unknown",
+                f"{part.label} would power the board through {board.pin}: check the voltage "
+                "the board accepts there.",
+                slugs,
+                index,
+            )
+        else:
+            _report_fit(
+                index,
+                _range_fit(supplied, accepts),
+                part,
+                supplied,
+                f"{board.part.name}'s {board.pin}",
+                accepts,
+                report,
+            )
+    elif board.kind in _RAILS:
+        rail = _RAILS[board.kind]
+        if supplied is None:
+            report.add(
+                "voltage",
+                "unknown",
+                f"The output voltage of {part.part.name} isn't recorded, so it can't be checked "
+                f"against {board.pin}.",
+                slugs,
+                index,
+            )
+        elif supplied[0] >= rail - _RAIL_TOLERANCE and supplied[1] <= rail + _RAIL_TOLERANCE:
+            report.add(
+                "voltage",
+                "ok",
+                f"{part.label} feeds {board.pin} ({_fmt(rail)} V) directly, which bypasses the "
+                "board's own regulator. Don't power the board from USB at the same time.",
+                slugs,
+                index,
+            )
+        else:
+            report.add(
+                "voltage",
+                "error",
+                f"{part.part.name} gives {_fmt_range(supplied)}, but {board.pin} is a "
+                f"{_fmt(rail)} V pin.",
+                slugs,
+                index,
+                "supply_over" if supplied[0] > rail else "supply_under",
+            )
+    else:
+        report.add(
+            "pins",
+            "error",
+            f"{part.label} is a supply output; wiring it to {board.pin} would drive that pin "
+            "with it.",
+            slugs,
+            index,
+        )
+
+
+def _check_parts(index: int, first: _End, second: _End, report: _Report) -> bool:
+    """A wire between two parts that carries power: a battery to a charger or boost module."""
+    slugs = [first.part.slug, second.part.slug]
+    kinds = {first.kind, second.kind}
+    if kinds == {"ground"}:
+        report.add("ground", "ok", f"{first.label} and {second.label} share ground.", slugs, index)
+        return True
+    sources = [e for e in (first, second) if e.kind == "power_out"]
+    loads = [e for e in (first, second) if e.kind == "power"]
+    if len(sources) == 1 and len(loads) == 1:
+        source, load = sources[0], loads[0]
+        supplied = source.part.bounds("vout")
+        accepts = load.part.bounds("supply_in") or load.part.bounds("vcc")
+        if supplied is None or accepts is None:
+            report.add(
+                "voltage",
+                "unknown",
+                f"The voltage range of {source.part.name} or what {load.part.name} accepts "
+                "isn't recorded, so the wire between them can't be checked.",
+                slugs,
+                index,
+            )
+        else:
+            _report_fit(
+                index, _range_fit(supplied, accepts), source, supplied, load.label, accepts, report
+            )
+        return True
+    if "passive" in kinds:
+        return True
+    if kinds == {"power_out", "ground"}:
+        report.add(
+            "pins",
+            "error",
+            f"{first.label} to {second.label} wires a supply output to ground: a short circuit.",
+            slugs,
+            index,
+        )
+        return True
+    return False
 
 
 def _check_supply(index: int, board: _End, part: _End, report: _Report) -> None:
@@ -199,33 +380,12 @@ def _check_pair(
             )
         return
     if part_kind == "power_out":
-        # A supply's output (a converter or regulator): it drives whatever it is wired to.
-        if board.kind == "ground":
-            report.add(
-                "pins",
-                "error",
-                f"{part.label} is a supply output, so wiring it to {board.pin} shorts it.",
-                [part.part.slug],
-                index,
-            )
-        elif board.kind == "power_in":
-            report.add(
-                "voltage",
-                "unknown",
-                f"{part.label} would power the board through {board.pin}: check the voltage "
-                "the board accepts there.",
-                [part.part.slug],
-                index,
-            )
-        else:
-            report.add(
-                "pins",
-                "error",
-                f"{part.label} is a supply output; wiring it to {board.pin} would drive that pin "
-                "with it.",
-                [part.part.slug],
-                index,
-            )
+        _check_source(index, board, part, report)
+        return
+    if part_kind == "passive":
+        # A resistor's terminal may go to a signal, a rail or ground: what it does there is
+        # read from its value (the series-resistor check), not from the pin it touches.
+        report.add("pins", "ok", f"{part.label} connects to {board.pin}.", [part.part.slug], index)
         return
     if part_kind == "power":
         if board.kind in _SIGNAL_BOARD_KINDS and _is_optional_power(part):
@@ -421,6 +581,128 @@ def _check_completeness(
         report.add("missing", "ok", "Every required pin is connected.")
 
 
+def _series_resistors(
+    spec: ProjectSpec,
+    facts: Mapping[str, PartFacts],
+    boards: Mapping[str, PartFacts],
+    report: _Report,
+) -> None:
+    """A resistor between a board pin and an LED sets the LED's current: (V - Vf) / R."""
+    peers: dict[tuple[str, int, str], list[tuple[str, int, str]]] = defaultdict(list)
+    for connection in spec.connections:
+        first = (connection.source.instance_id, connection.source.unit, connection.source.pin)
+        second = (connection.target.instance_id, connection.target.unit, connection.target.pin)
+        peers[first].append(second)
+        peers[second].append(first)
+    components = {c.instance_id: c for c in spec.components}
+    for component in spec.components:
+        resistor = with_value(facts[component.slug], component.value)
+        ohms = resistor.low("resistance")
+        pins = [p.name for p in resistor.pins if p.kind == "passive"]
+        if ohms is None or len(pins) != 2 or ohms <= 0:
+            continue
+        for unit in range(component.quantity):
+            for near, far in ((pins[0], pins[1]), (pins[1], pins[0])):
+                gpio = next(
+                    (
+                        p
+                        for p in peers[(component.instance_id, unit, near)]
+                        if p[0] in boards and spec.is_board(p[0])
+                    ),
+                    None,
+                )
+                led = next(
+                    (
+                        p
+                        for p in peers[(component.instance_id, unit, far)]
+                        if p[0] in components
+                        and p[0] != component.instance_id
+                        and facts[components[p[0]].slug].low("forward_voltage") is not None
+                    ),
+                    None,
+                )
+                if gpio is None or led is None:
+                    continue
+                _report_led_current(
+                    boards[gpio[0]],
+                    facts[components[led[0]].slug],
+                    resistor,
+                    ohms,
+                    report,
+                )
+
+
+def _report_led_current(
+    board: PartFacts, led: PartFacts, resistor: PartFacts, ohms: Decimal, report: _Report
+) -> None:
+    slugs = [led.slug, resistor.slug]
+    logic = board.low("logic_voltage")
+    forward = led.low("forward_voltage")
+    maximum = led.low("forward_current_max")
+    if logic is None or forward is None:
+        report.add(
+            "gpio",
+            "unknown",
+            f"The logic level of {board.name} or the forward voltage of {led.name} isn't "
+            "recorded, so the resistor can't be checked.",
+            slugs,
+            code="led_current",
+        )
+        return
+    if logic <= forward:
+        report.add(
+            "gpio",
+            "warning",
+            f"{board.name} puts out {_fmt(logic)} V, which is not above the {_fmt(forward)} V "
+            f"{led.name} needs, so it will not light.",
+            slugs,
+            code="led_current",
+        )
+        return
+    milliamps = (logic - forward) / ohms * 1000
+    shown = f"{milliamps:.1f}".rstrip("0").rstrip(".")
+    if maximum is not None and milliamps > maximum:
+        safe = int(((logic - forward) / maximum * 1000).to_integral_value(rounding="ROUND_CEILING"))
+        report.add(
+            "gpio",
+            "error",
+            f"{led.name} would get about {shown} mA through {_fmt(ohms)} ohms, above its "
+            f"{_fmt(maximum)} mA maximum. Use at least {safe} ohms.",
+            slugs,
+            code="led_current",
+        )
+        return
+    pin_limit = board.low("ioh")
+    if pin_limit is not None and milliamps > pin_limit:
+        report.add(
+            "gpio",
+            "warning",
+            f"{led.name} would draw about {shown} mA through {_fmt(ohms)} ohms, more than "
+            f"{board.name}'s {_fmt(pin_limit)} mA per pin.",
+            slugs,
+            code="led_current",
+        )
+        return
+    if milliamps < 1:
+        report.add(
+            "gpio",
+            "warning",
+            f"{led.name} gets only about {shown} mA through {_fmt(ohms)} ohms, so it will be "
+            "very dim.",
+            slugs,
+            code="led_current",
+        )
+        return
+    limit = f" (maximum {_fmt(maximum)} mA)" if maximum is not None else ""
+    report.add(
+        "gpio",
+        "ok",
+        f"{led.name} gets about {shown} mA through {_fmt(ohms)} ohms{limit}.",
+        slugs,
+        code="led_current",
+    )
+
+
 def validate_circuit(spec: ProjectSpec, facts: Mapping[str, PartFacts]) -> CircuitReport:
     component_count = sum(component.quantity for component in spec.components)
     if spec.board is None or spec.board.slug not in facts:
@@ -462,7 +744,8 @@ def validate_circuit(spec: ProjectSpec, facts: Mapping[str, PartFacts]) -> Circu
             part, quantity = boards[instance_id], 1
         else:
             component = instances[instance_id]
-            part, quantity = facts[component.slug], component.quantity
+            part = with_value(facts[component.slug], component.value)
+            quantity = component.quantity
         pin = next((p for p in part.pins if p.name == pin_name), None)
         if pin is None:
             report.add(
@@ -501,6 +784,8 @@ def validate_circuit(spec: ProjectSpec, facts: Mapping[str, PartFacts]) -> Circu
             _check_boards(index, first, second, report)
             continue
         if not on_board:
+            if _check_parts(index, first, second, report):
+                continue
             report.add(
                 "pins",
                 "unknown",
@@ -533,6 +818,11 @@ def validate_circuit(spec: ProjectSpec, facts: Mapping[str, PartFacts]) -> Circu
     for board_id, board in boards.items():
         _check_conflicts(uses[board_id], board, report)
     _check_completeness(spec, facts, connected, report)
+    _series_resistors(spec, facts, boards, report)
+    for component in spec.components:
+        problem = value_problem(facts[component.slug], component.value)
+        if problem:
+            report.add("pins", "error", problem, [component.slug], code="value_range")
     for board_id, board in boards.items():
         check_electrical(
             board,
@@ -614,7 +904,7 @@ def _selection_checks(
             if not chosen:
                 continue
         report = validate_selection(
-            board, [SelectedPart(facts[c.slug], c.quantity) for c in chosen]
+            board, [SelectedPart(with_value(facts[c.slug], c.value), c.quantity) for c in chosen]
         )
         checks.extend(report.checks)
     return checks

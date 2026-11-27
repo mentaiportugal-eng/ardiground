@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, choosingGuard, guestGuard, landingMatch } from './core/auth';
+import { authGuard, choosingGuard, closedGuard, guestGuard, landingMatch } from './core/auth';
 import { Shell } from './shell/shell';
 
 export const routes: Routes = [
@@ -21,6 +21,13 @@ export const routes: Routes = [
     canActivate: [choosingGuard],
     title: 'Welcome · Ardiground',
     loadComponent: () => import('./pages/welcome').then((m) => m.WelcomePage),
+  },
+  {
+    // The organization's evaluation ended, or the server is by invitation and they have none.
+    path: 'closed',
+    canActivate: [closedGuard],
+    title: 'Ardiground',
+    loadComponent: () => import('./pages/closed').then((m) => m.ClosedPage),
   },
   {
     // An invite link. Open to everyone: it asks signed-out people to sign in first.
@@ -57,6 +64,11 @@ export const routes: Routes = [
         path: 'create',
         title: 'AI Project Creator · Ardiground',
         loadComponent: () => import('./pages/ai-create').then((m) => m.AiCreatePage),
+      },
+      {
+        path: 'create/board',
+        title: 'AI Board Designer · Ardiground',
+        loadComponent: () => import('./pages/ai-board').then((m) => m.AiBoardPage),
       },
       {
         path: 'create/:draftId',

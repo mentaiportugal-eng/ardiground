@@ -1,5 +1,6 @@
 import type { SimPinState } from './avr-simulator';
 import type { ScreenConfig, WorkerCommand, WorkerEvent } from './wasm-simulator-protocol';
+import type { SonarDistance } from './ultrasonic';
 
 export type { ScreenConfig } from './wasm-simulator-protocol';
 
@@ -42,6 +43,7 @@ export class WasmSimulator {
       this.worker.onmessage = (event: MessageEvent<WorkerEvent>) => this.receive(event.data);
       this.worker.onerror = (event) => this.onProblem(`The simulator stopped: ${event.message}`);
       this.post({ type: 'start', wasm: this.wasm, inputs: { ...this.pending }, screens: this.screens });
+      for (const [echo, sonar] of this.sonars) this.post({ type: 'ultrasonic', trig: sonar.trig, echo, cm: sonar.cm });
     } else {
       if (this.pausedAt !== null) this.pausedFor += performance.now() - this.pausedAt;
       this.pausedAt = null;
@@ -80,6 +82,26 @@ export class WasmSimulator {
     if (!Number.isInteger(gpio)) return;
     this.pending[gpio] = high;
     this.post({ type: 'input', pin: gpio, high });
+  }
+
+  private readonly sonars = new Map<number, { trig: number; cm: number | null }>();
+
+  /** An ultrasonic module on these GPIOs (Arduino pin numbers); `distance` is read when it changes. */
+  attachUltrasonic(trig: string, echo: string, distance: () => SonarDistance): void {
+    const t = Number(trig);
+    const e = Number(echo);
+    if (!Number.isInteger(t) || !Number.isInteger(e)) return;
+    this.sonars.set(e, { trig: t, cm: distance() });
+    this.post({ type: 'ultrasonic', trig: t, echo: e, cm: distance() });
+  }
+
+  /** Tells the module the object moved. */
+  moveObject(echo: string, cm: SonarDistance): void {
+    const e = Number(echo);
+    const sonar = this.sonars.get(e);
+    if (!sonar) return;
+    sonar.cm = cm;
+    this.post({ type: 'ultrasonic', trig: sonar.trig, echo: e, cm });
   }
 
   /** Text typed into the Serial monitor, for Serial.read(). */

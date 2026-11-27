@@ -6,7 +6,8 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
 
-from app.schemas.api import ORMModel
+from app.schemas.api import AccountTrial, ORMModel
+from app.schemas.organizations import InviteRole, OrganizationDetails
 
 UserFilter = Literal["all", "admins", "disabled"]
 
@@ -190,6 +191,8 @@ class AdminOrganization(BaseModel):
     custom_pending: bool
     member_count: int
     created_at: datetime
+    # Set while the organization is on an evaluation, and after it ends until it's removed.
+    trial: AccountTrial | None = None
 
 
 class AdminOrganizationMember(BaseModel):
@@ -198,6 +201,10 @@ class AdminOrganizationMember(BaseModel):
     display_name: str | None
     role: str
     joined_at: datetime
+    # Today's use (UTC day; AI over the last 24 hours), to spot scraping on an evaluation.
+    lookups_today: int = 0
+    downloads_today: int = 0
+    ai_tokens_24h: int = 0
 
 
 class AdminOrganizationDetail(AdminOrganization):
@@ -216,6 +223,58 @@ class CustomLimits(BaseModel):
     ai_daily_tokens_per_member: Limit | None = None
 
 
+class TrialSettings(BaseModel):
+    """An evaluation's end date and limits. Null limits use the defaults (services/trials.py)."""
+
+    ends_at: datetime
+    downloads: bool = False
+    daily_lookups: Annotated[int | None, Field(ge=10, le=1_000_000)] = None
+    ai_daily_tokens: Annotated[int | None, Field(ge=0, le=1_000_000_000)] = None
+
+
 class AdminOrganizationUpdate(BaseModel):
     plan_code: Annotated[str | None, StringConstraints(max_length=40)] = None
     custom_limits: CustomLimits | None = None
+    # Sets or changes the evaluation. Sent as null, it removes it: a normal organization.
+    trial: TrialSettings | None = None
+
+
+class AdminEvaluationCreate(OrganizationDetails):
+    """A company's evaluation: an organization on trial, and a join link for its first person."""
+
+    plan_code: Annotated[str, StringConstraints(max_length=40)] = "team"
+    trial: TrialSettings
+    invite_role: InviteRole = "admin"
+
+
+class AdminInviteCreate(BaseModel):
+    role: InviteRole = "member"
+
+
+class AdminInviteCreated(BaseModel):
+    # Shown once: only its hash is stored.
+    url: str
+    role: InviteRole
+    expires_at: datetime
+
+
+class AdminEvaluationCreated(BaseModel):
+    organization: AdminOrganizationDetail
+    invite: AdminInviteCreated
+
+
+class AdminOrganizationEvent(ORMModel):
+    id: uuid.UUID
+    actor_username: str
+    action: str
+    target_type: str
+    target_label: str
+    detail: dict[str, Any]
+    created_at: datetime
+
+
+class AdminOrganizationEventPage(BaseModel):
+    items: list[AdminOrganizationEvent]
+    total: int
+    page: int
+    page_size: int

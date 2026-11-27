@@ -36,6 +36,34 @@ def _ends(
     return board, part
 
 
+def _beyond_resistor(
+    spec: ProjectSpec,
+    facts: Mapping[str, PartFacts],
+    slugs: Mapping[str, str],
+    end: PinRef,
+) -> PinRef | None:
+    """For a resistor's terminal, the part pin on its other terminal: the LED it is in series
+    with. A signal that reaches the LED through a resistor is still that LED's signal."""
+    part = facts.get(slugs.get(end.instance_id, ""))
+    if part is None or not part.has("resistance"):
+        return None
+    other = next((p.name for p in part.pins if p.name != end.pin), None)
+    for connection in spec.connections:
+        for here, there in (
+            (connection.source, connection.target),
+            (connection.target, connection.source),
+        ):
+            if (
+                here.instance_id == end.instance_id
+                and here.unit == end.unit
+                and here.pin == other
+                and there.instance_id in slugs
+                and not spec.is_board(there.instance_id)
+            ):
+                return there
+    return None
+
+
 def pin_assignments(
     spec: ProjectSpec, facts: Mapping[str, PartFacts], board_id: str = BOARD_INSTANCE_ID
 ) -> list[PinAssignment]:
@@ -65,13 +93,18 @@ def pin_assignments(
             continue
         if slugs[part_end.instance_id] not in facts:
             continue
+        beyond = _beyond_resistor(spec, facts, slugs, part_end)
+        if beyond is not None and slugs.get(beyond.instance_id) in facts:
+            part_end = beyond
         part_pin = next(
             (p for p in facts[slugs[part_end.instance_id]].pins if p.name == part_end.pin), None
         )
         board_kind = kinds.get(board_end.pin)
         if part_pin is None or board_kind is None:
             continue
-        if part_pin.kind == "ground" or (part_pin.kind == "power" and board_kind in _POWER_VOLTS):
+        if part_pin.kind in ("ground", "power_out") or (
+            part_pin.kind == "power" and board_kind in _POWER_VOLTS
+        ):
             continue
         if spec.is_board(part_end.instance_id):
             if board_kind in _NOT_SIGNALS or part_pin.kind in _NOT_SIGNALS:
@@ -114,6 +147,8 @@ def build_nets(
         voltage: float | None
         if kind == "ground":
             name, signal_type, voltage, color = "GND", "ground", 0.0, COLOR_GROUND
+        elif kind == "power_in":
+            name, signal_type, voltage, color = "VIN", "power", None, COLOR_5V
         elif kind in _POWER_VOLTS:
             voltage = _POWER_VOLTS[kind]
             name = "VCC_5V" if voltage == 5.0 else "VCC_3V3"

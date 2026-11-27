@@ -1,5 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { Icon } from '../../shared/icon';
+import { SonarControl } from './simulator/sonar-control';
+import { FaultPanel } from './simulator/fault-panel';
+import { FirmwareProblemPanel } from './firmware-problem';
 import { Unavailable } from '../../shared/unavailable';
 import { ProjectStore } from './project-store';
 import { SimulationStore } from './simulation-store';
@@ -16,7 +19,7 @@ const UNSUPPORTED_CATEGORIES = new Set(['display', 'sensor']);
  */
 @Component({
   selector: 'app-playground-tab',
-  imports: [Icon, Unavailable, TranslatePipe],
+  imports: [Icon, Unavailable, TranslatePipe, SonarControl, FirmwareProblemPanel, FaultPanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="wrap enter">
@@ -29,6 +32,7 @@ const UNSUPPORTED_CATEGORIES = new Set(['display', 'sensor']);
 
       @if (sim.blocker(); as why) {
         <app-unavailable icon="terminal" heading="Simulation can't run yet" [reason]="why" />
+        <app-firmware-problem />
       } @else if (!sim.apiLimits() && unsupported().length) {
         <p class="banner banner-warn small" data-testid="sim-limits">
           {{ 'Not simulated:' | t }} {{ unsupported().join(', ') | t }}{{ '. Their pins still run, but nothing answers them, so code that waits for one may stall.' | t }}
@@ -84,6 +88,12 @@ const UNSUPPORTED_CATEGORIES = new Set(['display', 'sensor']);
             } @else {
               <p class="small faint">{{ 'No signal pins are wired yet.' | t }}</p>
             }
+            @if (sim.sonars().length) {
+              <h3 class="sonar-title small">{{ 'Proximity sensor' | t }}</h3>
+              <app-sonar-control />
+            }
+            <h3 class="sonar-title small">{{ 'Try a fault' | t }}</h3>
+            <app-fault-panel />
           </div>
         </section>
 
@@ -118,6 +128,7 @@ const UNSUPPORTED_CATEGORIES = new Set(['display', 'sensor']);
     </div>
   `,
   styles: `
+    .sonar-title { margin: 12px 0 2px; color: var(--text-2); font-weight: 600; }
     .wrap { display: flex; flex-direction: column; gap: 14px; max-width: 1100px; padding: 16px 18px 28px; }
     .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .shots { display: flex; flex-wrap: wrap; gap: 16px; }
@@ -191,9 +202,8 @@ export class PlaygroundTab implements OnInit {
   );
 
   protected readonly unsupported = computed(() =>
-    this.store
-      .parts()
-      .filter((p) => p.slug !== 'seeed-grove-4-digit-display')
+    [...this.store.parts(), ...this.store.customModules()]
+      .filter((p) => p.slug !== 'seeed-grove-4-digit-display' && p.slug !== 'hc-sr04')
       .filter((p) => UNSUPPORTED_CATEGORIES.has(this.store.catalogue().find((c) => c.slug === p.slug)?.category ?? ''))
       .map((p) => this.store.partTitle(p)),
   );
@@ -201,9 +211,9 @@ export class PlaygroundTab implements OnInit {
     const spec = this.store.spec();
     const report = this.store.validation();
     return [
-      { label: 'A board is selected', done: !!spec?.board },
-      { label: 'Components are selected', done: (spec?.components?.length ?? 0) > 0 },
-      { label: 'Circuit is wired', done: (spec?.connections?.length ?? 0) > 0 },
+      { label: 'A board is selected', done: this.store.testBoards().length > 0 },
+      { label: 'Components are selected', done: this.store.parts().length + this.store.customModules().length > 0 },
+      { label: 'Circuit is wired', done: (spec?.connections?.length ?? 0) > 0 || this.store.customModules().length > 0 },
       {
         label: 'Circuit has no validation errors',
         done: !!report && report.circuit.status !== 'errors' && report.circuit.status !== 'no_board',
@@ -219,7 +229,7 @@ export class PlaygroundTab implements OnInit {
 
   /** With several boards, each board's code and build count. */
   private boardChecks(): { label: string; done: boolean }[] {
-    const boards = this.store.projectBoards();
+    const boards = this.store.testBoards();
     const engines = this.sim.engines();
     const builds = this.sim.builds();
     return [
@@ -230,7 +240,7 @@ export class PlaygroundTab implements OnInit {
   }
 
   protected boardTitle(id: string): string {
-    return this.store.projectBoards().find((b) => b.id === id)?.title ?? '';
+    return this.store.testBoards().find((b) => b.id === id)?.title ?? '';
   }
 
   ngOnInit(): void {

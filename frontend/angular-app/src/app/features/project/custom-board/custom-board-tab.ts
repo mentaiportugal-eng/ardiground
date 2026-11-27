@@ -1,3 +1,4 @@
+import { RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -9,6 +10,8 @@ import { ConfirmDialog } from '../../../shared/confirm-dialog';
 import { Icon } from '../../../shared/icon';
 import { Spinner } from '../../../shared/loading';
 import { ProjectStore } from '../project-store';
+import { SafetyVerdict } from '../../../shared/safety-verdict';
+import { Board3DView } from './board-3d';
 import { BoardCanvas, CopperLayers, Moved, Reshaped } from './board-canvas';
 import { PartPicker, PickedPart } from './part-picker';
 import { SchematicCanvas, SchematicMoved } from './schematic-canvas';
@@ -59,7 +62,7 @@ const half = (v: number) => Math.round(v * 2) / 2;
 /** The Circuit tab of a project whose board is designed for it: blocks, connections, checks and the KiCad export. */
 @Component({
   selector: 'app-custom-board-tab',
-  imports: [BoardCanvas, ConfirmDialog, Icon, PartPicker, SchematicCanvas, Spinner, TranslatePipe],
+  imports: [Board3DView, BoardCanvas, ConfirmDialog, Icon, PartPicker, RouterLink, SafetyVerdict, SchematicCanvas, Spinner, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (board(); as b) {
@@ -77,13 +80,16 @@ const half = (v: number) => Math.round(v * 2) / 2;
                 {{ (c.ok ? 'No errors' : '{count} errors') | t: { count: errorCount() } }}
               </span>
             }
+            <a class="btn" data-testid="test-board" [routerLink]="['/projects', store.project()?.id, 'playground']" [attr.title]="'Run the code in the simulator, with the library parts plugged in' | t">
+              <app-icon name="play" [size]="15" /> {{ 'Test the board' | t }}</a>
             @if (owner() && isEsp32()) {
               <button class="btn" type="button" data-testid="make-code" [disabled]="coding()" (click)="askForCode()">
                 @if (coding()) { <app-spinner [size]="14" /> } @else { <app-icon name="code" [size]="15" /> }
                 {{ 'Make monitoring code' | t }}
               </button>
             }
-            <button class="btn" type="button" data-testid="kicad-download" [disabled]="!check()?.ok || exporting()" (click)="download()">
+            <button class="btn" type="button" data-testid="kicad-download" [disabled]="!check() || exporting()" (click)="download()"
+              [attr.title]="check()?.ok ? null : ('The design has errors: the project downloads as a draft, with the errors listed.' | t)">
               @if (exporting()) { <app-spinner [size]="14" /> } @else { <app-icon name="download" [size]="15" /> }
               {{ 'Download KiCad project' | t }}
             </button>
@@ -101,6 +107,8 @@ const half = (v: number) => Math.round(v * 2) / 2;
         <div class="modes" role="tablist" [attr.aria-label]="'Custom board view' | t">
           <button type="button" role="tab" data-testid="mode-board" [class.on]="mode() === 'board'" [attr.aria-selected]="mode() === 'board'" (click)="mode.set('board')">
             <app-icon name="chip" [size]="14" /> {{ 'Board' | t }}</button>
+          <button type="button" role="tab" data-testid="mode-3d" [class.on]="mode() === '3d'" [attr.aria-selected]="mode() === '3d'" (click)="mode.set('3d')">
+            <app-icon name="cube" [size]="14" /> {{ '3D' | t }}</button>
           <button type="button" role="tab" data-testid="mode-schematic" [class.on]="mode() === 'schematic'" [attr.aria-selected]="mode() === 'schematic'" (click)="mode.set('schematic')">
             <app-icon name="circuit" [size]="14" /> {{ 'Schematic' | t }}</button>
           <button type="button" role="tab" data-testid="mode-design" [class.on]="mode() === 'design'" [attr.aria-selected]="mode() === 'design'" (click)="mode.set('design')">
@@ -189,6 +197,30 @@ const half = (v: number) => Math.round(v * 2) / 2;
                     {{ 'Drag parts to place them. Select one, then R turns it and the arrow keys nudge it (Shift for bigger steps). Dashed lines are connections still to route; yellow ones carry supply current. Red marks parts that overlap or leave the board.' | t }}
                   </p>
                   <p class="small muted">{{ '{placed} of {total} parts placed by you; the rest are placed automatically around them.' | t: { placed: pinnedCount(), total: v.parts.length } }}</p>
+                } @else if (layoutError(); as e) {
+                  <p class="small">{{ e | t }}</p>
+                } @else {
+                  <p class="small muted"><app-spinner [size]="14" /> {{ 'Drawing the board…' | t }}</p>
+                }
+              </div>
+            </section>
+          } @else if (mode() === '3d') {
+            <section class="panel" data-testid="cb-3d">
+              <div class="panel-title">
+                <h3>{{ '3D' | t }}</h3>
+                @if (layout(); as v) { <span class="small faint mono">{{ v.width }} × {{ v.height }} mm · {{ '{n} parts' | t: { n: v.parts.length } }}</span> }
+              </div>
+              <div class="panel-body">
+                @if (layout(); as v) {
+                  <app-board-3d [view]="v" [routed]="routedNow()" />
+                  <p class="small faint legend">{{ 'Drag to turn the board, scroll to zoom, point at a part to see what it is. Part bodies are drawn from their footprints, to show where things go and how tall they stand. They are not 3D models from the makers.' | t }}</p>
+                  @if (!routedNow()) {
+                    <p class="small faint">{{ 'The lines over the board are the connections still to route: yellow carry supply, blue are signals. Route the board to see real copper tracks.' | t }}</p>
+                    <button class="btn btn-primary" type="button" data-testid="route-board-3d" [disabled]="!check()?.ok || routing() || !fabrication()?.available"
+                      [attr.title]="fabrication()?.available ? null : (fabrication()?.reason ?? '' | t)" (click)="route()">
+                      @if (routing()) { <app-spinner [size]="14" /> {{ 'Routing… about a minute' | t }} } @else { <app-icon name="wire" [size]="14" /> {{ 'Route' | t }} }
+                    </button>
+                  }
                 } @else if (layoutError(); as e) {
                   <p class="small">{{ e | t }}</p>
                 } @else {
@@ -301,6 +333,41 @@ const half = (v: number) => Math.round(v * 2) / 2;
               </div>
             </section>
 
+            <section class="panel" data-testid="cb-modules">
+              <div class="panel-title">
+                <h3>{{ 'Library parts' | t }}</h3>
+                @if (owner()) {
+                  <select class="add" data-testid="add-module" [attr.aria-label]="'Add a part from the library' | t" [disabled]="addingModule() || !hasStandIn()"
+                    (change)="addModule($any($event.target))">
+                    <option value="">{{ '+ Add from the components library…' | t }}</option>
+                    @for (c of libraryParts(); track c.slug) { <option [value]="c.slug">{{ c.name }}</option> }
+                  </select>
+                }
+              </div>
+              <div class="panel-body">
+                @if (!hasStandIn()) {
+                  <p class="small muted">{{ 'Library parts can be plugged into boards with an ATmega328P or an ESP32-DevKitC controller.' | t }}</p>
+                } @else {
+                  <p class="small muted">{{ 'A part from the library plugs into a pin header on the board. Its supply goes to the 5 V or 3.3 V net, its ground to GND, and each signal to a free controller pin. Press Test the board to run the code with it.' | t }}</p>
+                }
+                @for (part of modules(); track part.instance_id) {
+                  <article class="block" [attr.data-module]="part.instance_id">
+                    <div class="block-head">
+                      <strong class="name">{{ part.value }}</strong>
+                      <span class="badge mono">{{ part.instance_id }}</span>
+                      @if (owner()) {
+                        <button class="icon-btn" type="button" [attr.aria-label]="'Remove {name}' | t: { name: part.value }" (click)="removeModule(part.instance_id)">
+                          <app-icon name="trash" [size]="15" /></button>
+                      }
+                    </div>
+                    <p class="small muted mono">{{ part.module_pins?.join(', ') }}</p>
+                  </article>
+                } @empty {
+                  <p class="small faint">{{ 'No library parts on this board yet.' | t }}</p>
+                }
+              </div>
+            </section>
+
             <section class="panel" data-testid="cb-connectors">
               <div class="panel-title">
                 <h3>{{ 'Parts and connectors' | t }}</h3>
@@ -387,6 +454,7 @@ const half = (v: number) => Math.round(v * 2) / 2;
           </div>
 
           <aside class="side">
+            <app-safety-verdict class="safety-slot" [report]="check()?.safety" />
             <section class="panel" data-testid="cb-checks">
               <div class="panel-title"><h3>{{ 'Checks' | t }}</h3></div>
               <div class="panel-body">
@@ -532,6 +600,14 @@ export class CustomBoardTab {
   protected readonly library = signal<BlockDef[]>([]);
   protected readonly defs = computed<Record<string, BlockDef>>(() => Object.fromEntries(this.library().map((d) => [d.slug, d])));
   protected readonly board = computed(() => this.store.spec()?.custom_board ?? null);
+  /** Parts from the components library plugged into the board. */
+  protected readonly modules = computed(() => (this.board()?.parts ?? []).filter((p) => !!p.module));
+  protected readonly libraryParts = computed(() =>
+    this.store.catalogue().filter((c) => c.buildable && !['board', 'passive', 'power'].includes(c.category)),
+  );
+  /** Only a controller that stands in for a development board can be tested with library parts. */
+  protected readonly hasStandIn = computed(() => this.store.testBoards().length > 0 && this.isStandIn());
+  protected readonly addingModule = signal(false);
   protected readonly owner = this.store.isOwner;
   protected readonly check = signal<BoardCheck | null>(null);
   protected readonly checking = signal(false);
@@ -540,7 +616,7 @@ export class CustomBoardTab {
   protected readonly fabricating = signal(false);
   protected readonly fabrication = computed(() => this.store.capabilities()?.fabrication ?? null);
   protected readonly message = signal<{ text: string; error: boolean; params?: Record<string, string> } | null>(null);
-  protected readonly mode = signal<'board' | 'schematic' | 'design'>('board');
+  protected readonly mode = signal<'board' | '3d' | 'schematic' | 'design'>('board');
   protected readonly picking = signal(false);
   /** Pins of the parts on the board, by symbol, loaded once each. */
   protected readonly pinMap = signal<PinMap>({});
@@ -690,6 +766,44 @@ export class CustomBoardTab {
       this.redraw$.next(board);
       for (const part of board.parts ?? []) this.loadPins(part.symbol);
     });
+  }
+
+  private isStandIn(): boolean {
+    const mcu = this.store.testBoards()[0]?.slug;
+    return mcu === 'mcu-atmega328p' || mcu === 'mcu-esp32-devkitc';
+  }
+
+  protected async addModule(select: HTMLSelectElement): Promise<void> {
+    const slug = select.value;
+    select.value = '';
+    const board = this.board();
+    if (!slug || !board || this.addingModule()) return;
+    this.addingModule.set(true);
+    try {
+      const made = await firstValueFrom(this.api.addModule(board, slug));
+      this.edit(() => made.board);
+      const name = this.store.nameOf(slug);
+      this.message.set(
+        made.notes.length
+          ? { text: '{name} is plugged in as {id}, but: {notes}', error: true, params: { name, id: made.instance_id, notes: made.notes.join(' ') } }
+          : { text: '{name} is plugged in as {id}. Its pins are in the nets below.', error: false, params: { name, id: made.instance_id } },
+      );
+    } catch (error) {
+      this.message.set({ text: apiErrorMessage(error), error: true });
+    } finally {
+      this.addingModule.set(false);
+    }
+  }
+
+  protected async removeModule(instanceId: string): Promise<void> {
+    const board = this.board();
+    if (!board) return;
+    try {
+      const without = await firstValueFrom(this.api.removeModule(board, instanceId));
+      this.edit(() => without);
+    } catch (error) {
+      this.message.set({ text: apiErrorMessage(error), error: true });
+    }
   }
 
   private edit(change: (board: CustomBoard) => CustomBoard): void {
@@ -1084,8 +1198,10 @@ export class CustomBoardTab {
     this.exporting.set(true);
     this.message.set(null);
     try {
-      const blob = await firstValueFrom(this.api.kicad(board));
-      saveBlob(this.fileName('kicad'), blob);
+      const draft = !this.check()?.ok;
+      const blob = await firstValueFrom(this.api.kicad(board, draft));
+      saveBlob(this.fileName(draft ? 'kicad-draft' : 'kicad'), blob);
+      if (draft) this.message.set({ text: 'Downloaded as a draft: the checks still find errors, listed in DRAFT-ERRORS.txt. Fix them before you order or build the board.', error: true });
     } catch (error) {
       this.message.set({ text: await blobErrorMessage(error), error: true });
     } finally {

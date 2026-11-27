@@ -148,7 +148,7 @@ function isPhysical(spec: Spec): boolean {
                     <tr>
                       <th scope="row">{{ spec.label | t }}</th>
                       <td class="mono">{{ spec.value | t }}</td>
-                      <td class="cite"><a class="mono" [href]="sourceUrl(spec.source_key)" target="_blank" rel="noopener noreferrer" [title]="(sourceTitle(spec.source_key)) | t">[{{ spec.source_key | t }}]</a></td>
+                      <td class="cite"><a class="mono" [attr.href]="sourceUrl(spec.source_key) || null" target="_blank" rel="noopener noreferrer" [title]="(sourceTitle(spec.source_key)) | t">[{{ spec.source_key | t }}]</a></td>
                     </tr>
                   }
                 </tbody></table>
@@ -198,7 +198,7 @@ function isPhysical(spec: Spec): boolean {
                 <table class="specs"><tbody>
                   @for (spec of physical(); track spec.key) {
                     <tr><th scope="row">{{ spec.label | t }}</th><td class="mono">{{ spec.value | t }}</td>
-                      <td class="cite"><a class="mono" [href]="sourceUrl(spec.source_key)" target="_blank" rel="noopener noreferrer" [title]="(sourceTitle(spec.source_key)) | t">[{{ spec.source_key | t }}]</a></td></tr>
+                      <td class="cite"><a class="mono" [attr.href]="sourceUrl(spec.source_key) || null" target="_blank" rel="noopener noreferrer" [title]="(sourceTitle(spec.source_key)) | t">[{{ spec.source_key | t }}]</a></td></tr>
                   }
                 </tbody></table>
               }
@@ -210,7 +210,7 @@ function isPhysical(spec: Spec): boolean {
                 <table class="specs"><tbody>
                   @for (spec of electrical(); track spec.key) {
                     <tr><th scope="row">{{ spec.label | t }}</th><td class="mono">{{ spec.value | t }}</td>
-                      <td class="cite"><a class="mono" [href]="sourceUrl(spec.source_key)" target="_blank" rel="noopener noreferrer" [title]="(sourceTitle(spec.source_key)) | t">[{{ spec.source_key | t }}]</a></td></tr>
+                      <td class="cite"><a class="mono" [attr.href]="sourceUrl(spec.source_key) || null" target="_blank" rel="noopener noreferrer" [title]="(sourceTitle(spec.source_key)) | t">[{{ spec.source_key | t }}]</a></td></tr>
                   }
                 </tbody></table>
               } @else { <p class="panel-body muted">{{ 'No electrical limits are held for this product.' | t }}</p> }
@@ -249,7 +249,7 @@ function isPhysical(spec: Spec): boolean {
                 <h3 class="label">{{ 'Sources' | t }}</h3>
                 @for (source of c.sources; track source.key) {
                   <p><span class="mono faint">[{{ source.key | t }}]</span>&ngsp;
-                    <a [href]="source.url" target="_blank" rel="noopener noreferrer">{{ source.title | t }}</a>
+                    <a [attr.href]="source.url || null" target="_blank" rel="noopener noreferrer">{{ source.title | t }}</a>
                     @if (source.license) { <span class="faint small"> · {{ source.license | t }}</span> }
                     @if (source.retrieved_on) { <span class="faint small"> {{ '· retrieved' | t }} {{ source.retrieved_on | localDate: 'MMM d, y' }}</span> }</p>
                 }
