@@ -240,3 +240,155 @@ def test_openai_requires_explicit_model() -> None:
     )
     with pytest.raises(AINotConfigured):
         create_provider(settings)
+
+
+# ---- Gemini (REST, no SDK)
+
+
+def gemini_response(
+    text: str = '{"value": "ok"}', finish: str = "STOP", **extra: Any
+) -> dict[str, Any]:
+    return {
+        "candidates": [
+            {
+                "content": {
+                    "role": "model",
+                    "parts": [{"text": "thinking…", "thought": True}, {"text": text}],
+                },
+                "finishReason": finish,
+            }
+        ],
+        "usageMetadata": {
+            "promptTokenCount": 12,
+            "candidatesTokenCount": 5,
+            "thoughtsTokenCount": 30,
+        },
+        "modelVersion": "gemini-4-argon-001",
+        **extra,
+    }
+
+
+def gemini_provider(handler, *, model: str = "gemini-4-argon", retries: int = 0) -> Any:
+    from app.ai.providers.gemini_provider import GeminiProvider
+
+    return GeminiProvider(
+        api_key="gemini-test-key",
+        model=model,
+        effort="high",
+        timeout_seconds=5,
+        max_retries=retries,
+        http_client=httpx2.Client(transport=httpx2.MockTransport(handler)),
+    )
+
+
+def test_gemini_sends_key_schema_instructions_and_thinking() -> None:
+    seen: dict[str, Any] = {}
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        seen["url"] = str(request.url)
+        seen["key"] = request.headers.get("x-goog-api-key")
+        seen["body"] = json.loads(request.content)
+        return httpx2.Response(200, json=gemini_response())
+
+    result = run(gemini_provider(handler))
+    assert result.output == Answer(value="ok")
+    # The thought part is left out; thinking is counted as output.
+    assert (result.input_tokens, result.output_tokens) == (12, 35)
+    assert result.model == "gemini-4-argon-001"
+    assert seen["url"].endswith("/v1beta/models/gemini-4-argon:generateContent")
+    assert "key=" not in seen["url"]  # the key goes in a header, never in a logged URL
+    assert seen["key"] == "gemini-test-key"
+    body = seen["body"]
+    assert body["systemInstruction"] == {"parts": [{"text": "sys"}]}
+    assert body["contents"] == [{"role": "user", "parts": [{"text": "usr"}]}]
+    config = body["generationConfig"]
+    assert config["responseMimeType"] == "application/json"
+    assert config["responseJsonSchema"] == Answer.model_json_schema()
+    assert config["maxOutputTokens"] == 1000
+    assert config["thinkingConfig"] == {"thinkingLevel": "HIGH"}
+
+
+def test_gemini_older_models_get_no_thinking_level() -> None:
+    bodies: list[dict[str, Any]] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        bodies.append(json.loads(request.content))
+        return httpx2.Response(200, json=gemini_response())
+
+    run(gemini_provider(handler, model="gemini-2.5-flash"))
+    assert "thinkingConfig" not in bodies[0]["generationConfig"]
+
+
+def test_gemini_puts_a_refused_schema_in_the_instructions() -> None:
+    bodies: list[dict[str, Any]] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        bodies.append(json.loads(request.content))
+        if len(bodies) == 1:
+            error = {"code": 400, "message": "response_json_schema is too complex"}
+            return httpx2.Response(400, json={"error": {**error, "status": "INVALID_ARGUMENT"}})
+        return httpx2.Response(200, json=gemini_response('```json\n{"value": "ok"}\n```'))
+
+    assert run(gemini_provider(handler)).output == Answer(value="ok")
+    retry = bodies[1]
+    assert "responseJsonSchema" not in retry["generationConfig"]
+    assert '"value"' in retry["systemInstruction"]["parts"][0]["text"]
+
+
+@pytest.mark.parametrize(
+    ("response", "error"),
+    [
+        (gemini_response(finish="SAFETY"), AIRefused),
+        (gemini_response(promptFeedback={"blockReason": "PROHIBITED_CONTENT"}), AIRefused),
+        (gemini_response(finish="MAX_TOKENS"), AIInvalidOutput),
+        (gemini_response('{"wrong": 1}'), AIInvalidOutput),
+        ({"candidates": []}, AIInvalidOutput),
+    ],
+)
+def test_gemini_answers_that_cant_be_used(response: dict[str, Any], error: type) -> None:
+    with pytest.raises(error):
+        run(gemini_provider(lambda _: httpx2.Response(200, json=response)))
+
+
+@pytest.mark.parametrize(
+    ("status", "error"),
+    [
+        (401, AIAuthenticationFailed),
+        (403, AIAuthenticationFailed),
+        (429, AIUnavailable),
+        (503, AIUnavailable),
+        (400, AIRequestRejected),
+    ],
+)
+def test_gemini_http_errors(status: int, error: type) -> None:
+    body = {"error": {"code": status, "message": "nope", "status": "X"}}
+    with pytest.raises(error):
+        run(gemini_provider(lambda _: httpx2.Response(status, json=body)))
+
+
+def test_gemini_retries_a_busy_service(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("app.ai.providers.gemini_provider.time.sleep", lambda _: None)
+    calls: list[int] = []
+
+    def handler(_: httpx2.Request) -> httpx2.Response:
+        calls.append(1)
+        if len(calls) < 3:
+            return httpx2.Response(503, json={"error": {"message": "busy"}})
+        return httpx2.Response(200, json=gemini_response())
+
+    assert run(gemini_provider(handler, retries=2)).output == Answer(value="ok")
+    assert len(calls) == 3
+
+
+def test_gemini_needs_a_key() -> None:
+    settings = get_settings().model_copy(update={"ai_provider": "gemini"})
+    with pytest.raises(AINotConfigured):
+        create_provider(settings)
+
+
+def test_gemini_is_chosen_with_its_default_model() -> None:
+    settings = get_settings().model_copy(
+        update={"ai_provider": "gemini", "gemini_api_key": get_settings().secret_key}
+    )
+    provider = create_provider(settings)
+    assert (provider.name, provider.model) == ("gemini", "gemini-4-argon")

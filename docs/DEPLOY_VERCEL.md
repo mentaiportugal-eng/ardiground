@@ -36,6 +36,7 @@ The backoffice's `vercel.json` installs and builds from the workspace two folder
    | `ALLOWED_ORIGINS` | Optional. Other sites allowed to send writes. The two addresses above are always allowed |
    | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | From a GitHub OAuth App (next step) |
    | `ANTHROPIC_API_KEY` | A server-side API key. Without it, AI features say they are not configured |
+   | `AI_PROVIDER`, `GEMINI_API_KEY`, `AI_MODEL` | Optional. `AI_PROVIDER=gemini` with a Gemini API key (Google AI Studio) uses Gemini instead of Claude. `AI_MODEL` defaults to `gemini-4-argon`; `AI_EFFORT` sets its thinking level |
    | `COMPILER_URL`, `COMPILER_TOKEN` | The compile service's address and token (compiler/README.md). Without them, Compile and the Playground say compiling isn't available |
 
    Keep `TOKEN_ENCRYPTION_KEY` safe. Changing it makes stored GitHub tokens unreadable.

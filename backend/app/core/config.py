@@ -37,7 +37,7 @@ class Settings(BaseSettings):
     github_timeout_seconds: float = 10.0
 
     # Runtime AI uses server-side API keys only, never a personal Claude login or subscription.
-    ai_provider: Literal["anthropic", "openai"] = "anthropic"
+    ai_provider: Literal["anthropic", "openai", "gemini"] = "anthropic"
     ai_model: str | None = None
     ai_effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
     ai_refusal_fallbacks: bool = True
@@ -50,6 +50,8 @@ class Settings(BaseSettings):
     anthropic_api_key: SecretStr = SecretStr("")
     anthropic_base_url: str | None = None
     openai_api_key: SecretStr = SecretStr("")
+    gemini_api_key: SecretStr = SecretStr("")
+    gemini_base_url: str | None = None
 
     # GitHub usernames allowed to review community hardware submissions.
     hardware_reviewers: Annotated[list[str], NoDecode] = []
