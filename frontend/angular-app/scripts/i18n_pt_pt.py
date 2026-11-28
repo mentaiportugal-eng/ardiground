@@ -6,6 +6,7 @@ Anything not listed here uses the Brazilian text, which reads the same in Portug
 
 PT_PT = {
     # ---- Navigation, sign-in and settings
+    '3 (two driven, one caster)': '3 (duas com motor, uma roda livre)',
     'The AI account on this server has run out of credit. Add credit with the AI provider (for Gemini, in Google AI Studio), then try again.': 'A conta de IA deste servidor ficou sem crédito. Adicione crédito no fornecedor de IA (para o Gemini, no Google AI Studio) e tente outra vez.',
     'Camera': 'Câmara',
     'Labels': 'Etiquetas',

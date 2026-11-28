@@ -2,10 +2,12 @@
 
 from app.ai.schemas.draft import SelectionItem
 from app.ai.schemas.project_analysis import ProjectAnalysis
+from app.model_3d.services.vehicle import vehicle_wheels
 from app.schemas.project_spec import (
     BoardSelection,
     ComponentInstance,
     Documentation,
+    EnclosureConfig,
     ProjectSpec,
     Requirements,
 )
@@ -52,4 +54,16 @@ def build_project_spec(
             assumptions=_short([*analysis.assumptions, *assumptions]),
             warnings=_short(warnings),
         ),
+        enclosure=_enclosure_for(prompt, analysis),
     )
+
+
+def _enclosure_for(prompt: str, analysis: ProjectAnalysis) -> EnclosureConfig | None:
+    """A car or wheeled robot gets a chassis with wheels; anything else keeps the default box."""
+    wheels = vehicle_wheels(
+        prompt,
+        analysis.objective,
+        " ".join(analysis.functional_requirements),
+        " ".join(analysis.constraints),
+    )
+    return EnclosureConfig(style="vehicle", wheels=wheels) if wheels else None

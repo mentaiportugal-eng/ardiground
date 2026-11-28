@@ -4,6 +4,7 @@ export const PT_PT: Record<string, string> = {
   "+ Connect…": "+ Ligar…",
   ". Their pins still run, but nothing answers them, so code that waits for one may stall.": ". Os pinos continuam a funcionar, mas nada lhes responde, por isso um código que espere por um deles pode bloquear.",
   "12 V lead-acid, keeps it running in a power cut": "Chumbo-ácido de 12 V, mantém a placa a funcionar num corte de energia",
+  "3 (two driven, one caster)": "3 (duas com motor, uma roda livre)",
   "3D Model tab": "Separador Modelo 3D",
   "3D enclosure fit:": "Encaixe na caixa 3D:",
   "3D model of the enclosure": "Modelo 3D da caixa",

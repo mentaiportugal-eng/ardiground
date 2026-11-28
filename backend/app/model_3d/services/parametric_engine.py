@@ -22,7 +22,14 @@ from app.schemas.project_spec import (
 )
 from app.services.hardware.compatibility import PartFacts
 
-CORNER_RADIUS = {"minimal": 1.5, "rounded": 7.0, "compact": 3.0, "industrial": 0.6, "custom": 4.0}
+CORNER_RADIUS = {
+    "minimal": 1.5,
+    "rounded": 7.0,
+    "compact": 3.0,
+    "industrial": 0.6,
+    "custom": 4.0,
+    "vehicle": 5.0,
+}
 STANDOFF_MM = 6.0
 GAP_MM = 3.0
 PCB_MM = 1.6

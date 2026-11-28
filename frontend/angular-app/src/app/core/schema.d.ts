@@ -3837,7 +3837,7 @@ export interface components {
              * @default rounded
              * @enum {string}
              */
-            style: "minimal" | "rounded" | "compact" | "industrial" | "custom";
+            style: "minimal" | "rounded" | "compact" | "industrial" | "custom" | "vehicle";
             /**
              * Ventilation
              * @default false
@@ -3848,6 +3848,11 @@ export interface components {
              * @default 2.4
              */
             wall_mm: number;
+            /**
+             * Wheels
+             * @default 4
+             */
+            wheels: number;
             /** Width Mm */
             width_mm?: number | null;
         };

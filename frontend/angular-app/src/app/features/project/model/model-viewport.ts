@@ -138,10 +138,12 @@ export class ModelViewport implements AfterViewInit, OnDestroy {
   private gizmoDragging = false;
   private press: { x: number; y: number; face: Extract<ModelSelection, { type: 'face' }> | null; screen: Vector2 | null; distance: number } | null = null;
 
+  /** The floor: under the box, or under a vehicle's wheels. */
+  private readonly grid = new GridHelper(400, 40, 0x38506a, 0x1b3a52);
+
   constructor() {
-    const grid = new GridHelper(400, 40, 0x38506a, 0x1b3a52);
-    grid.position.y = -0.05;
-    this.scene.add(grid, new AxesHelper(30), this.bodies, this.proxies, this.overlays, new AmbientLight(0xffffff, 1.1));
+    this.grid.position.y = -0.05;
+    this.scene.add(this.grid, new AxesHelper(30), this.bodies, this.proxies, this.overlays, new AmbientLight(0xffffff, 1.1));
     const key = new DirectionalLight(0xffffff, 2.2);
     key.position.set(1, 2, 1.5);
     const fill = new DirectionalLight(0xfcbf49, 0.6);
@@ -257,6 +259,7 @@ export class ModelViewport implements AfterViewInit, OnDestroy {
     this.rebuilds++;
     this.clearGroup(this.bodies);
     this.clearGroup(this.proxies);
+    this.grid.position.y = (model?.groundY ?? 0) - 0.05;
     if (model) {
       const lift = this.lidLift(model);
       const shell = (geometry: BufferGeometry, id: 'case' | 'lid', y: number) => {

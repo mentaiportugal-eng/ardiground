@@ -16,7 +16,7 @@ type Mode = 'beginner' | 'advanced' | 'ai';
 type Config = Required<Enclosure>;
 type FaceSelection = Extract<ModelSelection, { type: 'face' }>;
 
-const STYLES = ['minimal', 'rounded', 'compact', 'industrial', 'custom'] as const;
+const STYLES = ['minimal', 'rounded', 'compact', 'industrial', 'custom', 'vehicle'] as const;
 const COLOURS = [
   { key: 'case', label: 'Case' },
   { key: 'button', label: 'Buttons' },
@@ -197,6 +197,16 @@ const round2 = (v: number) => Math.round(v * 100) / 100;
                   <button type="button" role="radio" class="chip cap" [class.on]="config().style === s" [attr.aria-checked]="config().style === s" [disabled]="!owner()" (click)="patch({ style: s })">{{ s | t }}</button>
                 }
               </div>
+              @if (config().style === 'vehicle') {
+                <h2 class="sub">{{ 'Wheels' | t }}</h2>
+                <div class="chips" role="radiogroup" [attr.aria-label]="'Wheels' | t" data-testid="vehicle-wheels">
+                  @for (w of [3, 4]; track w) {
+                    <button type="button" role="radio" class="chip" [class.on]="(config().wheels ?? 4) === w" [attr.aria-checked]="(config().wheels ?? 4) === w" [disabled]="!owner()" (click)="patch({ wheels: w })">
+                      {{ (w === 3 ? '3 (two driven, one caster)' : '4 (four-wheel drive)') | t }}
+                    </button>
+                  }
+                </div>
+              }
             </section>
           }
           @case ('advanced') {
@@ -413,6 +423,7 @@ const round2 = (v: number) => Math.round(v * 100) / 100;
     .chip:hover:not(:disabled) { border-color: var(--sunflower); color: var(--text); }
     .chip.on { border-color: var(--ink); background: var(--tangerine); color: var(--ink); font-weight: 650; }
     .cap { text-transform: capitalize; }
+    h2.sub { margin-top: 12px; }
     .plain { display: flex; flex-direction: column; gap: 3px; margin: 0; padding: 0; list-style: none; }
     .plain li { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
     .plain li.sel .linkish { color: var(--tangerine); }

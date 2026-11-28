@@ -5254,7 +5254,8 @@
               "rounded",
               "compact",
               "industrial",
-              "custom"
+              "custom",
+              "vehicle"
             ],
             "title": "Style",
             "type": "string"
@@ -5270,6 +5271,13 @@
             "minimum": 0.8,
             "title": "Wall Mm",
             "type": "number"
+          },
+          "wheels": {
+            "default": 4,
+            "maximum": 4.0,
+            "minimum": 3.0,
+            "title": "Wheels",
+            "type": "integer"
           },
           "width_mm": {
             "anyOf": [

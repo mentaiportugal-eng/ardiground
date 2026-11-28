@@ -15,6 +15,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { Brush, Evaluator, ADDITION, SUBTRACTION } from 'three-bvh-csg';
 import { analyze, cross, dot, length, loopsOf, regionNear, sub, unit, V3 } from './geometry-analysis';
 import { EnclosureConfig, ModelResolution } from '../../../core/api';
+import { vehicleParts } from './vehicle-geometry';
 
 export type Enclosure = EnclosureConfig;
 export type Feature = NonNullable<EnclosureConfig['features']>[number];
@@ -36,6 +37,7 @@ export const DEFAULT_ENCLOSURE = {
   front_slope_deg: 0,
   screw_length_mm: 8,
   mount_holes: true,
+  wheels: 4,
   features: [],
   overrides: [],
 } as unknown as Required<Enclosure>;
@@ -80,6 +82,8 @@ export interface BuiltEnclosure {
   failed: { id: string; reason: string }[];
   size: { width: number; depth: number; height: number };
   lidY: number;
+  /** Where the model stands: 0 for a box, below it for a vehicle's wheels. */
+  groundY: number;
 }
 
 const EPS = 0.02;
@@ -420,5 +424,12 @@ export function buildEnclosure(config: Required<Enclosure>, model: ModelResoluti
   }
 
   decorations.push({ geometry: new BoxGeometry(width * 0.5, 1.6, 0.5), color: config.colors.accent!, x: 0, y: lidY * 0.3, z: depth / 2 + 0.2, onLid: false });
-  return { tray: tray.geometry, lid: lid.geometry, free, decorations, proxies, failed, size: { width, depth, height }, lidY };
+  let groundY = 0;
+  if (config.style === 'vehicle') {
+    const ultrasonic = model.placements.some((p) => /hc-sr04|ultrason/i.test(`${p.slug} ${p.name}`));
+    const vehicle = vehicleParts({ width, depth }, config.wheels ?? 4, ultrasonic);
+    decorations.push(...vehicle.decorations);
+    groundY = vehicle.groundY;
+  }
+  return { tray: tray.geometry, lid: lid.geometry, free, decorations, proxies, failed, size: { width, depth, height }, lidY, groundY };
 }

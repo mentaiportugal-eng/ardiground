@@ -247,7 +247,9 @@ class ComponentOverride(SpecModel):
 class EnclosureConfig(SpecModel):
     """Parametric enclosure. Null outer sizes are derived from recorded part dimensions."""
 
-    style: Literal["minimal", "rounded", "compact", "industrial", "custom"] = "rounded"
+    style: Literal["minimal", "rounded", "compact", "industrial", "custom", "vehicle"] = "rounded"
+    # Only for style "vehicle": wheels on the ground (3 = two driven wheels and a caster).
+    wheels: int = Field(default=4, ge=3, le=4)
     colors: EnclosureColors = Field(default_factory=EnclosureColors)
     width_mm: Millimetres | None = None
     height_mm: Millimetres | None = None
