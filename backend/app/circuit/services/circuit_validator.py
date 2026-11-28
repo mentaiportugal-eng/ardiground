@@ -302,6 +302,11 @@ def _check_motor_wire(index: int, first: _End, second: _End, report: _Report) ->
             index,
         )
         return
+    # Each motor has two leads on the driver: weigh its current once, on the first lead.
+    first_lead = next((p.name for p in motor.part.pins if p.kind == "motor"), motor.pin)
+    if motor.pin != first_lead:
+        report.add("pins", "ok", f"{motor.label} goes to {driver.label}.", slugs, index)
+        return
     stall = motor.part.bounds("stall_current")
     limit = driver.part.low("output_current")
     if stall is None or limit is None:

@@ -206,7 +206,7 @@ MOTION_ITEMS: list[Item] = [
         sources={"reference": _HC05_PAGE},
         specs=[
             v(
-                "supply_in",
+                "vcc",
                 "Operating voltage",
                 "reference",
                 "4",
