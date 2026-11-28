@@ -7,6 +7,16 @@ sentences that have values in them.
 
 PT_BR = {
     # ---- Navigation and page titles
+    'Drive it': 'Dirija',
+    'Driving arena. Arrow keys drive the car.': 'Arena de condução. As setas do teclado dirigem o carro.',
+    'Left': 'Esquerda',
+    'Right': 'Direita',
+    'Bump!': 'Bateu!',
+    'Start the simulation, then drive with the arrow keys or WASD.': 'Inicie a simulação e dirija com as setas ou WASD.',
+    'Click here, then drive with the arrow keys or WASD.': 'Clique aqui e dirija com as setas ou WASD.',
+    'Follow': 'Seguir',
+    'Back to start': 'Voltar ao início',
+    'Keys send F, B, L, R and S to the board, as a phone app would over Bluetooth. Wheel speeds come from the PWM your code puts on the motor driver; the distance sensor sees the arena. Simulated: not proof the real car behaves the same.': 'As teclas enviam F, B, L, R e S para a placa, como um app de celular faria por Bluetooth. A velocidade das rodas vem do PWM que o seu código põe no driver de motor; o sensor de distância vê a arena. Simulado: não prova que o carro real se comporta igual.',
     'vehicle': 'veículo',
     'Wheels': 'Rodas',
     '3 (two driven, one caster)': '3 (duas com motor, uma roda boba)',

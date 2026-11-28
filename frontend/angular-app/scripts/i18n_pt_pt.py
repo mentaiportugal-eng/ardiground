@@ -6,6 +6,11 @@ Anything not listed here uses the Brazilian text, which reads the same in Portug
 
 PT_PT = {
     # ---- Navigation, sign-in and settings
+    'Drive it': 'Conduza',
+    'Driving arena. Arrow keys drive the car.': 'Arena de condução. As setas do teclado conduzem o carro.',
+    'Start the simulation, then drive with the arrow keys or WASD.': 'Inicie a simulação e conduza com as setas ou WASD.',
+    'Click here, then drive with the arrow keys or WASD.': 'Clique aqui e conduza com as setas ou WASD.',
+    'Keys send F, B, L, R and S to the board, as a phone app would over Bluetooth. Wheel speeds come from the PWM your code puts on the motor driver; the distance sensor sees the arena. Simulated: not proof the real car behaves the same.': 'As teclas enviam F, B, L, R e S para a placa, como uma aplicação de telemóvel faria por Bluetooth. A velocidade das rodas vem do PWM que o seu código põe no controlador de motor; o sensor de distância vê a arena. Simulado: não prova que o carro real se comporta igual.',
     '3 (two driven, one caster)': '3 (duas com motor, uma roda livre)',
     'The AI account on this server has run out of credit. Add credit with the AI provider (for Gemini, in Google AI Studio), then try again.': 'A conta de IA deste servidor ficou sem crédito. Adicione crédito no fornecedor de IA (para o Gemini, no Google AI Studio) e tente outra vez.',
     'Camera': 'Câmara',

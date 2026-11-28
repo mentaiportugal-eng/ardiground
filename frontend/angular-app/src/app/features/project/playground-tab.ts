@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } 
 import { Icon } from '../../shared/icon';
 import { SonarControl } from './simulator/sonar-control';
 import { FaultPanel } from './simulator/fault-panel';
+import { DriveArena } from './simulator/drive-arena';
 import { FirmwareProblemPanel } from './firmware-problem';
 import { Unavailable } from '../../shared/unavailable';
 import { ProjectStore } from './project-store';
@@ -19,7 +20,7 @@ const UNSUPPORTED_CATEGORIES = new Set(['display', 'sensor']);
  */
 @Component({
   selector: 'app-playground-tab',
-  imports: [Icon, Unavailable, TranslatePipe, SonarControl, FirmwareProblemPanel, FaultPanel],
+  imports: [Icon, Unavailable, TranslatePipe, SonarControl, FirmwareProblemPanel, FaultPanel, DriveArena],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="wrap enter">
@@ -37,6 +38,13 @@ const UNSUPPORTED_CATEGORIES = new Set(['display', 'sensor']);
         <p class="banner banner-warn small" data-testid="sim-limits">
           {{ 'Not simulated:' | t }} {{ unsupported().join(', ') | t }}{{ '. Their pins still run, but nothing answers them, so code that waits for one may stall.' | t }}
         </p>
+      }
+
+      @if (sim.motorDrives().length) {
+        <section class="panel drive" data-testid="drive-panel">
+          <div class="panel-title"><h2>{{ 'Drive it' | t }}</h2></div>
+          <div class="panel-body"><app-drive-arena /></div>
+        </section>
       }
 
       @if (wokwiReady()) {

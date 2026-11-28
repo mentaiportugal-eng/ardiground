@@ -116,6 +116,24 @@ export interface SimAssignment {
   part_pin: string;
 }
 
+/**
+ * One H-bridge of a motor driver and the motor on it, for driving the car in 3D. The wheel's
+ * speed is read from the two inputs' PWM, as the DRV8833's truth table has it.
+ */
+export interface MotorDrive {
+  /** The driver's channel: "A" or "B". */
+  channel: string;
+  /** The board pins (Arduino numbering, as keys in `pins` and the traces) on IN1 and IN2. */
+  in1: string;
+  in2: string;
+  /** The motor on the channel's outputs, "instance:unit", or null if none is wired. */
+  motor: string | null;
+}
+
+/** Motor drivers whose inputs and outputs work as the DRV8833's: xIN1/xIN2, xOUT1/xOUT2. */
+const MOTOR_DRIVERS = new Set(['adafruit-drv8833-3297']);
+const MOTORS = new Set(['adafruit-tt-motor-3777']);
+
 /** One board while it runs. */
 interface BoardRun {
   id: string;
@@ -242,6 +260,49 @@ export class SimulationStore {
       .map((a) => ({ signal: a.signal, pin: a.arduino_pin!, isButton: a.signal.startsWith('BUTTON'), board: a.board })),
   );
   /** Ultrasonic modules in the circuit, found by their Trig and Echo wires. */
+  /** Each wired H-bridge of the main board's motor drivers, and its motor. */
+  readonly motorDrives = computed<MotorDrive[]>(() => {
+    const spec = this.store.spec();
+    if (!spec) return [];
+    const parts = this.store.parts();
+    const pinOf = (instance: string, pin: string) =>
+      this.assignments().find((a) => a.board === MAIN_BOARD && a.instance_id === instance && a.part_pin === pin)?.arduino_pin ?? null;
+    return parts.flatMap((driver) => {
+      if (!MOTOR_DRIVERS.has(driver.slug)) return [];
+      return ['A', 'B'].flatMap((channel) => {
+        const in1 = pinOf(driver.instance_id, `${channel}IN1`);
+        const in2 = pinOf(driver.instance_id, `${channel}IN2`);
+        if (!in1 || !in2) return [];
+        const wire = (spec.connections ?? []).find((c) =>
+          [c.source, c.target].some((e) => e.instance_id === driver.instance_id && e.pin.startsWith(`${channel}OUT`)) &&
+          [c.source, c.target].some((e) => MOTORS.has(parts.find((p) => p.instance_id === e.instance_id)?.slug ?? '')),
+        );
+        const end = wire && [wire.source, wire.target].find((e) => e.instance_id !== driver.instance_id);
+        return [{ channel, in1, in2, motor: end ? `${end.instance_id}:${end.unit ?? 0}` : null }];
+      });
+    });
+  });
+
+  /**
+   * How hard a motor is driven now, from -1 (full reverse) to 1 (full forward): the share of the
+   * last few milliseconds each input was high, IN1 forward and IN2 reverse (DRV8833, fast decay).
+   */
+  wheelSpeed(drive: MotorDrive, windowSeconds = 0.03): number {
+    const now = this.simSeconds();
+    const from = Math.max(0, now - windowSeconds);
+    const share = (pin: string) => {
+      const m = this.traces.measure(pin, from, now);
+      return m.duty ?? (m.level === 'high' ? 1 : 0);
+    };
+    return Math.max(-1, Math.min(1, share(drive.in1) - share(drive.in2)));
+  }
+
+  /** Text arriving on a board's serial port, as from a Bluetooth module or a USB terminal. */
+  sendSerial(text: string, board: string = MAIN_BOARD): void {
+    if (!this.running()) return;
+    this.runs.find((r) => r.id === board)?.sim?.type(text);
+  }
+
   readonly sonars = computed<SonarLink[]>(() => {
     const parts = [...this.store.parts(), ...this.store.customModules()];
     const all = this.assignments().filter((a) => a.arduino_pin !== null);
