@@ -19,6 +19,7 @@ from app.ai.providers.base import (
     AIAuthenticationFailed,
     AIInvalidOutput,
     AINotConfigured,
+    AIOutOfCredit,
     AIRefused,
     AIRequestRejected,
     AIUnavailable,
@@ -138,6 +139,9 @@ class GeminiProvider(LLMProvider):
             response = self._post(self._body(system, user, schema, max_tokens, in_prompt=True))
 
         status = response.status_code
+        # 402: a prepaid Gemini project has spent its credit; retrying won't help.
+        if status == 402:
+            raise AIOutOfCredit(_error_message(response))
         if status in (401, 403):
             raise AIAuthenticationFailed(_error_message(response))
         if status in RETRY_STATUSES or status >= 500:

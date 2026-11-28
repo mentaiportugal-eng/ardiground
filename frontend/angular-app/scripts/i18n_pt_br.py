@@ -7,6 +7,7 @@ sentences that have values in them.
 
 PT_BR = {
     # ---- Navigation and page titles
+    'The AI account on this server has run out of credit. Add credit with the AI provider (for Gemini, in Google AI Studio), then try again.': 'A conta de IA deste servidor ficou sem crédito. Adicione crédito no fornecedor de IA (para o Gemini, no Google AI Studio) e tente de novo.',
     '3D view': 'Vista 3D',
     'Labels': 'Rótulos',
     '3/4': '3/4',

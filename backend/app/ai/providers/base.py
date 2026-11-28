@@ -52,6 +52,17 @@ class AIRequestRejected(AIError):
     retryable = False
 
 
+class AIOutOfCredit(AIError):
+    """The provider account has no credit or quota left: someone has to top it up."""
+
+    code = "ai_out_of_credit"
+    message = (
+        "The AI account on this server has run out of credit. Add credit with the AI provider "
+        "(for Gemini, in Google AI Studio), then try again."
+    )
+    retryable = False
+
+
 @dataclass(frozen=True)
 class LLMResult(Generic[T]):  # noqa: UP046
     output: T

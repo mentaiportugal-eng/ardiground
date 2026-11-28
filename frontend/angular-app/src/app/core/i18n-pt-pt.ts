@@ -400,6 +400,7 @@ export const PT_PT: Record<string, string> = {
   "That is not a join link. Copy the whole link from the message you were sent.": "Isso não é uma ligação de entrada. Copie a ligação completa da mensagem que recebeu.",
   "That sign-in attempt expired or could not be verified. Please try again.": "Essa tentativa de início de sessão expirou ou não pôde ser verificada. Tente novamente.",
   "That username and password don't match.": "O utilizador e a palavra-passe não correspondem.",
+  "The AI account on this server has run out of credit. Add credit with the AI provider (for Gemini, in Google AI Studio), then try again.": "A conta de IA deste servidor ficou sem crédito. Adicione crédito no fornecedor de IA (para o Gemini, no Google AI Studio) e tente outra vez.",
   "The AI filled in {n} fields, marked AI below. Check them before you design.": "A IA preencheu {n} campos, marcados com IA abaixo. Verifique-os antes de projetar.",
   "The Ardiground API is not reachable.": "Não foi possível aceder à API do Ardiground.",
   "The LED resistor": "A resistência do LED",

@@ -6,13 +6,14 @@ from typing import Any
 
 import httpx2
 import pytest
-from pydantic import BaseModel
+from pydantic import BaseModel, SecretStr
 
 from app.ai.providers.anthropic_provider import FALLBACK_BETA, AnthropicProvider
 from app.ai.providers.base import (
     AIAuthenticationFailed,
     AIInvalidOutput,
     AINotConfigured,
+    AIOutOfCredit,
     AIRefused,
     AIRequestRejected,
     AIUnavailable,
@@ -358,6 +359,7 @@ def test_gemini_answers_that_cant_be_used(response: dict[str, Any], error: type)
         (429, AIUnavailable),
         (503, AIUnavailable),
         (400, AIRequestRejected),
+        (402, AIOutOfCredit),
     ],
 )
 def test_gemini_http_errors(status: int, error: type) -> None:
@@ -381,7 +383,10 @@ def test_gemini_retries_a_busy_service(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_gemini_needs_a_key() -> None:
-    settings = get_settings().model_copy(update={"ai_provider": "gemini"})
+    # Cleared here so a key in a developer's backend/.env doesn't change the result.
+    settings = get_settings().model_copy(
+        update={"ai_provider": "gemini", "gemini_api_key": SecretStr("")}
+    )
     with pytest.raises(AINotConfigured):
         create_provider(settings)
 

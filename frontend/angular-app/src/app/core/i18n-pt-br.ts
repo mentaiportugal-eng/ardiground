@@ -1417,6 +1417,7 @@ export const PT_BR: Record<string, string> = {
   "That username and password don't match.": "Usuário e senha não correspondem.",
   "The 3D model couldn't be shown in this browser.": "Não foi possível mostrar o modelo 3D neste navegador.",
   "The 3D view couldn't be loaded. Reload the page to try again.": "Não foi possível carregar a visualização 3D. Recarregue a página para tentar novamente.",
+  "The AI account on this server has run out of credit. Add credit with the AI provider (for Gemini, in Google AI Studio), then try again.": "A conta de IA deste servidor ficou sem crédito. Adicione crédito no fornecedor de IA (para o Gemini, no Google AI Studio) e tente de novo.",
   "The AI filled in {n} fields, marked AI below. Check them before you design.": "A IA preencheu {n} campos, marcados com IA abaixo. Confira-os antes de projetar.",
   "The Ardiground API is not reachable.": "Não foi possível acessar a API do Ardiground.",
   "The KiCad schematic in the export follows this arrangement.": "O esquemático do KiCad na exportação segue esta disposição.",

@@ -29,6 +29,11 @@ os.environ.update(
     GITHUB_CLIENT_SECRET="test-secret",
     RATE_LIMIT_PER_MINUTE="100000",
     AUTH_RATE_LIMIT_PER_MINUTE="100000",
+    # The tests choose the AI set-up themselves: a developer's keys in backend/.env stay out.
+    AI_PROVIDER="anthropic",
+    ANTHROPIC_API_KEY="",
+    OPENAI_API_KEY="",
+    GEMINI_API_KEY="",
 )
 
 from app.api.deps import get_github_client  # noqa: E402

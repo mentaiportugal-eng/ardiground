@@ -99,7 +99,7 @@ type Busy = 'analyzing' | 'recommending' | 'saving' | null;
               <path d="M163 8c-34-3-79 4-111 40" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
               <path d="M49 34l2 15 15-3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
-            <span class="aside hand">{{ 'no electronics knowledge needed.' | t }}<br />{{ 'say it like you\\'d tell a friend' | t }}</span>
+            <span class="aside hand">{{ 'no electronics knowledge needed.' | t }} {{ 'say it like you\\'d tell a friend' | t }}</span>
           </div>
           <div class="submit">
             <span class="faint small mono">{{ prompt().length | t }} / 4000</span>
@@ -361,7 +361,6 @@ type Busy = 'analyzing' | 'recommending' | 'saving' | null;
     }
     .doodle { display: none; }
     .aside { display: block; margin-top: 8px; color: var(--text-3); font: 13px/1.4 var(--sans); }
-    .aside br { display: none; }
     .submit { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; }
     .go { min-height: 44px; padding: 0 24px; font-size: 15px; }
     .examples { margin-top: 30px; }
