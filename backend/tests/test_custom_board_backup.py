@@ -90,6 +90,7 @@ def test_the_code_reports_mains_lost_and_battery_low() -> None:
     assert [c.message for c in checks if c.severity in ("error", "warning")] == []
 
 
+@pytest.mark.skipif(_kicad_cli() is None, reason="KiCad isn't installed")
 def test_kicad_finds_no_errors_on_the_backup_board(tmp_path: Path) -> None:
     cli = _kicad_cli()
     assert cli is not None

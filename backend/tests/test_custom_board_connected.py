@@ -167,6 +167,7 @@ def test_the_monitoring_code_compiles() -> None:
     assert result.status == "passed", result.message + "\n" + result.output[-3000:]
 
 
+@pytest.mark.skipif(_kicad_cli() is None, reason="KiCad isn't installed")
 def test_kicad_finds_no_errors_on_the_connected_board(tmp_path: Path) -> None:
     cli = _kicad_cli()
     assert cli is not None

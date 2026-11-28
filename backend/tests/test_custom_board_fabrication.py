@@ -65,9 +65,6 @@ def test_capabilities_report_fabrication(authed: TestClient) -> None:
     assert found["available"] is (not isinstance(find_tools(get_settings()), str))
 
 
-@pytest.mark.skipif(
-    isinstance(find_tools(get_settings()), str), reason="KiCad, Java or Freerouting is missing"
-)
 def placed_by_hand() -> dict[str, Any]:
     """Parts turned and pushed towards the edges, as a person might place them."""
     document = with_signals()
@@ -120,6 +117,9 @@ def l_shaped_board() -> dict[str, Any]:
         "monitoring",
         "monitoring-starter",
     ],
+)
+@pytest.mark.skipif(
+    isinstance(find_tools(get_settings()), str), reason="KiCad, Java or Freerouting is missing"
 )
 def test_boards_are_routed_into_factory_files(document: Any) -> None:
     made = fabricate(CustomBoard.model_validate(document()), get_settings())

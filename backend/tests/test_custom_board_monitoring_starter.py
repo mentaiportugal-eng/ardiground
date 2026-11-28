@@ -4,6 +4,8 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from app.custom_board.checks import check_board
 from app.custom_board.kicad.export import project_files
 from app.custom_board.kicad.netlist import expand
@@ -61,6 +63,7 @@ def test_the_starter_gets_monitoring_code_ardiground_accepts() -> None:
     assert [c.message for c in checks if c.severity != "ok"] == []
 
 
+@pytest.mark.skipif(_kicad_cli() is None, reason="KiCad isn't installed")
 def test_kicad_finds_no_errors_on_the_starter(tmp_path: Path) -> None:
     cli = _kicad_cli()
     assert cli is not None

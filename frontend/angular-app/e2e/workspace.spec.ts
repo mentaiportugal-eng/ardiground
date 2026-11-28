@@ -647,7 +647,15 @@ test('advanced mode edits the real geometry', async ({ page }) => {
   // Cut: a click makes a real opening, and it is watertight afterwards.
   const plain = await stats(page);
   await page.locator('[data-tool=cut]').click();
-  await clickCenter(page, 90, 60);
+  // The view frames the case to fit, so how far from the middle the case reaches depends on the
+  // window (CI's Linux runner lays out a little differently): step in towards the middle until
+  // a click lands on it.
+  for (const [dx, dy] of [[90, 60], [60, 40], [35, 20], [15, 8]]) {
+    await clickCenter(page, dx, dy);
+    if (await page.getByTestId('feature-list').getByText('Opening').count()) break;
+    await page.waitForTimeout(300);
+    if (await page.getByTestId('feature-list').getByText('Opening').count()) break;
+  }
   await expect(page.getByTestId('feature-list')).toContainText('Opening');
   await expect.poll(() => stats(page)).not.toBe(plain);
   await expect(page.getByTestId('opening-kind')).toBeVisible();

@@ -6,6 +6,8 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from app.custom_board.checks import check_board
 from app.custom_board.firmware import pin_assignments
 from app.custom_board.kicad.export import export_kicad, project_files
@@ -193,6 +195,7 @@ def test_the_socket_footprint_travels_with_the_project() -> None:
     assert pads["20"] == (25.4, 45.72) and pads["38"] == (25.4, 0)
 
 
+@pytest.mark.skipif(_kicad_cli() is None, reason="KiCad isn't installed")
 def test_kicad_finds_no_errors_on_a_monitoring_board(tmp_path: Path) -> None:
     cli = _kicad_cli()
     assert cli is not None
@@ -238,6 +241,11 @@ def test_internal_nets_never_match_a_board_net_in_any_case() -> None:
 
 
 def test_parts_that_dont_fit_are_refused_before_routing() -> None:
+    from app.core.config import get_settings as _settings
+    from app.custom_board.kicad.fabricate import find_tools
+
+    if isinstance(find_tools(_settings()), str):
+        pytest.skip("KiCad, Java or Freerouting is missing")
     from app.core.config import get_settings
     from app.custom_board.kicad.fabricate import FabricationError, route_board
     from app.custom_board.kicad.netlist import expand
