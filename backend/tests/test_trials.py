@@ -122,9 +122,7 @@ def test_an_admin_can_allow_downloads(admin: TestClient, client_person: TestClie
     assert grace["downloads_today"] == 1
 
 
-def test_catalogue_lookups_are_capped_per_day(
-    admin: TestClient, client_person: TestClient
-) -> None:
+def test_catalogue_lookups_are_capped_per_day(admin: TestClient, client_person: TestClient) -> None:
     made = evaluation(admin, daily_lookups=10)
     join(client_person, made)
     answers = [client_person.get("/api/v1/hardware").status_code for _ in range(12)]
@@ -190,9 +188,7 @@ def test_after_the_trial_only_the_organization_is_open(
     assert client_person.get("/api/v1/projects").status_code == 200
 
 
-def test_removing_the_trial_lifts_its_limits(
-    admin: TestClient, client_person: TestClient
-) -> None:
+def test_removing_the_trial_lifts_its_limits(admin: TestClient, client_person: TestClient) -> None:
     made = evaluation(admin, daily_lookups=10)
     join(client_person, made)
     detail = set_trial(admin, made["organization"]["id"], None)
