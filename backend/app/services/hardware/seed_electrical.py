@@ -7,6 +7,7 @@ without a source.
 from app.services.hardware.seed import Item, Spec, v
 from app.services.hardware.seed_batteries import BATTERY_ITEMS, BATTERY_PIN_KINDS
 from app.services.hardware.seed_board_pins import BOARD_PIN_KINDS
+from app.services.hardware.seed_motion import MOTION_ITEMS, MOTION_PIN_KINDS
 from app.services.hardware.seed_passives import PASSIVE_ITEMS, PASSIVE_PIN_KINDS
 
 ADAFRUIT_OLED = "adafruit-oled-128x64-326"
@@ -678,8 +679,10 @@ PIN_KINDS: dict[tuple[str, str], tuple[str, bool]] = {
 PIN_KINDS.update(BOARD_PIN_KINDS)
 PIN_KINDS.update(BATTERY_PIN_KINDS)
 PIN_KINDS.update(PASSIVE_PIN_KINDS)
+PIN_KINDS.update(MOTION_PIN_KINDS)
 ADDITIONAL_ITEMS.extend(BATTERY_ITEMS)
 ADDITIONAL_ITEMS.extend(PASSIVE_ITEMS)
+ADDITIONAL_ITEMS.extend(MOTION_ITEMS)
 
 NOT_BUILDABLE = {"solomon-ssd1306"}
 

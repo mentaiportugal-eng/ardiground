@@ -75,10 +75,12 @@ def test_search_and_category_filter(client: TestClient) -> None:
 def test_categories(client: TestClient) -> None:
     counts = {c["category"]: c["count"] for c in client.get(f"{API}/categories").json()}
     assert counts == {
-        "actuator": 3,
+        "actuator": 4,
         "board": 6,
+        "communication": 1,
         "display": 5,
         "input": 2,
+        "motor_driver": 1,
         "passive": 1,
         "power": 7,
         "sensor": 2,

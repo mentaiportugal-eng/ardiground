@@ -243,6 +243,9 @@ def _check_parts(index: int, first: _End, second: _End, report: _Report) -> bool
     """A wire between two parts that carries power: a battery to a charger or boost module."""
     slugs = [first.part.slug, second.part.slug]
     kinds = {first.kind, second.kind}
+    if kinds & {"motor", "motor_out"}:
+        _check_motor_wire(index, first, second, report)
+        return True
     if kinds == {"ground"}:
         report.add("ground", "ok", f"{first.label} and {second.label} share ground.", slugs, index)
         return True
@@ -278,6 +281,57 @@ def _check_parts(index: int, first: _End, second: _End, report: _Report) -> bool
         )
         return True
     return False
+
+
+def _check_motor_wire(index: int, first: _End, second: _End, report: _Report) -> None:
+    """A motor lead belongs on a motor driver output, and the driver must carry the motor's stall
+    current: a motor draws it every time it starts or is held still."""
+    slugs = [first.part.slug, second.part.slug]
+    motor = next((e for e in (first, second) if e.kind == "motor"), None)
+    driver = next((e for e in (first, second) if e.kind == "motor_out"), None)
+    if motor is None or driver is None:
+        # Only called with a motor or driver pin on one end.
+        lone = motor or driver or first
+        other = second if lone is first else first
+        report.add(
+            "pins",
+            "error",
+            f"{lone.label} is a motor connection; it goes between a motor and a motor driver "
+            f"output, not to {other.label}.",
+            slugs,
+            index,
+        )
+        return
+    stall = motor.part.bounds("stall_current")
+    limit = driver.part.low("output_current")
+    if stall is None or limit is None:
+        report.add(
+            "power",
+            "unknown",
+            f"The stall current of {motor.part.name} or what {driver.part.name} delivers isn't "
+            "recorded, so the motor's load on the driver can't be checked.",
+            slugs,
+            index,
+        )
+        return
+    if stall[0] > limit:
+        report.add(
+            "power",
+            "warning",
+            f"{motor.part.name} draws about {_fmt(stall[0])} to {_fmt(stall[1])} A when it starts "
+            f"or stalls, more than the {_fmt(limit)} A {driver.part.name} gives each motor. The "
+            "driver limits the current, so the motor starts with less torque.",
+            slugs,
+            index,
+        )
+        return
+    report.add(
+        "power",
+        "ok",
+        f"{driver.part.name} can give {motor.part.name} its {_fmt(stall[1])} A stall current.",
+        slugs,
+        index,
+    )
 
 
 def _check_supply(index: int, board: _End, part: _End, report: _Report) -> None:
@@ -358,6 +412,16 @@ def _check_pair(
     index: int, board: _End, part: _End, profile: BoardProfile | None, report: _Report
 ) -> None:
     part_kind = part.kind or ""
+    if part_kind in ("motor", "motor_out"):
+        report.add(
+            "pins",
+            "error",
+            f"{part.label} can't go to {board.pin}: a board pin can't drive a motor's current. "
+            "Wire the motor to a motor driver, and the driver's inputs to the board.",
+            [part.part.slug],
+            index,
+        )
+        return
     if board.kind == "undocumented":
         report.add(
             "pins",
