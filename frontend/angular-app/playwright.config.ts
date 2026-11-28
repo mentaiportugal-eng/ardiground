@@ -17,6 +17,9 @@ export default defineConfig({
   timeout: 60_000,
   fullyParallel: false,
   workers: 1,
+  // CI's dev server compiles each page the first time it is opened, which sometimes outlasts an
+  // expectation's timeout. A retry there tells a slow first load from a real failure; locally, none.
+  retries: process.env['CI'] ? 2 : 0,
   reporter: 'list',
   use: { baseURL: 'http://localhost:4200', screenshot: 'only-on-failure' },
   webServer: [
