@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AvrSimulator } from './avr-simulator';
-import { hexOf } from './avr-simulator.spec';
+import { hexOf } from './hex-test-helpers';
 import { centimetresFromEcho, echoTiming } from './ultrasonic';
 
 // Hand-assembled: PB1 (Arduino 9) is Trig, PB2 (10) is Echo, PB5 (13) mirrors Echo.

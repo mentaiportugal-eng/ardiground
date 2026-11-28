@@ -1,14 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AvrSimulator, parseIntelHex } from './avr-simulator';
-
-/** Builds a valid Intel HEX record holding 16-bit AVR opcodes. */
-export function hexOf(words: number[]): string {
-  const bytes = words.flatMap((w) => [w & 0xff, w >> 8]);
-  const sum = bytes.reduce((a, b) => a + b, bytes.length);
-  const checksum = (256 - (sum & 0xff)) & 0xff;
-  const body = [bytes.length, 0, 0, 0, ...bytes, checksum].map((b) => b.toString(16).padStart(2, '0')).join('');
-  return `:${body}\n:00000001FF\n`;
-}
+import { hexOf } from './hex-test-helpers';
 
 // Hand-assembled: PB5 (Arduino 13) high, enable the USART transmitter, send 'A', then spin.
 const PROGRAM = hexOf([

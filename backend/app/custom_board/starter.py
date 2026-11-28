@@ -1,6 +1,8 @@
 """The board a new custom-board project starts from: 24 V in, protected, 5 V for an
 ATmega328P, 3.3 V on a header, and a screw terminal for each."""
 
+from typing import Any
+
 from app.schemas.project_spec import CustomBoard
 
 
@@ -218,7 +220,8 @@ def maxbox_board() -> CustomBoard:
     inputs = tuple(f"in{n}" for n in range(1, 9))
     # What each of the expander's 16 pins does, in order: relays, lights, then the inputs.
     driven = [*relays, *lights, *inputs]
-    blocks: list[dict[str, object]] = [
+    # dict[str, Any]: the items mix plain dicts (dict[str, str]) and ones with lists or numbers.
+    blocks: list[dict[str, Any]] = [
         {
             "instance_id": "power",
             "block": "power-input-24v",
@@ -281,7 +284,7 @@ def maxbox_board() -> CustomBoard:
         "eth", "level1", "level2", "climate", "flood", "gas", "sct1", "sct2", *relays, *lights,
         *inputs,
     ]  # fmt: skip
-    nets: list[dict[str, object]] = [
+    nets: list[dict[str, Any]] = [
         {"name": "VIN", "members": [_end("J1", "1"), _end("power", "VIN")]},
         {"name": "+VIN", "members": [_end("power", "VOUT"), _end("backup", "VIN")]},
         {

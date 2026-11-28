@@ -214,7 +214,6 @@ def add_module(
     notes = list(allocation.problems)
 
     by_pin = {p.name: i for i, p in enumerate(part.pins, start=1)}
-    member = BoardNetMember
     nets = [n.model_copy(deep=True) for n in board.nets]
     names = {n.name for n in nets}
 
@@ -231,7 +230,7 @@ def add_module(
         number = str(by_pin[wire.source.pin])
         target = wire.target.pin
         kind = next((p.kind for p in facts[stand_in].pins if p.name == target), None)
-        here = member(instance_id=instance_id, port=number)
+        here = BoardNetMember(instance_id=instance_id, port=number)
         if kind == "ground":
             join(GROUND, [here])
         elif kind in RAILS:
@@ -254,7 +253,7 @@ def add_module(
             nets.append(
                 BoardNet(
                     name=net_name,
-                    members=[member(instance_id=board.mcu, port=port), here],
+                    members=[BoardNetMember(instance_id=board.mcu, port=port), here],
                 )
             )
     supply = part.bounds("vcc")

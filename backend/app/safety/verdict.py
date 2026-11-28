@@ -126,8 +126,8 @@ def circuit_safety(checks: Iterable[object]) -> SafetyReport:
         findings.append(
             (
                 severity,
-                str(check.code),
-                str(check.message),
+                str(getattr(check, "code")),  # noqa: B009
+                str(getattr(check, "message")),  # noqa: B009
                 ", ".join(slugs) or None,
             )  # noqa: B009
         )
