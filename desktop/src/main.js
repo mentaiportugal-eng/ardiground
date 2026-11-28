@@ -5,7 +5,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { app, BrowserWindow, dialog, ipcMain, Menu, net, session, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, session, shell } = require('electron');
 const { EXTENSION, MAX_FILE_BYTES, normaliseServer, allowedInWindow, safeExternal, projectFilesIn } = require('./policy');
 const { isLanguage, languageFor, text } = require('./menu-text');
 const { RECENT_LIMIT, WEB_COMMANDS, acceleratorFor, addRecent, menuState } = require('./menu-state');
@@ -167,7 +167,7 @@ function showAbout() {
     frame: false,
     show: false,
     title: t('about'),
-    backgroundColor: '#0f3d55',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1e1e1c' : '#ffffff',
     icon: path.join(__dirname, '..', 'assets', 'icon.png'),
     // Its own page needs nothing from the app: no bridge, and it can't go anywhere else.
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
@@ -304,7 +304,8 @@ function createWindow() {
     minWidth: 900,
     minHeight: 600,
     title: 'Ardiground',
-    backgroundColor: '#003049',
+    // The design tokens' page background, so the window doesn't flash another colour while it loads.
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#141413' : '#f4f3ef',
     icon: path.join(__dirname, '..', 'assets', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });

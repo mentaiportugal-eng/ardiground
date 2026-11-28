@@ -1,29 +1,15 @@
-/* The desktop app's own pages, in the Ardiground design system's colours and shapes. */
-@font-face {
-  font-family: 'Kalam';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url('../assets/fonts/kalam-latin-700-normal.woff2') format('woff2');
-}
+/*
+ * The desktop app's own windows (Connect, Offline, About), in the same design system as the web
+ * app: the colours, type and shapes come from tokens.css, copied from the web app.
+ */
+@import url('tokens.css');
 
-:root {
-  color-scheme: dark;
-  --bg: #003049;
-  --bg-2: #00263b;
-  --surface: #0f3d55;
-  --text: #eae2b7;
-  --text-2: rgb(234 226 183 / 80%);
-  --border: rgb(234 226 183 / 24%);
-  --border-strong: rgb(234 226 183 / 46%);
-  --tangerine: #f77f00;
-  --sunflower: #fcbf49;
-  --danger-ink: #e78f7c;
-  --ink: #00263b;
-  --radius: 10px 4px 9px 5px / 5px 9px 4px 10px;
-  --radius-lg: 18px 7px 22px 8px / 8px 20px 7px 18px;
-  --hand: 'Kalam', 'Segoe Print', cursive;
-  --squiggle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='6'%3E%3Cpath d='M0 3c6-3 10-3 16 0s10 3 16 0 10-3 16 0' fill='none' stroke='%23eae2b7' stroke-opacity='.35' stroke-width='1.3'/%3E%3C/svg%3E");
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('../assets/fonts/inter-latin-wght-normal.woff2') format('woff2-variations');
 }
 
 * { box-sizing: border-box; }
@@ -34,39 +20,48 @@ body {
   margin: 0;
   place-items: center;
   padding: 24px;
-  background: var(--bg);
+  background:
+    radial-gradient(circle, color-mix(in srgb, var(--text) 9%, transparent) 1px, transparent 1.2px) 0 0 / 18px 18px,
+    var(--bg);
   color: var(--text);
-  font: 15px/1.5 'Segoe UI', system-ui, sans-serif;
+  font: 14px/1.5 var(--sans);
+  -webkit-font-smoothing: antialiased;
 }
+
+::selection { background: var(--highlight); }
 
 .card {
-  width: min(460px, 100%);
+  width: min(440px, 100%);
   padding: 32px;
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
+  box-shadow: var(--shadow-lg);
 }
 
-.logo { display: block; margin-bottom: 14px; border-radius: 12px; }
+.logo { display: block; margin-bottom: 16px; border-radius: 12px; }
 
-h1 { margin: 0 0 8px; font: 700 28px/1.2 var(--hand); color: var(--text); }
+h1 { margin: 0 0 8px; color: var(--text); font: 650 24px/1.2 var(--sans); letter-spacing: -0.02em; }
 
 p { margin: 0 0 16px; color: var(--text-2); }
 
-label { display: block; margin-bottom: 6px; font-size: 13px; color: var(--text-2); }
+label { display: block; margin-bottom: 6px; color: var(--text-2); font-size: 12px; font-weight: 500; }
 
 input {
   width: 100%;
   min-height: 38px;
   padding: 7px 10px;
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   background: var(--bg-2);
   color: var(--text);
   font: inherit;
+  caret-color: var(--accent);
 }
 
-input:focus { border-color: var(--tangerine); outline: none; }
+input::placeholder { color: var(--text-3); }
+
+input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); outline: none; }
 
 .hint { margin-top: 8px; font-size: 13px; }
 
@@ -78,26 +73,28 @@ button, .button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 38px;
+  min-height: 36px;
   padding: 0 16px;
-  border: 1.5px solid var(--border-strong);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius);
-  background: none;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
   color: var(--text);
-  font: 600 14px inherit;
+  font: 500 13px var(--sans);
   text-decoration: none;
   cursor: pointer;
 }
 
-button:focus-visible, .button:focus-visible, .link:focus-visible { outline: 2px solid var(--sunflower); outline-offset: 2px; }
+button:hover, .button:hover { border-color: var(--text-3); background: var(--surface-2); }
 
-.primary { width: 100%; border-color: var(--ink); background: var(--tangerine); color: var(--ink); }
+button:focus-visible, .button:focus-visible, .link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* The main action: dark text on the accent, as in the web app. */
+.primary { width: 100%; border-color: var(--accent); background: var(--accent); color: var(--ink); font-weight: 600; }
 
 .actions .primary { width: auto; }
 
-button:hover, .button:hover { border-color: var(--text); }
-
-.primary:hover { border-color: var(--ink); background: #ff8e14; }
+.primary:hover { border-color: #f78a1d; background: #f78a1d; }
 
 /* A small window of its own, such as About: the card is the whole window, and it can be dragged by its body. */
 body.dialog { display: block; min-height: 0; padding: 0; background: var(--surface); overflow: hidden; user-select: none; }
@@ -107,8 +104,9 @@ body.dialog { display: block; min-height: 0; padding: 0; background: var(--surfa
   width: 100%;
   min-height: 100vh;
   padding: 28px 28px 22px;
-  border-color: var(--border-strong);
+  border: 0;
   border-radius: 0;
+  box-shadow: none;
   -webkit-app-region: drag;
 }
 
@@ -116,21 +114,31 @@ body.dialog { display: block; min-height: 0; padding: 0; background: var(--surfa
 
 .about { display: flex; flex-direction: column; align-items: center; text-align: center; }
 
-.about .logo { margin-bottom: 6px; }
+.about .logo { margin-bottom: 8px; }
 
 .about h1 { margin-bottom: 2px; }
 
-.version { margin-bottom: 14px; font-size: 14px; }
+.version { margin-bottom: 14px; font-size: 13px; }
 
-.version strong { color: var(--sunflower); font-family: 'Cascadia Mono', Consolas, monospace; font-weight: 600; }
+.version strong { color: var(--accent-text); font-family: var(--mono); font-weight: 600; }
 
-.about dl { width: 100%; margin: 0 0 16px; padding: 10px 12px; border: 1.5px dashed var(--border); border-radius: var(--radius); background: var(--bg-2); font-size: 13px; text-align: left; }
+.about dl {
+  width: 100%;
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  font-size: 13px;
+  text-align: left;
+}
 
-.about dt { color: var(--text-2); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
+.about dt { color: var(--text-3); font: 500 10.5px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
 
-.about dd { margin: 2px 0 0; color: var(--text); font-family: 'Cascadia Mono', Consolas, monospace; overflow-wrap: anywhere; user-select: text; }
+.about dd { margin: 2px 0 0; color: var(--text); font-family: var(--mono); overflow-wrap: anywhere; user-select: text; }
 
-.squiggle { width: 100%; height: 6px; margin-bottom: 16px; background: var(--squiggle) center repeat-x; }
+/* Was a hand-drawn wavy line; now a plain rule like the web app's panel titles. */
+.squiggle { width: 100%; height: 0; margin-bottom: 16px; border-top: 1px solid var(--border); }
 
 .about .actions { justify-content: center; width: 100%; }
 
@@ -144,6 +152,8 @@ body.dialog { display: block; min-height: 0; padding: 0; background: var(--surfa
   min-height: 30px;
   padding: 0;
   border-color: transparent;
+  background: none;
+  box-shadow: none;
   color: var(--text-2);
   font-size: 20px;
   line-height: 1;
@@ -151,4 +161,6 @@ body.dialog { display: block; min-height: 0; padding: 0; background: var(--surfa
 
 .close:hover { border-color: var(--border); color: var(--text); }
 
-.link { min-height: 0; padding: 0; border: 0; color: var(--sunflower); font: inherit; text-decoration: underline; }
+.link { min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; color: var(--accent-text); font: inherit; text-decoration: underline; }
+
+.link:hover { background: none; }

@@ -11,10 +11,11 @@
     "test": "node --test test/",
     "dist": "electron-builder --win nsis",
     "fetch-arduino-cli": "node scripts/fetch-arduino-cli.js",
-    "prestart": "node scripts/fetch-arduino-cli.js",
-    "predist": "node scripts/fetch-arduino-cli.js",
+    "prestart": "node scripts/sync-design.js && node scripts/fetch-arduino-cli.js",
+    "predist": "node scripts/sync-design.js && node scripts/fetch-arduino-cli.js",
     "dist:production": "node scripts/set-default-server.js https://ardiground-jade.vercel.app && electron-builder --win nsis",
-    "predist:production": "node scripts/fetch-arduino-cli.js"
+    "predist:production": "node scripts/sync-design.js && node scripts/fetch-arduino-cli.js",
+    "sync-design": "node scripts/sync-design.js"
   },
   "devDependencies": {
     "electron": "44.9.3",

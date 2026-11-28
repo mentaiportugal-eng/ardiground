@@ -98,11 +98,15 @@ def main() -> None:
         )
         fake_ai.start()
         env.update(
+            # The stand-in speaks the Anthropic API: whatever backend/.env chooses (Gemini,
+            # OpenAI, a model name) must not send scripted runs to a real, billed service.
+            AI_PROVIDER="anthropic",
             ANTHROPIC_API_KEY="local-stand-in",  # noqa: S105
             ANTHROPIC_BASE_URL=f"http://127.0.0.1:{FAKE_ANTHROPIC_PORT}",
         )
+        env.pop("AI_MODEL", None)
         print("*** ARDIGROUND_FAKE_AI=1: AI responses are SCRIPTED, not from a real model. ***")
-    elif not env.get("ANTHROPIC_API_KEY") and not env.get("OPENAI_API_KEY"):
+    elif not any(env.get(k) for k in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY")):
         print("*** No AI API key set: the AI Project Creator will report it is not configured. ***")
 
     python = sys.executable

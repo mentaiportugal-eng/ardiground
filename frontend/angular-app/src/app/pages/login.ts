@@ -42,7 +42,7 @@ const STEPS = 5;
             <g class="node" [class.on]="lit() === 1">
               <path stroke="currentColor" d="M340 66l106 -2 3 94-108 3-1-95Z" />
               <path stroke="currentColor" d="M366 66V44M394 66V42M422 65V43M366 160v22M394 160v23M422 160v22M340 90h-22M340 136h-23M449 90h22M449 136h23" />
-              <circle cx="394" cy="112" r="14" fill="#f77f00" stroke="none" />
+              <circle cx="394" cy="112" r="14" style="fill: var(--accent)" stroke="none" />
               <text x="394" y="222" text-anchor="middle" class="caption" transform="rotate(-3 394 222)">{{ 'the right parts' | t }}</text>
             </g>
             <g class="node" [class.on]="lit() === 2">
@@ -89,20 +89,23 @@ const STEPS = 5;
     /* Out of the way of signing in: the bottom-right corner of the panel. */
     .lang { position: absolute; right: 24px; bottom: 20px; display: flex; justify-content: flex-end; }
     .wrap { display: grid; grid-template-columns: 1fr minmax(360px, 460px); min-height: 100vh; }
-    .pitch ::selection { background: var(--highlight-on-paper); color: var(--deep-space); }
-    .pitch { display: grid; place-items: center; padding: 32px; background: var(--paper); color: var(--deep-space); }
+    .pitch {
+      display: grid; place-items: center; padding: 32px; border-right: 1px solid var(--border); color: var(--text);
+      background: radial-gradient(circle, color-mix(in srgb, var(--text) 9%, transparent) 1px, transparent 1.2px) 0 0 / 18px 18px,
+        linear-gradient(140deg, var(--surface) 45%, color-mix(in srgb, var(--accent) 8%, var(--surface)));
+    }
     .sketch { width: min(560px, 100%); overflow: visible; }
-    .caption { fill: currentColor; stroke: none; font: 24px Kalam, cursive; }
-    .node { color: var(--deep-space); transition: color 450ms ease, filter 450ms ease; }
-    .node.on { color: var(--tangerine); filter: drop-shadow(0 0 7px rgb(247 127 0 / 55%)); }
-    .arrow path { stroke: #d62828; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 750ms cubic-bezier(.45, .05, .35, 1), opacity 400ms ease; }
+    .caption { fill: currentColor; stroke: none; font: 600 17px var(--sans); letter-spacing: -0.01em; }
+    .node { color: var(--text); transition: color 450ms ease, filter 450ms ease; }
+    .node.on { color: var(--accent); filter: drop-shadow(0 0 7px color-mix(in srgb, var(--accent) 55%, transparent)); }
+    .arrow path { stroke: var(--accent); stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 750ms cubic-bezier(.45, .05, .35, 1), opacity 400ms ease; }
     .arrow .head { transition-duration: 220ms; }
     .arrow.drawn path { stroke-dashoffset: 0; }
     .arrow.drawn .head { transition-delay: 700ms; }
     .arrow.past { opacity: .35; }
     .still .arrow path { stroke-dashoffset: 0; transition: none; }
     .still .node { transition: none; }
-    .card { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 16px; padding: 48px; }
+    .card { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 16px; padding: 48px; background: var(--bg); }
     .go { align-self: stretch; min-height: 40px; }
     .small { font-size: 12px; }
     @media (max-width: 860px) {

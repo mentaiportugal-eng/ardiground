@@ -1,0 +1,120 @@
+/* Generated from frontend/angular-app/src/design/tokens.css by scripts/sync-design.js. Do not edit. */
+/*
+ * Ardiground design tokens: the one source for the web app, the backoffice, the landing page
+ * and the desktop app's own windows.
+ *
+ *  - Web and backoffice: imported by src/styles.scss. It lives inside the web app so its
+ *    Vercel build (root: frontend/angular-app) has it.
+ *  - Desktop: copied to desktop/src/tokens.css by desktop/scripts/sync-design.js (run before
+ *    start and dist; a test fails if the copy is out of date). Edit this file, not the copy.
+ *
+ * Fonts: Inter (sans) and JetBrains Mono (mono). The web loads them from @fontsource; the
+ * desktop ships Inter in desktop/assets/fonts and falls back to its system mono font.
+ */
+/*
+ * The tokens. A calm, light workspace by default (data-theme="dark" on <html>
+ * switches to the dark one): warm neutral greys, one accent (tangerine), thin borders, plain
+ * sans type with small mono labels. Components use the semantic names (--bg, --surface,
+ * --text...); the brand names (--tangerine, --sunflower, --vanilla...) are kept as aliases so
+ * older styles follow the theme too.
+ */
+:root {
+  color-scheme: light;
+
+  --brand-tangerine: #f77f00;
+  --brand-deep-space: #003049;
+
+  --bg: #f4f3ef;
+  --bg-2: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #f1efea;
+  --canvas: #fbfaf7;
+  --border: #e4e1d9;
+  --border-strong: #cfcbc1;
+  --text: #1d1c19;
+  --text-2: #5a574f;
+  --text-3: #6f6b62;
+
+  --accent: #ef7300;
+  --accent-text: #a84b00;
+  --accent-dim: rgb(239 115 0 / 10%);
+  --warn: #9a5400;
+  --success: #15803d;
+  --error: #dc2626;
+  --info: #0369a1;
+  --danger-ink: #c0262d;
+
+  /* Text and marks drawn on top of the accent and on paper: always dark. */
+  --ink: #1d1c19;
+  --paper: #f7f5ef;
+
+  --shadow-sm: 0 1px 2px rgb(29 28 25 / 6%);
+  --shadow: 0 1px 2px rgb(29 28 25 / 5%), 0 4px 14px rgb(29 28 25 / 6%);
+  --shadow-lg: 0 12px 36px rgb(29 28 25 / 14%);
+
+  --scrollbar-thumb: rgb(29 28 25 / 18%);
+  --scrollbar-thumb-hover: rgb(29 28 25 / 34%);
+  --highlight: rgb(239 115 0 / 22%);
+  --highlight-on-paper: rgb(239 115 0 / 26%);
+
+  /* Brand aliases, resolved per theme. */
+  --tangerine: var(--accent);
+  --sunflower: var(--warn);
+  --gold: var(--accent-text);
+  --gold-dim: var(--accent-dim);
+  --vanilla: var(--text);
+  --deep-space: var(--ink);
+  --flag-red: var(--error);
+  --ok: var(--success);
+  --danger: var(--error);
+
+  --sans: 'Inter Variable', system-ui, sans-serif;
+  --mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+  /* Headings used a handwritten face; the clean look keeps them in the sans. */
+  --hand: var(--sans);
+
+  --radius: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 999px;
+
+  --ease: cubic-bezier(0.22, 0.8, 0.3, 1);
+  --fast: 130ms;
+  --medium: 220ms;
+
+  --squiggle: none;
+  --underline: none;
+  --paper-grain: none;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #141413;
+  --bg-2: #1a1a18;
+  --surface: #1e1e1c;
+  --surface-2: #282825;
+  --canvas: #171716;
+  --border: rgb(255 255 255 / 9%);
+  --border-strong: rgb(255 255 255 / 17%);
+  --text: #ecebe6;
+  --text-2: #b4b2a9;
+  --text-3: #87857c;
+
+  --accent: #f78a1d;
+  --accent-text: #fbae5c;
+  --accent-dim: rgb(247 138 29 / 14%);
+  --warn: #f2b84b;
+  --success: #34c76f;
+  --info: #38bdf8;
+  --danger-ink: #f0877c;
+
+  --paper: #ecebe6;
+
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 30%);
+  --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 6px 18px rgb(0 0 0 / 25%);
+  --shadow-lg: 0 14px 40px rgb(0 0 0 / 45%);
+
+  --scrollbar-thumb: rgb(255 255 255 / 16%);
+  --scrollbar-thumb-hover: rgb(255 255 255 / 30%);
+  --highlight: rgb(247 138 29 / 30%);
+}

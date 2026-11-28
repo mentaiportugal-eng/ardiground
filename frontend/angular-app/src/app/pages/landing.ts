@@ -246,11 +246,11 @@ const BENEFITS = [
     :host { display: block; min-height: 100vh; }
     .top {
       position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 24px;
-      padding: 12px 32px; background: rgb(0 48 73 / 92%); backdrop-filter: blur(6px); border-bottom: 1.5px solid var(--border);
+      padding: 12px 32px; background: color-mix(in srgb, var(--surface) 86%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border);
     }
-    .brand { display: flex; align-items: center; gap: 9px; color: var(--vanilla); }
+    .brand { display: flex; align-items: center; gap: 9px; color: var(--text); }
     .brand:hover { text-decoration: none; }
-    .word { font: 700 23px/1 var(--hand); }
+    .word { font: 700 19px/1 var(--sans); letter-spacing: -0.02em; }
     .links { display: flex; gap: 20px; margin-left: auto; }
     .links a { color: var(--text-2); font-size: 14px; }
     .links a:hover { color: var(--text); }
@@ -260,22 +260,23 @@ const BENEFITS = [
       display: grid; grid-template-columns: 1.15fr 1fr; gap: 48px; align-items: center;
       max-width: 1200px; margin: 0 auto; padding: 72px 32px 64px;
     }
-    .kicker { margin: 0 0 10px; color: var(--sunflower); font-size: 19px; }
-    h1 { margin: 0; font-size: clamp(34px, 5vw, 54px); line-height: 1.08; letter-spacing: -0.01em; }
+    .kicker { margin: 0 0 14px; color: var(--accent-text); font: 500 12px/1.3 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(34px, 5vw, 56px); font-weight: 700; line-height: 1.06; letter-spacing: -0.035em; }
     .lead { margin: 20px 0 0; max-width: 56ch; color: var(--text-2); font-size: 17px; line-height: 1.6; }
     .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
 
-    .flow { display: grid; gap: 14px; margin: 0; padding: 26px; list-style: none; border-radius: var(--radius-lg); background: var(--paper) var(--paper-grain); color: var(--ink); box-shadow: 4px 5px 0 var(--ink); }
+    .flow {
+      display: grid; gap: 16px; margin: 0; padding: 26px; list-style: none; border: 1px solid var(--border); border-radius: var(--radius-lg);
+      background: radial-gradient(circle, color-mix(in srgb, var(--text) 9%, transparent) 1px, transparent 1.2px) 0 0 / 16px 16px, var(--surface);
+      box-shadow: var(--shadow-lg);
+    }
     .step { display: grid; grid-template-columns: 40px 1fr; column-gap: 12px; }
     .num {
       grid-row: span 2; display: grid; place-items: center; width: 36px; height: 36px;
-      border: 2px solid var(--ink); border-radius: var(--radius-pill); background: var(--sunflower); font-size: 19px; font-weight: 700;
+      border-radius: var(--radius); background: var(--accent-dim); color: var(--accent-text); font: 650 15px var(--mono);
     }
-    .step:nth-child(2) .num { background: var(--tangerine); }
-    .step:nth-child(3) .num { background: var(--vanilla); }
-    .step:nth-child(4) .num { background: #e78f7c; }
-    .step-title { font: 700 20px/1.2 var(--hand); }
-    .step-text { font-size: 14px; opacity: .82; }
+    .step-title { font: 650 16px/1.3 var(--sans); }
+    .step-text { color: var(--text-2); font-size: 14px; }
 
     .section { max-width: 1200px; margin: 0 auto; padding: 64px 32px; }
     h2 { margin: 0; font-size: clamp(26px, 3.4vw, 36px); }
@@ -290,24 +291,23 @@ const BENEFITS = [
     .feature p { margin: 0; font-size: 14px; line-height: 1.55; }
 
     .paper {
-      max-width: none; background: var(--paper) var(--paper-grain); color: var(--ink);
+      max-width: none; background: var(--surface); color: var(--text); border-block: 1px solid var(--border);
       padding-inline: max(32px, calc((100% - 1136px) / 2));
     }
-    .paper ::selection { background: var(--highlight-on-paper); color: var(--deep-space); }
     .benefits { display: grid; grid-template-columns: repeat(2, 1fr); gap: 28px 48px; margin-top: 28px; }
-    .benefit h3 { margin: 0 0 6px; font: 700 22px/1.25 var(--hand); }
-    .benefit p { margin: 0; font-size: 15px; line-height: 1.6; opacity: .85; }
-    .tick { color: var(--flag-red); }
+    .benefit h3 { margin: 0 0 6px; font: 650 18px/1.3 var(--sans); }
+    .benefit p { margin: 0; color: var(--text-2); font-size: 15px; line-height: 1.6; }
+    .tick { color: var(--accent); }
 
     .plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-top: 32px; }
     .plan { display: flex; flex-direction: column; gap: 10px; padding: 22px; }
-    .plan.featured { border-color: var(--tangerine); box-shadow: 3px 4px 0 var(--tangerine); }
+    .plan.featured { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim), var(--shadow); }
     .plan-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .plan h3 { margin: 0; font: 700 24px/1.1 var(--hand); }
+    .plan h3 { margin: 0; font: 700 20px/1.2 var(--sans); letter-spacing: -0.02em; }
     .plan p { margin: 0; font-size: 14px; }
     .plan ul { flex: 1; display: grid; align-content: start; gap: 7px; margin: 4px 0 8px; padding: 0; list-style: none; font-size: 14px; }
     .plan li { position: relative; padding-left: 20px; }
-    .plan li::before { content: '✓'; position: absolute; left: 0; color: var(--sunflower); }
+    .plan li::before { content: '✓'; position: absolute; left: 0; color: var(--accent); font-weight: 700; }
 
     .also { display: flex; align-items: center; gap: 6px; margin: 16px 0 0; }
     .also a { color: var(--text-2); }
@@ -315,7 +315,7 @@ const BENEFITS = [
     .download h2 { margin-bottom: 14px; }
     .download ul { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; font-size: 15px; }
     .download li { position: relative; padding-left: 22px; color: var(--text-2); }
-    .download li::before { content: '✓'; position: absolute; left: 0; color: var(--sunflower); }
+    .download li::before { content: '✓'; position: absolute; left: 0; color: var(--accent); font-weight: 700; }
     .download-get { display: flex; flex-direction: column; justify-content: center; gap: 8px; }
     .download-get .btn { align-self: flex-start; }
     .download-get p { margin: 0; }
@@ -323,7 +323,7 @@ const BENEFITS = [
     .closing { display: flex; flex-direction: column; align-items: center; gap: 20px; text-align: center; padding-bottom: 80px; }
     .foot {
       display: flex; align-items: center; gap: 20px; padding: 18px 32px;
-      border-top: 1.5px solid var(--border);
+      border-top: 1px solid var(--border);
     }
     .foot app-language-picker { margin-left: auto; }
 
