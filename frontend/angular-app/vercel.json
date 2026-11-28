@@ -5,7 +5,7 @@
   "redirects": [
     {
       "source": "/download/windows",
-      "destination": "https://github.com/mentaiportugal-eng/ardiground-desktop/releases/latest/download/Ardiground-Setup.exe",
+      "destination": "https://github.com/dumildematos/ardiground-desktop/releases/latest/download/Ardiground-Setup.exe",
       "permanent": false
     }
   ],
